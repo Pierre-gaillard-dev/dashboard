@@ -3,11 +3,51 @@ import { afterAll, beforeEach, inject } from 'vitest';
 import { createApp } from '../src/app.ts';
 import type { Config } from '../src/config.ts';
 import { createDatabase } from '../src/data/database/client.ts';
+import { startSession } from '../src/features/auth/sessions.ts';
+import type { GoogleAuth, GoogleIdentity } from '../src/lib/auth/google.ts';
+import { AppError } from '../src/lib/errors.ts';
 import { createLogger } from '../src/lib/logger.ts';
 
+export const OWNER_EMAIL = 'owner@example.com';
+
+/** Faux Google : `identity` est l'identité renvoyée pour un code ou un ID token valide. */
+export const createFakeGoogle = () => {
+  const fake = {
+    identity: { email: OWNER_EMAIL, emailVerified: true } as GoogleIdentity,
+    validCode: 'valid-code',
+    validIdToken: 'valid-id-token',
+  };
+  const google: GoogleAuth = {
+    startWebLogin: () => ({
+      url: new URL('https://accounts.google.com/o/oauth2/v2/auth?state=state-123'),
+      state: 'state-123',
+      codeVerifier: 'verifier-123',
+    }),
+    exchangeCode: (code, verifier) => {
+      if (code !== fake.validCode || verifier !== 'verifier-123') {
+        return Promise.reject(new AppError(400, 'GOOGLE_EXCHANGE_FAILED', 'code invalide'));
+      }
+      return Promise.resolve(fake.identity);
+    },
+    verifyIdToken: (idToken) => {
+      if (idToken !== fake.validIdToken) {
+        return Promise.reject(new AppError(401, 'INVALID_GOOGLE_TOKEN', 'token invalide'));
+      }
+      return Promise.resolve(fake.identity);
+    },
+  };
+  return { fake, google };
+};
+
+export interface RequestOptions {
+  /** Envoie l'access token de la session de test (par défaut : oui). */
+  auth?: boolean;
+  headers?: Record<string, string>;
+}
+
 /**
- * App branchée sur la base de test. Les données sont remises à zéro avant chaque test :
- * tables vidées, langues et statuts par défaut conservés / recréés.
+ * App branchée sur la base de test. Avant chaque test : tables vidées, statuts par défaut recréés,
+ * et une session propriétaire ouverte (son access token est envoyé par défaut).
  */
 export const setupTestApp = () => {
   const config: Config = {
@@ -17,9 +57,21 @@ export const setupTestApp = () => {
     databaseUrl: inject('databaseUrl'),
     defaultLanguage: 'fr',
     apiDocsEnabled: true,
+    auth: {
+      ownerEmail: OWNER_EMAIL,
+      jwtSecret: 'test-secret-test-secret-test-secret-0123',
+      accessTokenTtlSeconds: 900,
+      refreshTokenTtlDays: 30,
+      successRedirect: '/apres-connexion',
+      cookieSecure: false,
+      googleWeb: null,
+      googleAudiences: ['test-client-id'],
+    },
   };
   const { db, close } = createDatabase(config.databaseUrl);
-  const app = createApp({ config, db, logger: createLogger(config) });
+  const { fake, google } = createFakeGoogle();
+  const app = createApp({ config, db, logger: createLogger(config), google });
+  const session = { accessToken: '', refreshToken: '', sessionId: '' };
 
   beforeEach(async () => {
     await db.execute(sql`
@@ -34,23 +86,33 @@ export const setupTestApp = () => {
         ('in-progress', 'En cours', 'in_progress', 1, '#3b82f6'),
         ('done', 'Terminé', 'done', 2, '#22c55e')
     `);
+    fake.identity = { email: OWNER_EMAIL, emailVerified: true };
+    Object.assign(session, await startSession(db, config.auth, { platform: 'android', deviceName: 'test' }));
   });
 
   afterAll(async () => {
     await close();
   });
 
-  /** Requête JSON sur l'app ; renvoie le statut et le corps décodé. */
-  const request = async <T = unknown>(method: string, path: string, body?: unknown) => {
+  /** Requête JSON sur l'app ; renvoie le statut, le corps décodé et la réponse brute. */
+  const request = async <T = unknown>(
+    method: string,
+    path: string,
+    body?: unknown,
+    options: RequestOptions = {},
+  ) => {
+    const headers: Record<string, string> = { ...options.headers };
+    if (options.auth !== false) headers.authorization = `Bearer ${session.accessToken}`;
+    if (body !== undefined) headers['content-type'] = 'application/json';
     const res = await app.request(path, {
       method,
-      ...(body === undefined
-        ? {}
-        : { body: JSON.stringify(body), headers: { 'content-type': 'application/json' } }),
+      headers,
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
     const text = await res.text();
-    return { status: res.status, body: (text ? JSON.parse(text) : null) as T };
+    const isJson = res.headers.get('content-type')?.includes('application/json') === true;
+    return { status: res.status, body: (isJson && text ? JSON.parse(text) : null) as T, res };
   };
 
-  return { app, db, request };
+  return { app, db, config, fake, session, request };
 };

@@ -6,7 +6,7 @@ const { request } = setupTestApp();
 
 describe('core', () => {
   it('GET /health', async () => {
-    expect(await request('GET', '/health')).toEqual({ status: 200, body: { status: 'ok' } });
+    expect(await request('GET', '/health')).toMatchObject({ status: 200, body: { status: 'ok' } });
   });
 
   it('GET /v1/languages renvoie les langues initiales', async () => {
