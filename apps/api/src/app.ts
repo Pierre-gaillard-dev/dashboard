@@ -1,5 +1,7 @@
 import { Scalar } from '@scalar/hono-api-reference';
-import { openApiDocument, type ApiError } from '@dashboard/shared';
+import { openApiDocument, registerSecuritySchemes, type ApiError } from '@dashboard/shared';
+import { authRoutes } from './features/auth/auth.ts';
+import { requireAuth } from './features/auth/middleware.ts';
 import { coreRoutes } from './features/core/core.ts';
 import { projectsRoutes } from './features/projects/projects.ts';
 import { stacksRoutes } from './features/projects/stacks.ts';
@@ -28,8 +30,12 @@ export const createApp = (deps: Deps) => {
     );
   });
 
+  // Toutes les routes /v1 exigent une session, sauf les routes publiques du contrat.
+  app.use('/v1/*', requireAuth(deps));
+
   app
     .route('/', coreRoutes(deps))
+    .route('/', authRoutes(deps))
     .route('/', stacksRoutes(deps))
     .route('/', projectsRoutes(deps))
     .route('/', statusesRoutes(deps))
@@ -37,6 +43,7 @@ export const createApp = (deps: Deps) => {
     .route('/', ticketsRoutes(deps));
 
   if (deps.config.apiDocsEnabled) {
+    registerSecuritySchemes(app.openAPIRegistry);
     app.doc31('/openapi.json', openApiDocument);
     app.get('/docs', Scalar({ url: '/openapi.json', pageTitle: openApiDocument.info.title }));
   }

@@ -1,4 +1,5 @@
 import { pgEnum, pgTable, timestamp, uuid, varchar } from 'drizzle-orm/pg-core';
+import { SESSION_PLATFORMS } from '@dashboard/shared';
 
 /* TableGroup core */
 
@@ -8,7 +9,7 @@ export const language = pgTable('language', {
   name: varchar({ length: 100 }).notNull().unique(),
 });
 
-export const sessionPlatform = pgEnum('session_platform', ['web', 'android', 'ubuntu']);
+export const sessionPlatform = pgEnum('session_platform', SESSION_PLATFORMS);
 
 /** Une ligne par appareil connecté. Mono-utilisateur : pas de user_id pour l'instant. */
 export const session = pgTable('session', {

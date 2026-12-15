@@ -1,4 +1,4 @@
-export type ErrorStatus = 400 | 404 | 409 | 422;
+export type ErrorStatus = 400 | 401 | 403 | 404 | 409 | 422 | 503;
 
 /**
  * Erreur métier ou de requête, convertie en réponse JSON par le gestionnaire d'erreurs de l'app.
@@ -14,6 +14,9 @@ export class AppError extends Error {
     this.name = 'AppError';
   }
 }
+
+export const unauthenticated = (code = 'UNAUTHENTICATED', message = 'Authentification requise') =>
+  new AppError(401, code, message);
 
 export const notFound = (what: string) => new AppError(404, 'NOT_FOUND', `${what} introuvable`);
 
