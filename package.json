@@ -1,14 +1,20 @@
 {
   "name": "dashboard",
   "version": "0.0.0",
-  "private": "true",
+  "private": true,
   "description": "",
   "author": "Pierre Gaillard",
   "keywords": [],
   "license": "ISC",
   "type": "module",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "typecheck": "pnpm -r typecheck",
+    "lint": "pnpm -r lint",
+    "test": "pnpm -r test",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "generate": "pnpm --filter @dashboard/shared generate",
+    "check": "pnpm format:check && pnpm typecheck && pnpm lint && pnpm --filter @dashboard/shared generate:check"
   },
   "packageManager": "pnpm@12.29.0",
   "devEngines": {
@@ -17,5 +23,16 @@
       "version": "12.29.0",
       "onFail": "download"
     }
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.12",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.76.0"
+  },
+  "engines": {
+    "node": ">=26"
   }
 }

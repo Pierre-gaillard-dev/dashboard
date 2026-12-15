@@ -3,3 +3,5 @@ packages:
   - apps/web
   - apps/diagram
   - packages/*
+allowBuilds:
+  esbuild: false

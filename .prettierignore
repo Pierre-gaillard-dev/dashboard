@@ -1,0 +1,4 @@
+pnpm-lock.yaml
+packages/shared/openapi.yaml
+apps/api/drizzle/
+docs/database/schema.dbml
