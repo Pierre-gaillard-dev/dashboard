@@ -1,6 +1,6 @@
 # apps/web — Web simplifié (partage)
 
-Interface web **simplifiée**, prévue **plus tard**, pour partager des tableaux précis avec des tiers.
+Interface web **simplifiée** pour donner accès à des **utilisateurs tiers** (connexion Google, droits attribués manuellement). **Mise de côté pour l'instant.**
 
 > Doc transverse : [docs/](../../docs/README.md). Feature : [web-sharing](../../docs/features/web-sharing.md).
 
@@ -14,4 +14,4 @@ Interface web **simplifiée**, prévue **plus tard**, pour partager des tableaux
 
 ## À définir
 
-Framework, modalités d'accès des tiers, commandes.
+Framework, modèle de permissions, commandes.

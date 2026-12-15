@@ -1,0 +1,248 @@
+// Schéma de référence — Dashboard Overkill
+// Source de vérité du modèle de données. Doc : docs/database/README.md
+// PostgreSQL, schéma unique `public`, domaines regroupés par TableGroup (pas de préfixe).
+
+/* ─────────────────────────────── core ─────────────────────────────── */
+TableGroup core {
+  Language
+  Session
+}
+
+// Langue par défaut : `fr` (configurée côté API, pas en base).
+Table Language {
+  code varchar [primary key, note: 'ex: fr, en']
+  name varchar [unique, not null]
+}
+
+Enum Session_platform {
+  web
+  android
+  ubuntu
+}
+
+// Une ligne par appareil connecté : permet de révoquer un appareil.
+// Mono-utilisateur pour l'instant : pas de user_id (à ajouter avec la gestion des users).
+Table Session {
+  id uuid [primary key]
+  token_hash varchar [unique, not null, note: 'hash du refresh token, jamais le token en clair']
+  platform Session_platform [not null]
+  device_name varchar [null]
+  created_at timestamp [not null, default: `now()`]
+  last_used_at timestamp [null]
+  expires_at timestamp [not null]
+  revoked_at timestamp [null]
+}
+
+/* ───────────────────────────── projects ───────────────────────────── */
+TableGroup projects {
+  Project
+  Tx_project
+  Project_bloc
+  Tx_project_bloc
+  Stack
+  Project_Stack
+}
+
+Table Project {
+  id uuid [primary key]
+  cover_url varchar [null]
+  github_url varchar [null]
+  prod_url varchar [null]
+  is_public boolean [not null, default: false]
+  is_featured boolean [not null, default: false]
+  position integer [not null, note: 'ordre d affichage dans le portfolio']
+  start_date date [null]
+  end_date date [null]
+  created_at timestamp [not null, default: `now()`]
+  updated_at timestamp [not null, default: `now()`]
+}
+
+// À la création d'un projet, le nom saisi remplit `title` (et `slug`) en fr et en.
+// meta_* nullable : obligatoires seulement pour publier (is_public = true), contrôle côté API.
+Table Tx_project {
+  project_id uuid [ref: > Project.id]
+  language_code varchar [ref: > Language.code]
+  slug varchar [not null]
+  title varchar [not null]
+  meta_title varchar [null]
+  meta_description varchar [null]
+
+  indexes {
+    (project_id, language_code) [pk]
+    (language_code, slug) [unique]
+  }
+}
+
+Enum Project_bloc_kind {
+  "text"
+  "carousel" // pas encore pris en charge (gestion des médias à concevoir)
+  "demo"
+  "video"
+}
+
+Table Project_bloc {
+  id uuid [primary key]
+  position integer [not null]
+  kind Project_bloc_kind [not null]
+  integration_url varchar [null]
+  project_id uuid [not null, ref: > Project.id]
+  created_at timestamp [not null, default: `now()`]
+  updated_at timestamp [not null, default: `now()`]
+
+  indexes {
+    (project_id, position) [unique]
+  }
+}
+
+Table Tx_project_bloc {
+  project_bloc_id uuid [ref: > Project_bloc.id]
+  language_code varchar [ref: > Language.code]
+  title varchar [not null]
+  content text [not null]
+
+  indexes {
+    (project_bloc_id, language_code) [pk]
+  }
+}
+
+Table Stack {
+  id uuid [primary key]
+  title varchar [not null]
+  slug varchar [unique, not null]
+  color varchar [not null]
+}
+
+Table Project_Stack {
+  project_id uuid [ref: > Project.id]
+  stack_id uuid [ref: > Stack.id]
+
+  indexes {
+    (project_id, stack_id) [pk]
+  }
+}
+
+/* ────────────────────────────── tickets ───────────────────────────── */
+TableGroup tickets {
+  Ticket
+  Status
+  Label
+  Ticket_label
+  Ticket_attachment
+}
+
+Enum Ticket_priority {
+  low
+  medium
+  high
+  urgent
+}
+
+// Sert à remplir automatiquement Ticket.start_date / Ticket.end_date au changement de statut.
+Enum Status_category {
+  todo
+  in_progress
+  done
+}
+
+// Statuts globaux (partagés par tous les projets) = colonnes du Kanban.
+Table Status {
+  id uuid [primary key]
+  slug varchar [unique, not null]
+  name varchar [not null]
+  category Status_category [not null]
+  position integer [unique, not null, note: 'ordre des colonnes']
+  color varchar [not null]
+}
+
+// Labels propres à chaque projet.
+Table Label {
+  id uuid [primary key]
+  project_id uuid [not null, ref: > Project.id]
+  slug varchar [not null]
+  name varchar [not null]
+  color varchar [not null]
+
+  indexes {
+    (project_id, slug) [unique]
+  }
+}
+
+// parent_id : profondeur illimitée.
+//  - parent_id null     : ticket de premier niveau = carte du tableau ;
+//  - parent_id non null : sous-ticket, affiché replié dans la carte de son parent.
+// Une montée de version est un ticket classique dont les tickets de la version sont les enfants.
+Table Ticket {
+  id uuid [primary key]
+  name varchar [not null]
+  body text [null, note: 'Markdown']
+  priority Ticket_priority [null]
+  position integer [not null, note: 'ordre dans la colonne (ou dans le parent)']
+  start_date timestamp [null, note: 'auto : passage en in_progress']
+  end_date timestamp [null, note: 'auto : passage en done']
+  is_archived boolean [not null, default: false]
+  project_id uuid [not null, ref: > Project.id]
+  parent_id uuid [null, ref: > Ticket.id]
+  status_id uuid [not null, ref: > Status.id]
+  created_at timestamp [not null, default: `now()`]
+  updated_at timestamp [not null, default: `now()`]
+}
+
+// Contrôle côté API : le label et le ticket appartiennent au même projet.
+Table Ticket_label {
+  ticket_id uuid [ref: > Ticket.id]
+  label_id uuid [ref: > Label.id]
+
+  indexes {
+    (ticket_id, label_id) [pk]
+  }
+}
+
+Table Ticket_attachment {
+  id uuid [primary key]
+  ticket_id uuid [not null, ref: > Ticket.id]
+  file_name varchar [not null]
+  mime_type varchar [not null]
+  size_bytes integer [not null]
+  storage_key varchar [unique, not null, note: 'chemin relatif dans le dossier de stockage local']
+  created_at timestamp [not null, default: `now()`]
+}
+
+/* ───────────────────────────── diagrams ───────────────────────────── */
+TableGroup diagrams {
+  Diagram
+}
+
+Enum Diagram_type {
+  dbml
+  freeform // canvas libre type draw.io
+}
+
+Enum Diagram_source {
+  github   // fichier lu dans un dépôt GitHub
+  database // contenu stocké en base (raw_content)
+}
+
+// CHECK : source = github   => github_repo, github_path, github_branch not null
+//         source = database => raw_content not null
+// raw_content = structure (le « HTML »), layout_metadata = positionnement (le « CSS »).
+Table Diagram {
+  id uuid [primary key]
+  title varchar [not null]
+  type Diagram_type [not null]
+  source Diagram_source [not null]
+  project_id uuid [null, ref: > Project.id]
+  created_at timestamp [not null, default: `now()`]
+  updated_at timestamp [not null, default: `now()`]
+
+  // si source = github
+  github_repo varchar [null, note: 'owner/repo']
+  github_path varchar [null]
+  github_branch varchar [null, note: 'branche de référence (ex: dev)']
+  github_active_pr integer [null, note: 'PR de modification ; si ouverte, sa branche sert de source']
+
+  // si source = database
+  raw_content text [null]
+
+  // visuel
+  layout_metadata jsonb [null]
+}

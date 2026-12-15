@@ -8,14 +8,14 @@ Dashboard Overkill est un **super-dashboard personnel** qui centralise dans une 
 2. **Le lecteur et éditeur de diagrammes SQL** : un outil web self-hosted pour visualiser et éditer des schémas de base de données.
 3. **L'alimentation du portfolio** : le portfolio (Astro) est un **projet séparé**. Il consomme l'API centrale pour récupérer ses projets et ses contenus.
 
-Un assistant IA (chatbot avec outils / MCP) permet d'interroger et de modifier les tickets et la documentation.
+Un assistant IA (chatbot avec outils / MCP) est envisagé, sans conception pour l'instant.
 
 ## Sommaire
 
 | Dossier | Contenu |
 | --- | --- |
 | [architecture/](architecture/README.md) | Vue d'ensemble, monorepo, contrat d'API, stack technique |
-| [database/](database/README.md) | Modèle de données, conventions, domaines (projets, tickets, diagrammes) |
+| [database/](database/README.md) | Modèle de données ([schema.dbml](database/schema.dbml)), conventions, domaines |
 | [security/](security/README.md) | Authentification du propriétaire, tokens par plateforme, clés API externes |
 | [features/](features/README.md) | Une page par feature |
 | [decisions/](decisions/README.md) | Décisions d'architecture (ADR) |
@@ -28,7 +28,7 @@ Ce qui ne concerne qu'une app ou un package (stack, scripts, structure interne, 
 | Élément | Doc |
 | --- | --- |
 | API backend | [apps/api/README.md](../apps/api/README.md) |
-| Web (partage de tableaux) | [apps/web/README.md](../apps/web/README.md) |
+| Web (utilisateurs tiers, mis de côté) | [apps/web/README.md](../apps/web/README.md) |
 | App native Ubuntu | [apps/ubuntu/README.md](../apps/ubuntu/README.md) |
 | App native Kotlin (Android) | [apps/kotlin/README.md](../apps/kotlin/README.md) |
 | Éditeur de diagrammes | [apps/diagram/README.md](../apps/diagram/README.md) |

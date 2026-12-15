@@ -1,0 +1,21 @@
+# Décisions d'architecture (ADR)
+
+Une décision structurante = un fichier `NNNN-titre.md`. On ne modifie pas un ADR accepté : on en écrit un nouveau qui le remplace.
+
+| # | Décision | Statut |
+| --- | --- | --- |
+| [0001](0001-monorepo-hybride.md) | Monorepo hybride (pnpm pour JS/TS, outils natifs ailleurs) | Accepté |
+| [0002](0002-schema-postgres-unique.md) | Schéma PostgreSQL unique avec préfixage | Accepté (préfixage remplacé par 0005) |
+| [0003](0003-contrat-openapi.md) | Contrat OpenAPI entre le backend et les apps natives | Accepté |
+| [0004](0004-auth-google-whitelist.md) | Google OAuth + whitelist d'email | Accepté |
+| [0005](0005-tablegroups-sans-prefixe.md) | TableGroups sans préfixe de table | Accepté |
+
+## Modèle
+
+```md
+# NNNN — Titre
+- Statut : Proposé | Accepté | Remplacé par NNNN
+## Contexte
+## Décision
+## Conséquences
+```

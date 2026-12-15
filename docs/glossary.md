@@ -13,3 +13,8 @@
 | **Freeform** | Un diagramme libre (MCD, MPD, cas d'utilisation…), par opposition à un diagramme DBML. |
 | **MCP** | Model Context Protocol : un protocole qui expose des outils à un LLM. |
 | **DnD** | Drag and drop (glisser-déposer). |
+| **Sous-ticket** | Un ticket avec un `parent_id`. Affiché replié dans la carte du parent, il sert de checklist. Profondeur illimitée. Seuls les tickets sans parent sont des cartes. |
+| **Montée de version** | Un ticket classique (ex. « v1.2 ») dont les tickets de la version sont les sous-tickets. |
+| **Catégorie de statut** | `todo`, `in_progress` ou `done`. Elle déclenche le remplissage automatique des dates d'un ticket. |
+| **Session** | Une connexion d'un appareil. Stockée en base pour pouvoir la révoquer. |
+| **Structure / layout** | Pour un diagramme : le contenu (`raw_content` ou fichier GitHub) et le positionnement (`layout_metadata`), comme HTML et CSS. |

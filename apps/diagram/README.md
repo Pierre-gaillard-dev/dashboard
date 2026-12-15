@@ -9,9 +9,11 @@ Lecteur et éditeur de diagrammes **100 % web et self-hosted**. On l'utilise seu
 - Afficher et éditer les diagrammes :
   - **DBML** : schémas de base de données ;
   - **freeform** : MCD, MPD, cas d'utilisation…
-- Charger un diagramme depuis un **dépôt GitHub** (branche, PR active) ou depuis la base (`raw_content`).
+- Charger un diagramme depuis un **dépôt GitHub** (branche de la PR active si elle est ouverte, sinon branche de référence) ou depuis la base (`raw_content`).
+- Proposer une modification d'un diagramme GitHub en **créant une PR**, ou en ajoutant un commit à la PR déjà ouverte.
 - Enregistrer la **disposition** des éléments (coordonnées X, Y) dans `layout_metadata`.
-- Rattacher chaque diagramme à un projet.
+- Sauvegarde **explicite** (bouton « Save »). Seule la dernière version est gardée.
+- Rattachement optionnel à un projet.
 
 ## Points clés
 
@@ -22,4 +24,4 @@ Lecteur et éditeur de diagrammes **100 % web et self-hosted**. On l'utilise seu
 
 ## À définir
 
-Framework front, moteur de rendu et d'édition (canvas, SVG, lib existante), écriture vers GitHub (commit / PR) ou lecture seule, commandes (`dev`, `build`, `test`, `lint`), déploiement self-hosted.
+Framework front, moteur de rendu et d'édition (canvas, SVG, lib existante), confirmation de la GitHub App, commandes (`dev`, `build`, `test`, `lint`), déploiement self-hosted.

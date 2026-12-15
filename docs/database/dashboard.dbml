@@ -1,0 +1,161 @@
+Table Language {
+  code varchar [primary key]
+  name varchar [unique, not null]
+}
+
+/* Project */
+TableGroup projects {
+  Project
+  Tx_project
+  Project_bloc
+  Tx_project_bloc
+  Stack
+  Project_Stack
+}
+
+Table Project {
+  id uuid [primary key]
+  cover_url varchar [null]
+  github_url varchar [null]
+  prod_url varchar [null]
+  is_public boolena [not null, default: false]
+}
+
+Table Tx_project {
+  project_id uuid [Ref: > Project.id]
+  language_code varchar [Ref: > Language.code]
+  slug varchar [not null]
+  title varchar [not null]
+  meta_title varchar [not null]
+  meta_description varchar [not null]
+
+  indexes {
+    (project_id, language_code) [PK]
+    (language_code, slug) [unique]
+  }
+}
+
+Enum Project_bloc_kind {
+  "text"
+  "carousel"
+  "demo"
+  "video"
+}
+
+Table Project_bloc {
+  id uuid [primary key]
+  position integer [not null]
+  kind Project_bloc_kind [not null]
+  integration_url varchar [null]
+  project_id uuid [not null, Ref: > Project.id]
+
+  indexes {
+    (project_id, position) [unique]
+  }
+}
+
+Table Tx_project_bloc {
+  project_bloc_id uuid [Ref: > Project_bloc.id]
+  language_code varchar [Ref: > Language.code]
+  title varchar [not null]
+  content text [not null]
+
+  indexes {
+    (project_bloc_id, language_code) [PK]
+  }
+}
+
+Table Stack {
+  id uuid [primary key]
+  title varchar [not null]
+  slug varchar [unique, not null]
+  color varchar [not null]
+}
+
+Table Project_Stack {
+  project_id uuid [Ref: > Project.id]
+  stack_id uuid [Ref: > Stack.id]
+
+  indexes {
+    (project_id, stack_id) [PK]
+  }
+}
+
+/* Tickets */
+TableGroup tickets {
+  Ticket
+  Status
+  Label
+  Ticket_label
+}
+
+Table Ticket {
+  id uuid [primary key]
+  name varchar [not null]
+  body text [null]
+  end_date timestamp [null]
+  order integer [null]
+  is_archived boolean [not null, default: false]
+  project_id uuid [not null, Ref: > Project.id]
+  parent_id uuid [Ref: >? Ticket.id]
+  status_id uuid [not null, Ref: > Status.id]
+}
+
+Table Status {
+  id uuid [primary key]
+  slug varchar [unique]
+  name varchar [not null]
+}
+
+Table Label {
+  id uuid [primary key]
+  slug varchar [unique]
+  name varchar
+}
+
+Table Ticket_label {
+  ticket_id uuid [Ref: > Ticket.id]
+  label_id uuid [Ref: > Label.id]
+
+  indexes {
+    (ticket_id, label_id) [PK]
+  }
+}
+
+/* diagrams */
+TableGroup diagrams {
+  Diagram
+}
+
+Enum Diagram_type {
+  dbml
+  freeform // canva libre type draw.io
+}
+
+Enum diagram_source {
+  github // avec chemin github
+  database // texte brut stocké en db
+}
+
+Table Diagram {
+  id uuid [primary key]
+  title varchar [not null]
+  type Diagram_type [not null]
+  source diagram_source [not null]
+  project_id uuid [not null, Ref: > Project.id]
+  created_at timestamp
+  updated_at timestamp
+
+  // si source github
+  github_repo varchar
+  github_path varchar
+  github_branch varchar // source réelle (ex: dev)
+  github_active_pr number // pr de la dernière modification de schéma (ex: 42)
+
+  // si source db
+  raw_content text
+
+  // visuel
+  layout_metadata jsonb
+  
+}

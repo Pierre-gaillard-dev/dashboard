@@ -19,7 +19,7 @@ Chaque app (`apps/*`) et chaque package (`packages/*`) a son propre `README.md` 
 - Monorepo **hybride** : pnpm ne gère que le JS/TS (`apps/api`, `apps/web`, `apps/diagram`, `packages/*`). Les apps natives (`apps/kotlin`, `apps/ubuntu`) gardent leurs propres outils de build.
 - Les apps natives ne partagent **aucun code** avec le backend : elles passent uniquement par le **contrat OpenAPI** et HTTP/JSON.
 - TypeScript **strict**, `any` interdit (ESLint).
-- Base PostgreSQL, **schéma unique `public`**, tables préfixées par domaine. Pas de schémas PostgreSQL séparés.
+- Base PostgreSQL, **schéma unique `public`**, domaines regroupés par `TableGroup` (pas de préfixe de table). Le schéma de référence est [docs/database/schema.dbml](docs/database/schema.dbml) : toute évolution du modèle commence par lui.
 - Ne jamais committer de secrets (clés API, client OAuth, email de la whitelist).
 
 ## Maintenance de la doc
