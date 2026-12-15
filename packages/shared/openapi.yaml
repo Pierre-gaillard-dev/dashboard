@@ -1,0 +1,1449 @@
+# FICHIER GÉNÉRÉ : ne pas modifier à la main. Source : packages/shared/src (pnpm generate)
+openapi: 3.1.0
+info:
+  title: Dashboard Overkill API
+  version: 1.0.0
+  description: API centrale du Dashboard Overkill. Contrat généré depuis les schémas Zod de @dashboard/shared.
+components:
+  schemas:
+    Health:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+            - ok
+      required:
+        - status
+    Language:
+      type: object
+      properties:
+        code:
+          type: string
+          minLength: 2
+          maxLength: 10
+          pattern: ^[a-z]{2}(?:-[A-Z]{2})?$
+          example: fr
+        name:
+          type: string
+          example: Français
+      required:
+        - code
+        - name
+    Project:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        coverUrl:
+          type:
+            - string
+            - "null"
+          maxLength: 2048
+          format: uri
+        githubUrl:
+          type:
+            - string
+            - "null"
+          maxLength: 2048
+          format: uri
+        prodUrl:
+          type:
+            - string
+            - "null"
+          maxLength: 2048
+          format: uri
+        isPublic:
+          type: boolean
+        isFeatured:
+          type: boolean
+        position:
+          type: integer
+          minimum: 0
+        startDate:
+          type:
+            - string
+            - "null"
+          format: date
+          example: 2026-12-15
+        endDate:
+          type:
+            - string
+            - "null"
+          format: date
+          example: 2026-12-15
+        stackIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        translations:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProjectTranslation"
+        createdAt:
+          type: string
+          format: date-time
+          example: 2026-12-15T10:00:00.000Z
+        updatedAt:
+          type: string
+          format: date-time
+          example: 2026-12-15T10:00:00.000Z
+      required:
+        - id
+        - coverUrl
+        - githubUrl
+        - prodUrl
+        - isPublic
+        - isFeatured
+        - position
+        - startDate
+        - endDate
+        - stackIds
+        - translations
+        - createdAt
+        - updatedAt
+    ProjectTranslation:
+      type: object
+      properties:
+        languageCode:
+          type: string
+          minLength: 2
+          maxLength: 10
+          pattern: ^[a-z]{2}(?:-[A-Z]{2})?$
+          example: fr
+        slug:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[a-z0-9]+(?:-[a-z0-9]+)*$
+          example: mon-projet
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        metaTitle:
+          type:
+            - string
+            - "null"
+          minLength: 1
+          maxLength: 200
+        metaDescription:
+          type:
+            - string
+            - "null"
+          minLength: 1
+          maxLength: 500
+      required:
+        - languageCode
+        - slug
+        - title
+        - metaTitle
+        - metaDescription
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+              example: NOT_FOUND
+            message:
+              type: string
+            issues:
+              type: array
+              items:
+                type: object
+                properties:
+                  path:
+                    type: string
+                  message:
+                    type: string
+                required:
+                  - path
+                  - message
+          required:
+            - code
+            - message
+      required:
+        - error
+    ProjectCreate:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+          example: Dashboard Overkill
+        coverUrl:
+          type:
+            - string
+            - "null"
+          maxLength: 2048
+          format: uri
+        githubUrl:
+          type:
+            - string
+            - "null"
+          maxLength: 2048
+          format: uri
+        prodUrl:
+          type:
+            - string
+            - "null"
+          maxLength: 2048
+          format: uri
+        isFeatured:
+          type: boolean
+        startDate:
+          type:
+            - string
+            - "null"
+          format: date
+          example: 2026-12-15
+        endDate:
+          type:
+            - string
+            - "null"
+          format: date
+          example: 2026-12-15
+        stackIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+      required:
+        - name
+    Stack:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+          minLength: 1
+          maxLength: 100
+          example: TypeScript
+        slug:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[a-z0-9]+(?:-[a-z0-9]+)*$
+          example: mon-projet
+        color:
+          type: string
+          pattern: ^#[0-9a-fA-F]{6}$
+          example: "#3b82f6"
+      required:
+        - id
+        - title
+        - slug
+        - color
+    StackCreate:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 100
+          example: TypeScript
+        slug:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[a-z0-9]+(?:-[a-z0-9]+)*$
+          example: mon-projet
+        color:
+          type: string
+          pattern: ^#[0-9a-fA-F]{6}$
+          example: "#3b82f6"
+      required:
+        - title
+        - slug
+        - color
+    ProjectUpdate:
+      type: object
+      properties:
+        coverUrl:
+          type:
+            - string
+            - "null"
+          maxLength: 2048
+          format: uri
+        githubUrl:
+          type:
+            - string
+            - "null"
+          maxLength: 2048
+          format: uri
+        prodUrl:
+          type:
+            - string
+            - "null"
+          maxLength: 2048
+          format: uri
+        isPublic:
+          type: boolean
+        isFeatured:
+          type: boolean
+        position:
+          type: integer
+          minimum: 0
+        startDate:
+          type:
+            - string
+            - "null"
+          format: date
+          example: 2026-12-15
+        endDate:
+          type:
+            - string
+            - "null"
+          format: date
+          example: 2026-12-15
+        stackIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+    StackUpdate:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 100
+          example: TypeScript
+        slug:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[a-z0-9]+(?:-[a-z0-9]+)*$
+          example: mon-projet
+        color:
+          type: string
+          pattern: ^#[0-9a-fA-F]{6}$
+          example: "#3b82f6"
+    ProjectTranslationUpsert:
+      type: object
+      properties:
+        slug:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[a-z0-9]+(?:-[a-z0-9]+)*$
+          example: mon-projet
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        metaTitle:
+          type:
+            - string
+            - "null"
+          minLength: 1
+          maxLength: 200
+        metaDescription:
+          type:
+            - string
+            - "null"
+          minLength: 1
+          maxLength: 500
+      required:
+        - slug
+        - title
+    Label:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        projectId:
+          type: string
+          format: uuid
+        slug:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[a-z0-9]+(?:-[a-z0-9]+)*$
+          example: mon-projet
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        color:
+          type: string
+          pattern: ^#[0-9a-fA-F]{6}$
+          example: "#3b82f6"
+      required:
+        - id
+        - projectId
+        - slug
+        - name
+        - color
+    LabelCreate:
+      type: object
+      properties:
+        slug:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[a-z0-9]+(?:-[a-z0-9]+)*$
+          example: mon-projet
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        color:
+          type: string
+          pattern: ^#[0-9a-fA-F]{6}$
+          example: "#3b82f6"
+      required:
+        - slug
+        - name
+        - color
+    Status:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[a-z0-9]+(?:-[a-z0-9]+)*$
+          example: mon-projet
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        category:
+          $ref: "#/components/schemas/StatusCategory"
+        position:
+          type: integer
+          minimum: 0
+        color:
+          type: string
+          pattern: ^#[0-9a-fA-F]{6}$
+          example: "#3b82f6"
+      required:
+        - id
+        - slug
+        - name
+        - category
+        - position
+        - color
+    StatusCategory:
+      type: string
+      enum:
+        - todo
+        - in_progress
+        - done
+    StatusCreate:
+      type: object
+      properties:
+        slug:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[a-z0-9]+(?:-[a-z0-9]+)*$
+          example: mon-projet
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        category:
+          $ref: "#/components/schemas/StatusCategory"
+        color:
+          type: string
+          pattern: ^#[0-9a-fA-F]{6}$
+          example: "#3b82f6"
+        position:
+          type: integer
+          minimum: 0
+      required:
+        - slug
+        - name
+        - category
+        - color
+    Ticket:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        projectId:
+          type: string
+          format: uuid
+        parentId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        statusId:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 300
+        body:
+          type:
+            - string
+            - "null"
+          description: Markdown
+        priority:
+          $ref: "#/components/schemas/TicketPriority"
+        position:
+          type: integer
+          minimum: 0
+        startDate:
+          type:
+            - string
+            - "null"
+          format: date-time
+          example: 2026-12-15T10:00:00.000Z
+        endDate:
+          type:
+            - string
+            - "null"
+          format: date-time
+          example: 2026-12-15T10:00:00.000Z
+        isArchived:
+          type: boolean
+        labelIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        createdAt:
+          type: string
+          format: date-time
+          example: 2026-12-15T10:00:00.000Z
+        updatedAt:
+          type: string
+          format: date-time
+          example: 2026-12-15T10:00:00.000Z
+      required:
+        - id
+        - projectId
+        - parentId
+        - statusId
+        - name
+        - body
+        - priority
+        - position
+        - startDate
+        - endDate
+        - isArchived
+        - labelIds
+        - createdAt
+        - updatedAt
+    TicketPriority:
+      type:
+        - string
+        - "null"
+      enum:
+        - low
+        - medium
+        - high
+        - urgent
+        - null
+    TicketCreate:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 300
+        body:
+          type:
+            - string
+            - "null"
+        priority:
+          $ref: "#/components/schemas/TicketPriority"
+        statusId:
+          type: string
+          format: uuid
+        parentId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        labelIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+      required:
+        - name
+    TicketMove:
+      type: object
+      properties:
+        statusId:
+          type: string
+          format: uuid
+        parentId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        position:
+          type: integer
+          minimum: 0
+    LabelUpdate:
+      type: object
+      properties:
+        slug:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[a-z0-9]+(?:-[a-z0-9]+)*$
+          example: mon-projet
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        color:
+          type: string
+          pattern: ^#[0-9a-fA-F]{6}$
+          example: "#3b82f6"
+    StatusUpdate:
+      type: object
+      properties:
+        slug:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[a-z0-9]+(?:-[a-z0-9]+)*$
+          example: mon-projet
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        category:
+          $ref: "#/components/schemas/StatusCategory"
+        position:
+          type: integer
+          minimum: 0
+        color:
+          type: string
+          pattern: ^#[0-9a-fA-F]{6}$
+          example: "#3b82f6"
+    TicketUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 300
+        body:
+          type:
+            - string
+            - "null"
+        priority:
+          $ref: "#/components/schemas/TicketPriority"
+        isArchived:
+          type: boolean
+        labelIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+  parameters: {}
+paths:
+  /health:
+    get:
+      tags:
+        - core
+      summary: État de l’API
+      responses:
+        "200":
+          description: L’API répond
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+  /v1/languages:
+    get:
+      tags:
+        - core
+      summary: Lister les langues disponibles
+      responses:
+        "200":
+          description: Langues
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Language"
+  /v1/projects:
+    post:
+      tags:
+        - projects
+      summary: Créer un projet
+      description: Le nom remplit le titre et le slug de chaque langue disponible. Le projet est créé privé, en dernière position.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProjectCreate"
+      responses:
+        "201":
+          description: Projet créé
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Project"
+        "400":
+          description: Requête invalide
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Conflit avec l’état actuel (doublon, ressource utilisée…)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Règle métier non respectée
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    get:
+      tags:
+        - projects
+      summary: Lister les projets (triés par position)
+      responses:
+        "200":
+          description: Projets
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Project"
+  /v1/stacks:
+    post:
+      tags:
+        - projects
+      summary: Créer une stack
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StackCreate"
+      responses:
+        "201":
+          description: Stack créée
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Stack"
+        "400":
+          description: Requête invalide
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Conflit avec l’état actuel (doublon, ressource utilisée…)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    get:
+      tags:
+        - projects
+      summary: Lister les stacks
+      responses:
+        "200":
+          description: Stacks
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Stack"
+  /v1/projects/{id}:
+    delete:
+      tags:
+        - projects
+      summary: Supprimer un projet
+      description: Refusé (409) si le projet a encore des tickets ou des labels.
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      responses:
+        "204":
+          description: Succès, sans contenu
+        "404":
+          description: Ressource introuvable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Conflit avec l’état actuel (doublon, ressource utilisée…)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    get:
+      tags:
+        - projects
+      summary: Lire un projet
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      responses:
+        "200":
+          description: Projet
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Project"
+        "404":
+          description: Ressource introuvable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    patch:
+      tags:
+        - projects
+      summary: Modifier un projet
+      description: Publier (isPublic = true) exige metaTitle et metaDescription dans toutes les traductions.
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProjectUpdate"
+      responses:
+        "200":
+          description: Projet modifié
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Project"
+        "400":
+          description: Requête invalide
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Ressource introuvable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Règle métier non respectée
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/stacks/{id}:
+    delete:
+      tags:
+        - projects
+      summary: Supprimer une stack (la retire des projets)
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      responses:
+        "204":
+          description: Succès, sans contenu
+        "404":
+          description: Ressource introuvable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    patch:
+      tags:
+        - projects
+      summary: Modifier une stack
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StackUpdate"
+      responses:
+        "200":
+          description: Stack modifiée
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Stack"
+        "400":
+          description: Requête invalide
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Ressource introuvable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Conflit avec l’état actuel (doublon, ressource utilisée…)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/projects/{id}/translations/{languageCode}:
+    put:
+      tags:
+        - projects
+      summary: Créer ou remplacer la traduction d’un projet
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+        - schema:
+            type: string
+            minLength: 2
+            maxLength: 10
+            pattern: ^[a-z]{2}(?:-[A-Z]{2})?$
+            example: fr
+          required: true
+          name: languageCode
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProjectTranslationUpsert"
+      responses:
+        "200":
+          description: Projet avec ses traductions à jour
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Project"
+        "400":
+          description: Requête invalide
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Ressource introuvable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Conflit avec l’état actuel (doublon, ressource utilisée…)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Règle métier non respectée
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/projects/{projectId}/labels:
+    post:
+      tags:
+        - tickets
+      summary: Créer un label dans un projet
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: projectId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LabelCreate"
+      responses:
+        "201":
+          description: Label créé
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Label"
+        "400":
+          description: Requête invalide
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Ressource introuvable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Conflit avec l’état actuel (doublon, ressource utilisée…)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    get:
+      tags:
+        - tickets
+      summary: Lister les labels d’un projet
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: projectId
+          in: path
+      responses:
+        "200":
+          description: Labels
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Label"
+        "404":
+          description: Ressource introuvable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/statuses:
+    post:
+      tags:
+        - tickets
+      summary: Créer un statut
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StatusCreate"
+      responses:
+        "201":
+          description: Statut créé
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Status"
+        "400":
+          description: Requête invalide
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Conflit avec l’état actuel (doublon, ressource utilisée…)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    get:
+      tags:
+        - tickets
+      summary: Lister les statuts (colonnes), triés par position
+      responses:
+        "200":
+          description: Statuts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Status"
+  /v1/projects/{projectId}/tickets:
+    post:
+      tags:
+        - tickets
+      summary: Créer un ticket
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: projectId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TicketCreate"
+      responses:
+        "201":
+          description: Ticket créé
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ticket"
+        "400":
+          description: Requête invalide
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Ressource introuvable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Règle métier non respectée
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    get:
+      tags:
+        - tickets
+      summary: Lister les tickets d’un projet (liste à plat, arborescence via parentId)
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: projectId
+          in: path
+        - schema:
+            type: string
+            enum:
+              - "true"
+              - "false"
+            description: Inclure les tickets archivés
+          required: false
+          description: Inclure les tickets archivés
+          name: includeArchived
+          in: query
+      responses:
+        "200":
+          description: Tickets
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Ticket"
+        "404":
+          description: Ressource introuvable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/labels/{id}:
+    delete:
+      tags:
+        - tickets
+      summary: Supprimer un label (le retire des tickets)
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      responses:
+        "204":
+          description: Succès, sans contenu
+        "404":
+          description: Ressource introuvable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    patch:
+      tags:
+        - tickets
+      summary: Modifier un label
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LabelUpdate"
+      responses:
+        "200":
+          description: Label modifié
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Label"
+        "400":
+          description: Requête invalide
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Ressource introuvable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Conflit avec l’état actuel (doublon, ressource utilisée…)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/statuses/{id}:
+    delete:
+      tags:
+        - tickets
+      summary: Supprimer un statut
+      description: Refusé (409) si des tickets l’utilisent encore.
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      responses:
+        "204":
+          description: Succès, sans contenu
+        "404":
+          description: Ressource introuvable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Conflit avec l’état actuel (doublon, ressource utilisée…)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    patch:
+      tags:
+        - tickets
+      summary: Modifier un statut
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StatusUpdate"
+      responses:
+        "200":
+          description: Statut modifié
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Status"
+        "400":
+          description: Requête invalide
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Ressource introuvable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Conflit avec l’état actuel (doublon, ressource utilisée…)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/tickets/{id}:
+    delete:
+      tags:
+        - tickets
+      summary: Supprimer un ticket et tous ses sous-tickets
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      responses:
+        "204":
+          description: Succès, sans contenu
+        "404":
+          description: Ressource introuvable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    get:
+      tags:
+        - tickets
+      summary: Lire un ticket
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      responses:
+        "200":
+          description: Ticket
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ticket"
+        "404":
+          description: Ressource introuvable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    patch:
+      tags:
+        - tickets
+      summary: "Modifier un ticket (hors statut, parent et position : voir /move)"
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TicketUpdate"
+      responses:
+        "200":
+          description: Ticket modifié
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ticket"
+        "400":
+          description: Requête invalide
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Ressource introuvable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Règle métier non respectée
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/tickets/{id}/move:
+    post:
+      tags:
+        - tickets
+      summary: Déplacer un ticket (statut, parent, position)
+      description: "Passage dans un statut in_progress : startDate remplie si vide. Passage en done : endDate = maintenant. Retour depuis done : endDate effacée. Un ticket ne peut pas devenir le descendant de lui-même."
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TicketMove"
+      responses:
+        "200":
+          description: Ticket déplacé
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ticket"
+        "400":
+          description: Requête invalide
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Ressource introuvable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Règle métier non respectée
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+webhooks: {}

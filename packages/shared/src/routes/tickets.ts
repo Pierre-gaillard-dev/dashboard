@@ -1,0 +1,181 @@
+import { createRoute, z } from '@hono/zod-openapi';
+import { API_PREFIX, IdParamsSchema, ProjectIdParamsSchema } from '../schemas/common.ts';
+import {
+  LabelCreateSchema,
+  LabelSchema,
+  LabelUpdateSchema,
+  StatusCreateSchema,
+  StatusSchema,
+  StatusUpdateSchema,
+  TicketCreateSchema,
+  TicketListQuerySchema,
+  TicketMoveSchema,
+  TicketSchema,
+  TicketUpdateSchema,
+} from '../schemas/tickets.ts';
+import { errors, jsonBody, jsonContent, noContent } from './helpers.ts';
+
+/* ───────────── Statuses ───────────── */
+
+export const listStatusesRoute = createRoute({
+  method: 'get',
+  path: `${API_PREFIX}/statuses`,
+  tags: ['tickets'],
+  summary: 'Lister les statuts (colonnes), triés par position',
+  responses: { 200: jsonContent(z.array(StatusSchema), 'Statuts') },
+});
+
+export const createStatusRoute = createRoute({
+  method: 'post',
+  path: `${API_PREFIX}/statuses`,
+  tags: ['tickets'],
+  summary: 'Créer un statut',
+  request: { body: jsonBody(StatusCreateSchema) },
+  responses: { 201: jsonContent(StatusSchema, 'Statut créé'), 400: errors[400], 409: errors[409] },
+});
+
+export const updateStatusRoute = createRoute({
+  method: 'patch',
+  path: `${API_PREFIX}/statuses/{id}`,
+  tags: ['tickets'],
+  summary: 'Modifier un statut',
+  request: { params: IdParamsSchema, body: jsonBody(StatusUpdateSchema) },
+  responses: {
+    200: jsonContent(StatusSchema, 'Statut modifié'),
+    400: errors[400],
+    404: errors[404],
+    409: errors[409],
+  },
+});
+
+export const deleteStatusRoute = createRoute({
+  method: 'delete',
+  path: `${API_PREFIX}/statuses/{id}`,
+  tags: ['tickets'],
+  summary: 'Supprimer un statut',
+  description: 'Refusé (409) si des tickets l’utilisent encore.',
+  request: { params: IdParamsSchema },
+  responses: { 204: noContent, 404: errors[404], 409: errors[409] },
+});
+
+/* ───────────── Labels ───────────── */
+
+export const listLabelsRoute = createRoute({
+  method: 'get',
+  path: `${API_PREFIX}/projects/{projectId}/labels`,
+  tags: ['tickets'],
+  summary: 'Lister les labels d’un projet',
+  request: { params: ProjectIdParamsSchema },
+  responses: { 200: jsonContent(z.array(LabelSchema), 'Labels'), 404: errors[404] },
+});
+
+export const createLabelRoute = createRoute({
+  method: 'post',
+  path: `${API_PREFIX}/projects/{projectId}/labels`,
+  tags: ['tickets'],
+  summary: 'Créer un label dans un projet',
+  request: { params: ProjectIdParamsSchema, body: jsonBody(LabelCreateSchema) },
+  responses: {
+    201: jsonContent(LabelSchema, 'Label créé'),
+    400: errors[400],
+    404: errors[404],
+    409: errors[409],
+  },
+});
+
+export const updateLabelRoute = createRoute({
+  method: 'patch',
+  path: `${API_PREFIX}/labels/{id}`,
+  tags: ['tickets'],
+  summary: 'Modifier un label',
+  request: { params: IdParamsSchema, body: jsonBody(LabelUpdateSchema) },
+  responses: {
+    200: jsonContent(LabelSchema, 'Label modifié'),
+    400: errors[400],
+    404: errors[404],
+    409: errors[409],
+  },
+});
+
+export const deleteLabelRoute = createRoute({
+  method: 'delete',
+  path: `${API_PREFIX}/labels/{id}`,
+  tags: ['tickets'],
+  summary: 'Supprimer un label (le retire des tickets)',
+  request: { params: IdParamsSchema },
+  responses: { 204: noContent, 404: errors[404] },
+});
+
+/* ───────────── Tickets ───────────── */
+
+export const listTicketsRoute = createRoute({
+  method: 'get',
+  path: `${API_PREFIX}/projects/{projectId}/tickets`,
+  tags: ['tickets'],
+  summary: 'Lister les tickets d’un projet (liste à plat, arborescence via parentId)',
+  request: { params: ProjectIdParamsSchema, query: TicketListQuerySchema },
+  responses: { 200: jsonContent(z.array(TicketSchema), 'Tickets'), 404: errors[404] },
+});
+
+export const createTicketRoute = createRoute({
+  method: 'post',
+  path: `${API_PREFIX}/projects/{projectId}/tickets`,
+  tags: ['tickets'],
+  summary: 'Créer un ticket',
+  request: { params: ProjectIdParamsSchema, body: jsonBody(TicketCreateSchema) },
+  responses: {
+    201: jsonContent(TicketSchema, 'Ticket créé'),
+    400: errors[400],
+    404: errors[404],
+    422: errors[422],
+  },
+});
+
+export const getTicketRoute = createRoute({
+  method: 'get',
+  path: `${API_PREFIX}/tickets/{id}`,
+  tags: ['tickets'],
+  summary: 'Lire un ticket',
+  request: { params: IdParamsSchema },
+  responses: { 200: jsonContent(TicketSchema, 'Ticket'), 404: errors[404] },
+});
+
+export const updateTicketRoute = createRoute({
+  method: 'patch',
+  path: `${API_PREFIX}/tickets/{id}`,
+  tags: ['tickets'],
+  summary: 'Modifier un ticket (hors statut, parent et position : voir /move)',
+  request: { params: IdParamsSchema, body: jsonBody(TicketUpdateSchema) },
+  responses: {
+    200: jsonContent(TicketSchema, 'Ticket modifié'),
+    400: errors[400],
+    404: errors[404],
+    422: errors[422],
+  },
+});
+
+export const deleteTicketRoute = createRoute({
+  method: 'delete',
+  path: `${API_PREFIX}/tickets/{id}`,
+  tags: ['tickets'],
+  summary: 'Supprimer un ticket et tous ses sous-tickets',
+  request: { params: IdParamsSchema },
+  responses: { 204: noContent, 404: errors[404] },
+});
+
+export const moveTicketRoute = createRoute({
+  method: 'post',
+  path: `${API_PREFIX}/tickets/{id}/move`,
+  tags: ['tickets'],
+  summary: 'Déplacer un ticket (statut, parent, position)',
+  description:
+    'Passage dans un statut in_progress : startDate remplie si vide. Passage en done : endDate = maintenant. ' +
+    'Retour depuis done : endDate effacée. Un ticket ne peut pas devenir le descendant de lui-même.',
+  request: { params: IdParamsSchema, body: jsonBody(TicketMoveSchema) },
+  responses: {
+    200: jsonContent(TicketSchema, 'Ticket déplacé'),
+    400: errors[400],
+    404: errors[404],
+    422: errors[422],
+  },
+});
