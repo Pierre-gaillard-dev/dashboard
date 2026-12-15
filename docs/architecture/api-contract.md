@@ -2,27 +2,47 @@
 
 ## Principe
 
-La communication entre le backend Node.js et les clients se fait **strictement** :
+La communication entre le backend et les clients se fait **strictement** :
 
 - par HTTP/JSON ;
-- selon une spécification **OpenAPI** (`openapi.json` / `openapi.yaml`) stockée dans `packages/`.
+- selon une spécification **OpenAPI**.
 
-**Aucun fichier de code métier** n'est partagé entre le backend et les apps natives (Kotlin, Ubuntu). Le contrat OpenAPI est la seule interface.
+**Aucun fichier de code métier** n'est partagé entre le backend et les apps natives (Kotlin, Ubuntu). Le contrat OpenAPI est la seule interface ([ADR 0003](../decisions/0003-contrat-openapi.md)).
+
+## Zod est la source, OpenAPI est généré
+
+On n'écrit **jamais** `openapi.yaml` à la main ([ADR 0006](../decisions/0006-contrat-genere-depuis-zod.md)).
+
+```
+packages/shared/src/schemas/*   ─┐
+packages/shared/src/routes/*    ─┴─► script de génération ─► packages/shared/openapi.yaml (commité)
+```
+
+1. Les **schémas Zod** (corps de requête, réponses, paramètres) et les **contrats de routes** (méthode, chemin, entrées, sorties, codes de réponse) sont écrits dans `packages/shared`, avec `@hono/zod-openapi`.
+2. `apps/api` implémente ces routes. Le typage garantit que chaque handler respecte son contrat.
+3. Un script génère `packages/shared/openapi.yaml`. Ce fichier est **commité** pour que les apps natives puissent l'utiliser sans Node.
+4. Une vérification (CI ou pre-commit) échoue si `openapi.yaml` n'est plus à jour par rapport aux schémas.
+
+## Contrat d'API et modèle de données sont séparés
+
+Les schémas du contrat (`packages/shared`) sont des **DTO écrits à la main**. Ils ne sont **pas** dérivés des tables Drizzle. Une évolution de la base ne doit pas modifier l'API sans qu'on le décide. Si besoin, `drizzle-zod` ne s'utilise qu'à l'intérieur de `apps/api`.
+
+## Versionnement
+
+- Toutes les routes sont préfixées par **`/v1`**.
+- Les apps natives installées ne se mettent pas à jour en même temps que l'API : un changement cassant implique une nouvelle version (`/v2`), avec une période où les deux versions coexistent.
 
 ## Rôles
 
 | Acteur | Rôle vis-à-vis du contrat |
 | --- | --- |
-| `apps/api` | Implémente le contrat. Les validations s'appuient sur les schémas Zod de `packages/shared`. |
-| `apps/web`, `apps/diagram` | Consomment les types et schémas TS partagés et/ou le contrat. |
-| `apps/kotlin`, `apps/ubuntu` | Consomment uniquement le contrat (génération de client possible). |
-| Portfolio (externe) | Consomme le sous-ensemble public en lecture seule. |
+| `packages/shared` | Définit le contrat (Zod) et contient `openapi.yaml` généré |
+| `apps/api` | Implémente le contrat |
+| `apps/web`, `apps/diagram` | Importent directement les schémas et types TS |
+| `apps/kotlin`, `apps/ubuntu` | Génèrent leur client depuis `openapi.yaml` |
+| Portfolio (externe) | Consomme le sous-ensemble public en lecture seule |
 
 ## À définir
 
-- Le sens de génération : spec écrite à la main, ou générée depuis les schémas Zod (ex. `zod-to-openapi`).
-- L'outillage de génération des clients Kotlin et Ubuntu.
-- La stratégie de versionnement de l'API (préfixe `/v1`, etc.).
-- L'emplacement exact du fichier de spec dans `packages/`.
-
-Voir l'[ADR 0003](../decisions/0003-contrat-openapi.md).
+- L'outil de génération des clients Kotlin et Ubuntu.
+- La documentation interactive exposée par l'API (Scalar, Swagger UI…), et si elle l'est aussi en production.

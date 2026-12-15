@@ -1,5 +1,7 @@
-// Schéma de référence — Dashboard Overkill
-// Source de vérité du modèle de données. Doc : docs/database/README.md
+// Schéma du modèle de données — Dashboard Overkill
+// Doc : docs/database/README.md
+// À terme, ce fichier est GÉNÉRÉ depuis le schéma Drizzle (apps/api/src/data/database/schema/) : ne pas le modifier à la main.
+// En attendant, il sert de modèle cible pour écrire le schéma Drizzle.
 // PostgreSQL, schéma unique `public`, domaines regroupés par TableGroup (pas de préfixe).
 
 /* ─────────────────────────────── core ─────────────────────────────── */

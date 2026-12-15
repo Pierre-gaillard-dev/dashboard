@@ -1,6 +1,10 @@
 # Base de données
 
-> **Source de vérité : [schema.dbml](schema.dbml).** Les pages de ce dossier expliquent le *pourquoi* et les règles métier. Le DBML fait foi pour les noms et les types.
+> **Source de vérité : le schéma Drizzle** de l'API ([apps/api/docs/database.md](../../apps/api/docs/database.md)).
+> [schema.dbml](schema.dbml) en est **généré** pour la lecture et la visualisation (dbdiagram.io), et ne se modifie pas à la main.
+> Tant que le schéma Drizzle n'existe pas, `schema.dbml` sert de modèle cible pour l'écrire.
+>
+> Les pages de ce dossier expliquent le *pourquoi* et les règles métier.
 
 ## Principes
 
@@ -37,7 +41,3 @@ Certaines règles ne sont pas exprimables simplement en contraintes SQL. L'API l
 - les `meta_*` d'un projet doivent être remplis pour le publier ([projects.md](projects.md)) ;
 - un label et un ticket liés appartiennent au même projet ([tickets.md](tickets.md)) ;
 - `start_date` et `end_date` d'un ticket sont remplies automatiquement ([tickets.md](tickets.md)).
-
-## À définir
-
-- L'outil de migration et la façon de garder les migrations alignées sur `schema.dbml`.

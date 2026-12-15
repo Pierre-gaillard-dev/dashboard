@@ -17,6 +17,11 @@ L'email autorisé est fourni par **configuration** (`OWNER_EMAIL`) et n'est jama
 
 ## Sessions
 
+Modèle de tokens (implémentation : [ADR API 0003](../../apps/api/docs/decisions/0003-auth-arctic-sessions.md)) :
+
+- **access token** : JWT court, envoyé à chaque requête ;
+- **refresh token** : opaque, stocké **hashé** dans `Session`, il sert à obtenir un nouvel access token.
+
 Après la connexion, l'API crée une ligne `Session` par appareil ([database/core.md](../database/core.md)). On peut ainsi lister les appareils connectés et en **révoquer un** sans toucher aux autres. Le stockage du token côté client est décrit dans [tokens.md](tokens.md).
 
 ## Évolution prévue
@@ -27,6 +32,5 @@ Voir l'[ADR 0004](../decisions/0004-auth-google-whitelist.md).
 
 ## À définir
 
-- Le format des tokens : access token court + refresh token stocké hashé dans `Session` ?
 - La durée de vie et la rotation des tokens.
 - Le flux OAuth sur les apps natives (PKCE, navigateur système…).

@@ -1,5 +1,7 @@
 # Décisions d'architecture (ADR)
 
+Décisions **transverses** uniquement. Les décisions techniques propres à une app sont dans `apps/<app>/docs/decisions/` (ex. [apps/api](../../apps/api/docs/decisions/README.md)).
+
 Une décision structurante = un fichier `NNNN-titre.md`. On ne modifie pas un ADR accepté : on en écrit un nouveau qui le remplace.
 
 | # | Décision | Statut |
@@ -9,6 +11,7 @@ Une décision structurante = un fichier `NNNN-titre.md`. On ne modifie pas un AD
 | [0003](0003-contrat-openapi.md) | Contrat OpenAPI entre le backend et les apps natives | Accepté |
 | [0004](0004-auth-google-whitelist.md) | Google OAuth + whitelist d'email | Accepté |
 | [0005](0005-tablegroups-sans-prefixe.md) | TableGroups sans préfixe de table | Accepté |
+| [0006](0006-contrat-genere-depuis-zod.md) | Contrat Zod comme source, OpenAPI généré, routes `/v1` | Accepté |
 
 ## Modèle
 
