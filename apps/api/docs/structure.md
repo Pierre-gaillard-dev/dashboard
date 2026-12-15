@@ -1,50 +1,65 @@
 # Organisation du code
 
-## Arborescence (prévisionnelle)
+## Arborescence
 
 ```
 apps/api/
 ├── src/
-│   ├── index.ts              # Démarrage du serveur
-│   ├── app.ts                # Instance Hono, middlewares, montage des routes /v1
-│   ├── config.ts             # Variables d'environnement validées par Zod
-│   ├── data/                 # TOUT l'accès aux données (lecture et écriture)
-│   │   ├── database/         # PostgreSQL
-│   │   │   ├── client.ts     # Client Drizzle / connexion
-│   │   │   ├── schema/       # Schéma Drizzle, un fichier par domaine (core, projects, tickets, diagrams)
-│   │   │   └── <domaine>/    # Fonctions d'accès par domaine (requêtes, insertions, mises à jour)
-│   │   └── files/            # (plus tard) Manipulation des fichiers : pièces jointes sur disque local
-│   ├── features/             # Implémentation des routes du contrat (packages/shared)
-│   │   └── <domaine>/        # Handlers et logique métier du domaine
-│   └── lib/                  # Transverse : auth, erreurs, logger…
-├── drizzle/                  # Migrations générées par drizzle-kit (commitées)
-├── docs/                     # Doc propre à l'API
+│   ├── index.ts                  # Démarrage : config, migrations, serveur, arrêt propre
+│   ├── app.ts                    # createApp(deps) : middlewares, montage des features, /docs, erreurs
+│   ├── config.ts                 # Variables d'environnement validées par Zod
+│   ├── data/                     # TOUT l'accès aux données (lecture et écriture)
+│   │   ├── database/             # PostgreSQL
+│   │   │   ├── client.ts         # Client Drizzle, migrations, types Database / Executor
+│   │   │   ├── utils.ts          # one(), Patch<T>…
+│   │   │   ├── schema/           # Schéma Drizzle, un fichier par domaine (core, projects, tickets, diagrams)
+│   │   │   ├── core/             # languages
+│   │   │   ├── projects/         # projects, stacks
+│   │   │   └── tickets/          # tickets, statuses, labels
+│   │   └── files/                # (plus tard) pièces jointes sur disque local
+│   ├── features/                 # Implémentation des routes du contrat (packages/shared)
+│   │   ├── core/                 # /health, /v1/languages
+│   │   ├── projects/             # /v1/projects, /v1/stacks
+│   │   └── tickets/              # /v1/statuses, /v1/labels, /v1/tickets (+ règle des dates)
+│   └── lib/                      # Transverse : deps, errors, logger, router, slug
+├── drizzle/                      # Migrations SQL (générées + seed), commitées
+├── scripts/                      # migrate.ts, generate-dbml.ts
+├── test/                         # Vitest : unitaires + intégration sur PostgreSQL
 ├── Dockerfile
-└── drizzle.config.ts
+├── drizzle.config.ts
+├── tsdown.config.ts
+└── vitest.config.ts
 ```
 
 ## Les deux couches
 
-| Couche | Rôle | Peut importer |
-| --- | --- | --- |
-| `data/` | **Seule** couche qui lit ou écrit des données. Elle ne connaît ni HTTP ni Hono. `data/database/` : client, schéma Drizzle, requêtes par domaine. `data/files/` (plus tard) : lecture et écriture des fichiers dans `ATTACHMENTS_DIR`. | `drizzle`, `node:fs`, `lib/` |
-| `features/` | Implémente les routes de `packages/shared` : lit la requête validée, applique les règles métier, appelle `data/`, renvoie la réponse du contrat. | `data/`, `lib/`, `packages/shared` |
+| Couche      | Rôle                                                                                                                                                                                                          | Peut importer                      |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| `data/`     | **Seule** couche qui lit ou écrit des données. Elle ne connaît ni HTTP ni Hono. `data/database/` : client, schéma Drizzle, requêtes par domaine. `data/files/` (plus tard) : fichiers dans `ATTACHMENTS_DIR`. | `drizzle`, `node:fs`, `lib/`       |
+| `features/` | Implémente les routes de `packages/shared` : lit la requête validée, applique les règles métier, appelle `data/`, renvoie la réponse du contrat.                                                              | `data/`, `lib/`, `packages/shared` |
 
-Règles :
+Règles, **vérifiées par ESLint** (`no-restricted-imports` sur `src/features/**`) :
 
-- `features/` n'importe **jamais** `drizzle`, `data/database/schema` ni `node:fs` directement. Tout accès passe par une fonction de `data/database/<domaine>/` ou de `data/files/`.
-- `data/` ne dépend jamais de `features/` (la dépendance va dans un seul sens).
-- Les types de `data/` (lignes de tables) ne sortent pas tels quels dans les réponses : `features/` les convertit dans les DTO du contrat.
+- `features/` n'importe **jamais** `drizzle-orm`, `postgres`, `data/database/schema`, `data/database/client` ni `node:fs`. Tout accès passe par une fonction de `data/database/<domaine>/` ou de `data/files/`.
+- `data/` ne dépend jamais de `features/`.
+- Les lignes de `data/` ne sortent pas telles quelles : `features/` les convertit dans les DTO du contrat (`toProjectDto`, `toTicketDto`…).
+
+## Conventions
+
+- **Dépendances injectées** : `createApp({ config, db, logger })`, puis chaque feature reçoit `Deps`. Les tests construisent l'app sur une base de test de la même façon.
+- **Fonctions de `data/`** : premier argument `db: Executor` (la base ou une transaction). Une opération qui touche plusieurs tables ouvre sa transaction **dans `data/`** (ex. `createProject`, `moveTicket`).
+- **Mises à jour partielles** : type `Patch<T>` ; une clé `undefined` laisse la colonne inchangée.
+- **Erreurs** : lever une `AppError` (`notFound`, `conflict`, `unprocessable` dans `lib/errors.ts`), depuis `features/` ou `data/`. Le gestionnaire de l'app la convertit au format `Error` du contrat. Les violations d'unicité et de clé étrangère PostgreSQL sont traduites dans `data/` (ex. `SLUG_TAKEN`, `PROJECT_IN_USE`).
+- **Validation** : faite par `@hono/zod-openapi` avant le handler ; une requête invalide renvoie `400 VALIDATION_ERROR` avec le détail (`lib/router.ts`).
 
 ## Règles de code
 
-- TypeScript `strict`, `any` interdit (règle ESLint).
+- TypeScript `strict` (+ `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`), `any` interdit.
 - Les routes implémentent les contrats de `packages/shared`. On ne définit jamais de route en dehors du contrat.
-- Toutes les routes sont sous `/v1`.
+- Toutes les routes métier sont sous `/v1`.
 - Requêtes SQL paramétrées uniquement (Drizzle ou template `sql`), et seulement dans `data/database/`.
 - Toute modification du modèle de données passe par le schéma Drizzle ([database.md](database.md)).
 
 ## À définir
 
-- L'emplacement des règles métier transverses à plusieurs domaines.
-- Le découpage des transactions qui touchent plusieurs fonctions de `data/` (qui ouvre la transaction ?).
+L'emplacement des règles métier transverses à plusieurs domaines.

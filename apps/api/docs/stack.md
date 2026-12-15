@@ -1,15 +1,16 @@
 # Stack technique de l'API
 
-| Besoin | Choix | Notes |
-| --- | --- | --- |
-| Runtime | **Node.js 26 LTS** (« Lithium ») | Version figée dans `engines`, `.nvmrc` et l'image Docker |
-| Framework HTTP | **Hono** + **`@hono/zod-openapi`** (serveur : `@hono/node-server`) | [ADR 0001](decisions/0001-hono-zod-openapi.md) |
-| Validation | **Zod** | Schémas du contrat dans `packages/shared` |
-| Base de données | **Drizzle ORM** + **drizzle-kit** | [ADR 0002](decisions/0002-drizzle.md) |
-| Authentification | **arctic** (Google OAuth) + **jose** (JWT) | [ADR 0003](decisions/0003-auth-arctic-sessions.md) |
-| Logs | **pino** | Logs JSON |
-| Configuration | Variables d'environnement **validées par Zod** au démarrage | L'API refuse de démarrer si la config est invalide |
-| Tests | **Vitest** | Intégration sur un vrai PostgreSQL |
-| Lint / format | **ESLint** (typescript-eslint `strictTypeChecked`, `any` interdit) + **Prettier** | |
-| Développement | **tsx watch** | |
-| Build | **tsdown** | Un seul fichier qui inclut `packages/shared` |
+| Besoin                    | Choix                                                                             | Notes                                                                                                                     |
+| ------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Runtime                   | **Node.js 26 LTS** (« Lithium »)                                                  | Figé dans `engines`, `.nvmrc` et l'image Docker                                                                           |
+| Framework HTTP            | **Hono 5** + **`@hono/zod-openapi`** (serveur : `@hono/node-server`)              | [ADR 0001](decisions/0001-hono-zod-openapi.md)                                                                            |
+| Validation                | **Zod 4**                                                                         | Schémas du contrat dans `packages/shared`                                                                                 |
+| Base de données           | **Drizzle ORM 0.45** + **drizzle-kit**, pilote **postgres** (postgres.js v3)      | [ADR 0002](decisions/0002-drizzle.md). Drizzle 1.0 est encore en RC ; postgres.js v4 n'est pas encore validé avec Drizzle |
+| Authentification          | **arctic** (Google OAuth) + **jose** (JWT)                                        | [ADR 0003](decisions/0003-auth-arctic-sessions.md). Pas encore implémentée                                                |
+| Logs                      | **pino** (+ `pino-pretty` en dev)                                                 | Logs JSON en production                                                                                                   |
+| Configuration             | Variables d'environnement **validées par Zod** au démarrage                       | [configuration.md](configuration.md)                                                                                      |
+| Documentation interactive | **Scalar** (`@scalar/hono-api-reference`)                                         | `/docs`, activée hors production                                                                                          |
+| Tests                     | **Vitest 5**                                                                      | Intégration sur un vrai PostgreSQL                                                                                        |
+| Lint / format             | **ESLint** (typescript-eslint `strictTypeChecked`, `any` interdit) + **Prettier** | TypeScript figé en **6.0** : typescript-eslint ne supporte pas encore TypeScript 7                                        |
+| Développement             | **tsx watch**                                                                     |                                                                                                                           |
+| Build                     | **tsdown**                                                                        | Un seul fichier `dist/index.mjs` qui inclut `packages/shared`                                                             |

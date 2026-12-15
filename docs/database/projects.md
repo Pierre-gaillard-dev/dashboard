@@ -4,21 +4,21 @@ Ce domaine gère les projets (utilisés par le Kanban et le portfolio) et leur c
 
 ## Tables
 
-| Table | Rôle |
-| --- | --- |
-| `Project` | Un projet : URLs, visibilité, ordre, dates |
-| `Tx_project` | Traductions : `slug`, `title`, `meta_title`, `meta_description` |
-| `Project_bloc` | Bloc de contenu (`text`, `carousel`, `demo`, `video`), ordonné par `position` |
-| `Tx_project_bloc` | Traductions d'un bloc : `title`, `content` |
-| `Stack` | Technologie (`title`, `slug`, `color`) |
-| `Project_Stack` | Liaison N-N projet ↔ stack |
+| Table             | Rôle                                                                          |
+| ----------------- | ----------------------------------------------------------------------------- |
+| `project`         | Un projet : URLs, visibilité, ordre, dates                                    |
+| `tx_project`      | Traductions : `slug`, `title`, `meta_title`, `meta_description`               |
+| `project_bloc`    | Bloc de contenu (`text`, `carousel`, `demo`, `video`), ordonné par `position` |
+| `tx_project_bloc` | Traductions d'un bloc : `title`, `content`                                    |
+| `stack`           | Technologie (`title`, `slug`, `color`)                                        |
+| `project_stack`   | Liaison N-N projet ↔ stack                                                    |
 
 ## Règles métier
 
 ### Création d'un projet
 
 - On saisit un **nom**, qui remplit `title` (et le `slug` généré) des traductions **`fr` et `en`**.
-- `Project` n'a donc pas de nom propre : le nom affiché est le `title` dans la langue courante, ou en `fr` par défaut.
+- `project` n'a donc pas de nom propre : le nom affiché est le `title` dans la langue courante, ou en `fr` par défaut.
 
 ### Publication
 
@@ -38,8 +38,8 @@ Ce domaine gère les projets (utilisés par le Kanban et le portfolio) et leur c
 
 ## Relations avec les autres domaines
 
-- `Ticket.project_id` et `Label.project_id` : un tableau Kanban par projet ([tickets.md](tickets.md)).
-- `Diagram.project_id` : rattachement optionnel ([diagrams.md](diagrams.md)).
+- `ticket.project_id` et `label.project_id` : un tableau Kanban par projet ([tickets.md](tickets.md)).
+- `diagram.project_id` : rattachement optionnel ([diagrams.md](diagrams.md)).
 
 ## Consommateurs
 

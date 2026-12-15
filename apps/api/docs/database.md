@@ -5,20 +5,30 @@
 ## Schéma Drizzle
 
 - Le schéma Drizzle **fait foi** ([ADR 0002](decisions/0002-drizzle.md)) : `src/data/database/schema/`, un fichier par domaine (`core`, `projects`, `tickets`, `diagrams`).
-- Tant qu'il n'existe pas, [docs/database/schema.dbml](../../../docs/database/schema.dbml) sert de modèle pour l'écrire.
+- Côté TypeScript les colonnes sont en camelCase ; `casing: 'snake_case'` (client et drizzle-kit) les convertit en snake_case en base.
+- Les enums partagés avec le contrat (`STATUS_CATEGORIES`, `TICKET_PRIORITIES`, `DIAGRAM_TYPES`, `DIAGRAM_SOURCES`) sont importés de `@dashboard/shared` : une seule liste de valeurs.
 
 ## Migrations
 
-- Générées par `drizzle-kit generate` et commitées dans `drizzle/`.
-- Appliquées au démarrage de l'API en production ([docker.md](docker.md)).
+- `drizzle/0000_init.sql` : schéma initial (généré).
+- `drizzle/0001_seed.sql` : données de départ (migration écrite à la main) : langues `fr` / `en`, statuts « À faire », « En cours », « Terminé ».
+- Appliquées au démarrage de l'API (`src/index.ts`), ou avec `db:migrate`.
 
 ## Après une modification du schéma
 
-1. Générer la migration (`drizzle-kit generate`).
-2. L'appliquer en local.
-3. Régénérer `docs/database/schema.dbml` (ex. `drizzle-dbml-generator`).
-4. Mettre à jour la page de domaine concernée dans `docs/database/` si une règle métier change.
+1. `pnpm --filter @dashboard/api db:generate` (nommer la migration : `-- --name <nom>`).
+2. Relire le SQL généré dans `drizzle/`.
+3. `db:migrate` (ou relancer `dev`).
+4. `db:dbml` pour régénérer `docs/database/schema.dbml`.
+5. Mettre à jour la page de domaine concernée dans `docs/database/` si une règle métier change.
 
-## À définir
+Pour des données à insérer (seed), créer une migration vide : `pnpm exec drizzle-kit generate --custom --name <nom>`.
 
-Les `TableGroup` ne sont probablement pas produits par la génération du DBML : à vérifier, et sinon les ajouter par un post-traitement.
+## Génération du DBML
+
+`scripts/generate-dbml.ts` utilise `drizzle-dbml-generator`, puis :
+
+- convertit les noms de colonnes en snake_case (le générateur ne connaît pas l'option `casing`) ;
+- ajoute un `TableGroup` par fichier de schéma.
+
+Les contraintes `CHECK` n'apparaissent pas dans le DBML : voir le schéma Drizzle et [docs/database/diagrams.md](../../../docs/database/diagrams.md).

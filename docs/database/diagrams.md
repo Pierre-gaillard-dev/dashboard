@@ -1,17 +1,17 @@
 # Domaine `diagrams` — Diagrammes
 
-## Table `Diagram`
+## Table `diagram`
 
-| Champ | Rôle |
-| --- | --- |
-| `title` | Titre |
-| `type` | `dbml` ou `freeform` (canvas libre type draw.io : MCD, MPD, cas d'utilisation…) |
-| `source` | `github` ou `database` |
-| `project_id` | Projet de rattachement, **optionnel** |
-| `github_repo`, `github_path`, `github_branch` | Emplacement du fichier si `source = github` |
-| `github_active_pr` | Numéro de la PR de modification en cours |
-| `raw_content` | Contenu si `source = database` |
-| `layout_metadata` | Positionnement des éléments (JSONB) |
+| Champ                                         | Rôle                                                                            |
+| --------------------------------------------- | ------------------------------------------------------------------------------- |
+| `title`                                       | Titre                                                                           |
+| `type`                                        | `dbml` ou `freeform` (canvas libre type draw.io : MCD, MPD, cas d'utilisation…) |
+| `source`                                      | `github` ou `database`                                                          |
+| `project_id`                                  | Projet de rattachement, **optionnel**                                           |
+| `github_repo`, `github_path`, `github_branch` | Emplacement du fichier si `source = github`                                     |
+| `github_active_pr`                            | Numéro de la PR de modification en cours                                        |
+| `raw_content`                                 | Contenu si `source = database`                                                  |
+| `layout_metadata`                             | Positionnement des éléments (JSONB)                                             |
 
 ## Structure et positionnement
 

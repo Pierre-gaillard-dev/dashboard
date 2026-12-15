@@ -12,14 +12,29 @@ Backend **Node.js 26 LTS + TypeScript strict**, avec **Hono** et **Drizzle**. C'
 - Domaines : projets / portfolio, tickets / Kanban (dates automatiques, pièces jointes), diagrammes (lecture GitHub, création de PR ou commit sur la PR ouverte).
 - Règles métier non portées par la base : voir [database/README.md](../../docs/database/README.md#règles-portées-par-lapi-pas-par-la-base).
 
+## Démarrage rapide
+
+```bash
+docker compose -f compose.dev.yml --env-file .env.dev up -d
+pnpm --filter @dashboard/api dev        # http://localhost:3000/docs
+```
+
+## État
+
+Implémenté : santé, langues, stacks, projets (+ traductions, règle de publication), statuts, labels, tickets (sous-tickets, déplacement, dates automatiques, archivage).
+
+À venir : authentification, pièces jointes, diagrammes, blocs de projet, routes publiques du portfolio.
+
+> ⚠️ **Aucune authentification pour l'instant** : ne pas exposer l'API publiquement avant l'implémentation de l'auth.
+
 ## Documentation de l'API
 
-| Page | Contenu |
-| --- | --- |
-| [docs/stack.md](docs/stack.md) | Stack technique détaillée |
-| [docs/structure.md](docs/structure.md) | Organisation du code et règles de code |
-| [docs/configuration.md](docs/configuration.md) | Variables d'environnement |
-| [docs/database.md](docs/database.md) | Schéma Drizzle, migrations, génération du DBML |
-| [docs/development.md](docs/development.md) | Lancer, tester et faire évoluer l'API en local |
-| [docs/docker.md](docs/docker.md) | Image Docker et démarrage en production |
-| [docs/decisions/](docs/decisions/README.md) | Décisions techniques propres à l'API |
+| Page                                           | Contenu                                        |
+| ---------------------------------------------- | ---------------------------------------------- |
+| [docs/stack.md](docs/stack.md)                 | Stack technique détaillée                      |
+| [docs/structure.md](docs/structure.md)         | Organisation du code et règles de code         |
+| [docs/configuration.md](docs/configuration.md) | Variables d'environnement                      |
+| [docs/database.md](docs/database.md)           | Schéma Drizzle, migrations, génération du DBML |
+| [docs/development.md](docs/development.md)     | Lancer, tester et faire évoluer l'API en local |
+| [docs/docker.md](docs/docker.md)               | Image Docker et démarrage en production        |
+| [docs/decisions/](docs/decisions/README.md)    | Décisions techniques propres à l'API           |

@@ -11,7 +11,7 @@ Il faut une connexion Google, une whitelist mono-utilisateur, plusieurs platefor
 - **arctic** pour le flux Google OAuth.
 - Sessions gérées par l'API :
   - access token **JWT court** (`jose`) ;
-  - refresh token **opaque**, stocké **hashé** dans la table `Session`, une ligne par appareil.
+  - refresh token **opaque**, stocké **hashé** dans la table `session`, une ligne par appareil.
 
 ## Conséquences
 

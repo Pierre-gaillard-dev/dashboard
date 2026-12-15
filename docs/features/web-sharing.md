@@ -15,7 +15,7 @@ Donner accès à certains contenus du dashboard à des **utilisateurs tiers**, v
 ## Impacts à prévoir
 
 - Remplacer la whitelist mono-email par une table d'utilisateurs ([owner-auth](../security/owner-auth.md)), avec le propriétaire comme administrateur.
-- Ajouter `user_id` à `Session` ([database/core.md](../database/core.md)).
+- Ajouter `user_id` à `session` ([database/core.md](../database/core.md)).
 - Ajouter un modèle de permissions (par projet ? par action ?).
 
 ## Apps concernées

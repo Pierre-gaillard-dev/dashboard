@@ -36,10 +36,10 @@
 
 ## Clients de l'API
 
-| Client | Type | Authentification | Accès |
-| --- | --- | --- | --- |
-| `apps/ubuntu` | Natif Ubuntu | Google OAuth (propriétaire) | Complet |
-| `apps/kotlin` | Natif Android | Google OAuth (propriétaire) | Complet |
-| `apps/web` | Web | Google OAuth (tiers, droits manuels) | Selon les droits (mis de côté) |
-| `apps/diagram` | Web | Google OAuth (propriétaire) | Domaine diagrammes |
-| Portfolio Astro | Projet externe | `X-API-Key` | Lecture seule, données publiques |
+| Client          | Type           | Authentification                     | Accès                            |
+| --------------- | -------------- | ------------------------------------ | -------------------------------- |
+| `apps/ubuntu`   | Natif Ubuntu   | Google OAuth (propriétaire)          | Complet                          |
+| `apps/kotlin`   | Natif Android  | Google OAuth (propriétaire)          | Complet                          |
+| `apps/web`      | Web            | Google OAuth (tiers, droits manuels) | Selon les droits (mis de côté)   |
+| `apps/diagram`  | Web            | Google OAuth (propriétaire)          | Domaine diagrammes               |
+| Portfolio Astro | Projet externe | `X-API-Key`                          | Lecture seule, données publiques |

@@ -1,10 +1,10 @@
 # Sécurité & authentification
 
-| Page | Contenu |
-| --- | --- |
-| [owner-auth.md](owner-auth.md) | Authentification du propriétaire (Google OAuth + whitelist) |
-| [tokens.md](tokens.md) | Stockage des tokens par plateforme et sessions |
-| [external-api-keys.md](external-api-keys.md) | Accès des projets externes (clé API unique, CORS) |
+| Page                                         | Contenu                                                     |
+| -------------------------------------------- | ----------------------------------------------------------- |
+| [owner-auth.md](owner-auth.md)               | Authentification du propriétaire (Google OAuth + whitelist) |
+| [tokens.md](tokens.md)                       | Stockage des tokens par plateforme et sessions              |
+| [external-api-keys.md](external-api-keys.md) | Accès des projets externes (clé API unique, CORS)           |
 
 ## Règles générales
 

@@ -2,9 +2,9 @@
 
 > **Source de vérité : le schéma Drizzle** de l'API ([apps/api/docs/database.md](../../apps/api/docs/database.md)).
 > [schema.dbml](schema.dbml) en est **généré** pour la lecture et la visualisation (dbdiagram.io), et ne se modifie pas à la main.
-> Tant que le schéma Drizzle n'existe pas, `schema.dbml` sert de modèle cible pour l'écrire.
+> Régénérer : `pnpm --filter @dashboard/api db:dbml`.
 >
-> Les pages de ce dossier expliquent le *pourquoi* et les règles métier.
+> Les pages de ce dossier expliquent le _pourquoi_ et les règles métier.
 
 ## Principes
 
@@ -15,19 +15,19 @@
 
 ## Domaines
 
-| `TableGroup` | Tables | Page |
-| --- | --- | --- |
-| `core` | `Language`, `Session` | [core.md](core.md) |
-| `projects` | `Project`, `Tx_project`, `Project_bloc`, `Tx_project_bloc`, `Stack`, `Project_Stack` | [projects.md](projects.md) |
-| `tickets` | `Ticket`, `Status`, `Label`, `Ticket_label`, `Ticket_attachment` | [tickets.md](tickets.md) |
-| `diagrams` | `Diagram` | [diagrams.md](diagrams.md) |
+| `TableGroup` | Tables                                                                               | Page                       |
+| ------------ | ------------------------------------------------------------------------------------ | -------------------------- |
+| `core`       | `language`, `session`                                                                | [core.md](core.md)         |
+| `projects`   | `project`, `tx_project`, `project_bloc`, `tx_project_bloc`, `stack`, `project_stack` | [projects.md](projects.md) |
+| `tickets`    | `ticket`, `status`, `label`, `ticket_label`, `ticket_attachment`                     | [tickets.md](tickets.md)   |
+| `diagrams`   | `diagram`                                                                            | [diagrams.md](diagrams.md) |
 
 ## Conventions
 
-- **Tables** en `PascalCase` au singulier (`Ticket`, `Project_bloc`). **Enums** préfixés par leur table (`Diagram_type`, `Ticket_priority`).
+- **Tables, colonnes et enums** en `snake_case`, tables au singulier (`ticket`, `project_bloc`). Enums préfixés par leur table (`diagram_type`, `ticket_priority`) ([ADR 0007](../decisions/0007-snake-case.md)). Côté TypeScript (Drizzle, API), les noms sont en camelCase et convertis automatiquement.
 - **Clés primaires** en `uuid`.
-- **Traductions** : tables `Tx_<entité>` avec une clé primaire composée (`<entité>_id`, `language_code`) qui référence `Language`.
-- **Tables de liaison** : `<EntitéA>_<EntitéB>` (ex. `Project_Stack`, `Ticket_label`).
+- **Traductions** : tables `tx_<entité>` avec une clé primaire composée (`<entité>_id`, `language_code`) qui référence `language`.
+- **Tables de liaison** : `<EntitéA>_<EntitéB>` (ex. `project_stack`, `ticket_label`).
 - **Ordre manuel** : colonne `position integer not null`. Jamais `order`, qui est un mot réservé SQL.
 - **Horodatage** : `created_at` / `updated_at` (`timestamp`, `default now()`) sur les entités modifiables.
 - **Texte riche** : Markdown stocké en `TEXT`.

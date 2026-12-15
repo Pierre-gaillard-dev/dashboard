@@ -34,15 +34,18 @@ Les schémas du contrat (`packages/shared`) sont des **DTO écrits à la main**.
 
 ## Rôles
 
-| Acteur | Rôle vis-à-vis du contrat |
-| --- | --- |
-| `packages/shared` | Définit le contrat (Zod) et contient `openapi.yaml` généré |
-| `apps/api` | Implémente le contrat |
-| `apps/web`, `apps/diagram` | Importent directement les schémas et types TS |
-| `apps/kotlin`, `apps/ubuntu` | Génèrent leur client depuis `openapi.yaml` |
-| Portfolio (externe) | Consomme le sous-ensemble public en lecture seule |
+| Acteur                       | Rôle vis-à-vis du contrat                                  |
+| ---------------------------- | ---------------------------------------------------------- |
+| `packages/shared`            | Définit le contrat (Zod) et contient `openapi.yaml` généré |
+| `apps/api`                   | Implémente le contrat                                      |
+| `apps/web`, `apps/diagram`   | Importent directement les schémas et types TS              |
+| `apps/kotlin`, `apps/ubuntu` | Génèrent leur client depuis `openapi.yaml`                 |
+| Portfolio (externe)          | Consomme le sous-ensemble public en lecture seule          |
+
+## Documentation interactive
+
+L'API expose `/docs` (Scalar) et `/openapi.json`, **activés par défaut hors production** (`API_DOCS_ENABLED`).
 
 ## À définir
 
 - L'outil de génération des clients Kotlin et Ubuntu.
-- La documentation interactive exposée par l'API (Scalar, Swagger UI…), et si elle l'est aussi en production.
