@@ -1,8 +1,10 @@
 # Configuration
 
-Les variables sont validées par Zod au démarrage (`src/config.ts`) : l'API refuse de démarrer si l'une d'elles est invalide. Toute nouvelle variable doit être ajoutée à `.env.example` à la racine.
+Les variables sont validées par Zod au démarrage (`src/config.ts`) : l'API refuse de démarrer si l'une d'elles est invalide. Une variable vide (`NOM=`) est traitée comme absente. Toute nouvelle variable doit être ajoutée à `.env.example` à la racine.
 
-## Variables actuelles
+En local, `pnpm dev` lit `.env.dev` à la racine.
+
+## Général
 
 | Variable           | Défaut                                        | Rôle                                       |
 | ------------------ | --------------------------------------------- | ------------------------------------------ |
@@ -13,19 +15,28 @@ Les variables sont validées par Zod au démarrage (`src/config.ts`) : l'API ref
 | `DEFAULT_LANGUAGE` | `fr`                                          | Langue par défaut du contenu               |
 | `API_DOCS_ENABLED` | `true` hors production, `false` en production | Expose `/docs` (Scalar) et `/openapi.json` |
 
-En local, `pnpm dev` lit `.env.dev` à la racine.
+## Authentification
 
-## Variables prévues (pas encore utilisées)
+| Variable                                                          | Défaut                           | Rôle                                                                                                                                                 |
+| ----------------------------------------------------------------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `OWNER_EMAIL`                                                     | — (obligatoire)                  | Seul compte Google autorisé (comparé sans tenir compte de la casse)                                                                                  |
+| `JWT_SECRET`                                                      | — (obligatoire, ≥ 32 caractères) | Signature des access tokens. Générer : `openssl rand -base64 48`                                                                                     |
+| `ACCESS_TOKEN_TTL_SECONDS`                                        | `900`                            | Durée de vie de l'access token                                                                                                                       |
+| `REFRESH_TOKEN_TTL_DAYS`                                          | `30`                             | Durée de vie (glissante) du refresh token                                                                                                            |
+| `AUTH_SUCCESS_REDIRECT`                                           | `/v1/auth/me`                    | Redirection du navigateur après la connexion web                                                                                                     |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` | —                                | Client OAuth « Application Web ». Les trois ensemble ; **obligatoires en production**. Sans eux, la connexion web répond `503 GOOGLE_NOT_CONFIGURED` |
+| `GOOGLE_NATIVE_CLIENT_IDS`                                        | —                                | Client IDs Android / desktop acceptés comme audience des ID tokens (liste séparée par des virgules)                                                  |
 
-| Variable                                    | Rôle                                                            |
-| ------------------------------------------- | --------------------------------------------------------------- |
-| `JWT_SECRET`                                | Signature des access tokens                                     |
-| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | OAuth                                                           |
-| `OWNER_EMAIL`                               | Email autorisé (whitelist)                                      |
-| `PORTFOLIO_API_KEY`                         | Clé `X-API-Key` du portfolio                                    |
-| `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY`   | GitHub App (pressentie) : lecture des diagrammes, commits et PR |
-| `ATTACHMENTS_DIR`                           | Dossier local des pièces jointes (volume persistant)            |
+Mise en place côté Google : [docs/development/google-oauth.md](../../../docs/development/google-oauth.md).
+
+## Prévues (pas encore utilisées)
+
+| Variable                                  | Rôle                                                            |
+| ----------------------------------------- | --------------------------------------------------------------- |
+| `PORTFOLIO_API_KEY`                       | Clé `X-API-Key` du portfolio                                    |
+| `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY` | GitHub App (pressentie) : lecture des diagrammes, commits et PR |
+| `ATTACHMENTS_DIR`                         | Dossier local des pièces jointes (volume persistant)            |
 
 ## À définir
 
-Taille maximale des pièces jointes, durée de vie des tokens.
+Taille maximale des pièces jointes.

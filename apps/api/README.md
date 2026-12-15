@@ -21,11 +21,9 @@ pnpm --filter @dashboard/api dev        # http://localhost:3000/docs
 
 ## État
 
-Implémenté : santé, langues, stacks, projets (+ traductions, règle de publication), statuts, labels, tickets (sous-tickets, déplacement, dates automatiques, archivage).
+Implémenté : authentification (Google web et natif, whitelist, sessions par appareil, rotation et révocation), santé, langues, stacks, projets (+ traductions, règle de publication), statuts, labels, tickets (sous-tickets, déplacement, dates automatiques, archivage).
 
-À venir : authentification, pièces jointes, diagrammes, blocs de projet, routes publiques du portfolio.
-
-> ⚠️ **Aucune authentification pour l'instant** : ne pas exposer l'API publiquement avant l'implémentation de l'auth.
+À venir : CORS pour les apps web, pièces jointes, diagrammes, blocs de projet, routes publiques du portfolio.
 
 ## Documentation de l'API
 

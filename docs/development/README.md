@@ -46,6 +46,10 @@ Toute nouvelle variable doit être ajoutée à `.env.example`. Le rôle de chaqu
 - `.prettierrc.json` : formatage (fichiers générés exclus dans `.prettierignore`).
 - `pnpm-workspace.yaml` : `allowBuilds` liste les scripts d'installation autorisés (aucun pour l'instant : esbuild fonctionne sans).
 
+## Authentification en local
+
+Toutes les routes `/v1` exigent une session. Pour se connecter en local, configurer un client Google : [google-oauth.md](google-oauth.md). La documentation interactive `/docs` reste accessible sans session.
+
 ## Contrat d'API
 
 Après toute modification des schémas de `packages/shared`, il faut régénérer `openapi.yaml` (voir [api-contract](../architecture/api-contract.md)).
