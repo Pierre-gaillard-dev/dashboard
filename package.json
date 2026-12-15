@@ -1,0 +1,21 @@
+{
+  "name": "dashboard",
+  "version": "0.0.0",
+  "private": "true",
+  "description": "",
+  "author": "Pierre Gaillard",
+  "keywords": [],
+  "license": "ISC",
+  "type": "module",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "packageManager": "pnpm@12.29.0",
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": "12.29.0",
+      "onFail": "download"
+    }
+  }
+}
