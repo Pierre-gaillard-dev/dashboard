@@ -6,11 +6,12 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { stringify } from 'yaml';
-import { allRoutes, openApiDocument } from '../src/index.ts';
+import { allRoutes, openApiDocument, registerSecuritySchemes } from '../src/index.ts';
 
 const outputPath = new URL('../openapi.yaml', import.meta.url);
 
 const app = new OpenAPIHono();
+registerSecuritySchemes(app.openAPIRegistry);
 for (const route of allRoutes) {
   app.openAPIRegistry.registerPath(route);
 }

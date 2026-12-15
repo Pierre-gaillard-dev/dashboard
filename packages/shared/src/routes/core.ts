@@ -8,6 +8,7 @@ export const healthRoute = createRoute({
   path: '/health',
   tags: ['core'],
   summary: 'État de l’API',
+  security: [],
   responses: { 200: jsonContent(HealthSchema, 'L’API répond') },
 });
 

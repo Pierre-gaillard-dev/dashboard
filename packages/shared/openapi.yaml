@@ -3,8 +3,22 @@ openapi: 3.1.0
 info:
   title: Dashboard Overkill API
   version: 1.0.0
-  description: API centrale du Dashboard Overkill. Contrat généré depuis les schémas Zod de @dashboard/shared.
+  description: "API centrale du Dashboard Overkill. Contrat généré depuis les schémas Zod de @dashboard/shared. Sauf mention contraire (security: []), les routes exigent une session : réponse 401 sinon."
+security:
+  - bearerAuth: []
+  - cookieAuth: []
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: "Apps natives : access token renvoyé par /v1/auth/google/token ou /v1/auth/refresh."
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: access_token
+      description: "Web : cookie HttpOnly posé après la connexion Google."
   schemas:
     Health:
       type: object
@@ -30,6 +44,163 @@ components:
       required:
         - code
         - name
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+              example: NOT_FOUND
+            message:
+              type: string
+            issues:
+              type: array
+              items:
+                type: object
+                properties:
+                  path:
+                    type: string
+                  message:
+                    type: string
+                required:
+                  - path
+                  - message
+          required:
+            - code
+            - message
+      required:
+        - error
+    AuthTokens:
+      type: object
+      properties:
+        sessionId:
+          type: string
+          format: uuid
+        accessToken:
+          type: string
+        accessTokenExpiresAt:
+          type: string
+          format: date-time
+          example: 2026-12-15T10:00:00.000Z
+        refreshToken:
+          type: string
+        refreshTokenExpiresAt:
+          type: string
+          format: date-time
+          example: 2026-12-15T10:00:00.000Z
+      required:
+        - sessionId
+        - accessToken
+        - accessTokenExpiresAt
+        - refreshToken
+        - refreshTokenExpiresAt
+    GoogleTokenExchange:
+      type: object
+      properties:
+        idToken:
+          type: string
+          minLength: 1
+          description: ID token Google obtenu par l’app native
+        platform:
+          $ref: "#/components/schemas/NativePlatform"
+        deviceName:
+          type: string
+          minLength: 1
+          maxLength: 255
+          example: Pixel 9
+      required:
+        - idToken
+        - platform
+    NativePlatform:
+      type: string
+      enum:
+        - android
+        - ubuntu
+    Session:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        platform:
+          $ref: "#/components/schemas/SessionPlatform"
+        deviceName:
+          type:
+            - string
+            - "null"
+        createdAt:
+          type: string
+          format: date-time
+          example: 2026-12-15T10:00:00.000Z
+        lastUsedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+          example: 2026-12-15T10:00:00.000Z
+        expiresAt:
+          type: string
+          format: date-time
+          example: 2026-12-15T10:00:00.000Z
+        current:
+          type: boolean
+          description: Session de la requête en cours
+      required:
+        - id
+        - platform
+        - deviceName
+        - createdAt
+        - lastUsedAt
+        - expiresAt
+        - current
+    SessionPlatform:
+      type: string
+      enum:
+        - web
+        - android
+        - ubuntu
+    Me:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+        sessionId:
+          type: string
+          format: uuid
+      required:
+        - email
+        - sessionId
+    RefreshResponse:
+      anyOf:
+        - $ref: "#/components/schemas/AuthTokens"
+        - $ref: "#/components/schemas/AuthSession"
+    AuthSession:
+      type: object
+      properties:
+        sessionId:
+          type: string
+          format: uuid
+        accessTokenExpiresAt:
+          type: string
+          format: date-time
+          example: 2026-12-15T10:00:00.000Z
+        refreshTokenExpiresAt:
+          type: string
+          format: date-time
+          example: 2026-12-15T10:00:00.000Z
+      required:
+        - sessionId
+        - accessTokenExpiresAt
+        - refreshTokenExpiresAt
+    RefreshRequest:
+      type: object
+      properties:
+        refreshToken:
+          type: string
+          minLength: 1
     Project:
       type: object
       properties:
@@ -141,34 +312,6 @@ components:
         - title
         - metaTitle
         - metaDescription
-    Error:
-      type: object
-      properties:
-        error:
-          type: object
-          properties:
-            code:
-              type: string
-              example: NOT_FOUND
-            message:
-              type: string
-            issues:
-              type: array
-              items:
-                type: object
-                properties:
-                  path:
-                    type: string
-                  message:
-                    type: string
-                required:
-                  - path
-                  - message
-          required:
-            - code
-            - message
-      required:
-        - error
     ProjectCreate:
       type: object
       properties:
@@ -661,6 +804,7 @@ paths:
       tags:
         - core
       summary: État de l’API
+      security: []
       responses:
         "200":
           description: L’API répond
@@ -682,6 +826,193 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/Language"
+  /v1/auth/google/callback:
+    get:
+      tags:
+        - auth
+      summary: "Web : retour de Google"
+      description: Vérifie le state, échange le code, contrôle l’email (whitelist), crée la session, pose les cookies access_token / refresh_token puis redirige vers l’app web.
+      security: []
+      parameters:
+        - schema:
+            type: string
+            minLength: 1
+          required: true
+          name: code
+          in: query
+        - schema:
+            type: string
+            minLength: 1
+          required: true
+          name: state
+          in: query
+      responses:
+        "302":
+          description: "Connecté : redirection vers l’app web"
+        "400":
+          description: Requête invalide
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Compte Google non autorisé
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/auth/google/login:
+    get:
+      tags:
+        - auth
+      summary: "Web : démarrer la connexion Google"
+      description: Redirige vers Google (PKCE). Le state et le code verifier sont gardés en cookies HttpOnly.
+      security: []
+      responses:
+        "302":
+          description: Redirection vers Google
+  /v1/auth/google/token:
+    post:
+      tags:
+        - auth
+      summary: "Natif : échanger un ID token Google contre une session"
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GoogleTokenExchange"
+      responses:
+        "201":
+          description: Session créée
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthTokens"
+        "400":
+          description: Requête invalide
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Non authentifié ou session invalide
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Compte Google non autorisé
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/auth/sessions:
+    get:
+      tags:
+        - auth
+      summary: Lister les sessions actives (appareils connectés)
+      responses:
+        "200":
+          description: Sessions actives
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Session"
+        "401":
+          description: Non authentifié ou session invalide
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/auth/logout:
+    post:
+      tags:
+        - auth
+      summary: Se déconnecter (révoque la session courante)
+      responses:
+        "204":
+          description: Succès, sans contenu
+        "401":
+          description: Non authentifié ou session invalide
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/auth/me:
+    get:
+      tags:
+        - auth
+      summary: Utilisateur et session courants
+      responses:
+        "200":
+          description: Utilisateur connecté
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Me"
+        "401":
+          description: Non authentifié ou session invalide
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/auth/refresh:
+    post:
+      tags:
+        - auth
+      summary: Renouveler l’access token (rotation du refresh token)
+      description: "Natif : refreshToken dans le corps, tokens renvoyés dans le corps. Web : refresh token lu dans le cookie, nouveaux tokens posés en cookies."
+      security: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefreshRequest"
+      responses:
+        "200":
+          description: Tokens renouvelés
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RefreshResponse"
+        "401":
+          description: Non authentifié ou session invalide
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/auth/sessions/{id}:
+    delete:
+      tags:
+        - auth
+      summary: Révoquer une session (ex. appareil perdu)
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      responses:
+        "204":
+          description: Succès, sans contenu
+        "401":
+          description: Non authentifié ou session invalide
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Ressource introuvable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /v1/projects:
     post:
       tags:
