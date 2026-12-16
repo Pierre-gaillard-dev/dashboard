@@ -1,4 +1,4 @@
-import { AUTH_COOKIES, publicRoutes } from '@dashboard/shared';
+import { AUTH_COOKIES, EXTERNAL_PREFIX, publicRoutes } from '@dashboard/shared';
 import { getCookie } from 'hono/cookie';
 import { defineMiddleware } from 'hono/handler';
 import { isSessionActive } from '../../data/database/core/core.queries.ts';
@@ -15,14 +15,17 @@ const bearerToken = (header: string | undefined) => {
   return match?.[1];
 };
 
+/** Routes des projets externes : protégées par leur propre clé, pas par la session du propriétaire. */
+const isExternal = (path: string) => path.startsWith(`${EXTERNAL_PREFIX}/`);
+
 /**
- * Protège toutes les routes, sauf les routes publiques du contrat.
+ * Protège toutes les routes, sauf les routes publiques et externes du contrat.
  * Token : en-tête `Authorization: Bearer` (natif) ou cookie `access_token` (web).
  * La session est aussi vérifiée en base : une session révoquée est refusée immédiatement.
  */
 export const requireAuth = ({ db, config }: Deps) =>
   defineMiddleware<AppEnv>(async (c, next) => {
-    if (c.req.method === 'OPTIONS' || PUBLIC.has(`${c.req.method} ${c.req.path}`)) {
+    if (c.req.method === 'OPTIONS' || isExternal(c.req.path) || PUBLIC.has(`${c.req.method} ${c.req.path}`)) {
       await next();
       return;
     }

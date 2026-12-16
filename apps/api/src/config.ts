@@ -29,6 +29,9 @@ const EnvSchema = z
     GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
     GOOGLE_REDIRECT_URI: z.url().optional(),
     GOOGLE_NATIVE_CLIENT_IDS: commaList,
+
+    // Projets externes
+    PORTFOLIO_API_KEY: z.string().min(32, 'PORTFOLIO_API_KEY doit faire au moins 32 caractères').optional(),
   })
   .superRefine((env, ctx) => {
     // Le client web est activé dès que l'ID ou le secret est renseigné : il faut alors les trois.
@@ -78,6 +81,8 @@ export interface Config {
   /** Documentation interactive (/docs, /openapi.json). Par défaut : activée hors production. */
   apiDocsEnabled: boolean;
   auth: AuthConfig;
+  /** Clés des projets externes (`X-API-Key`) : null = accès désactivé (503). */
+  external: { portfolioApiKey: string | null };
 }
 
 /** Lit et valide la configuration. Lève une erreur lisible si une variable est invalide. */
@@ -117,5 +122,6 @@ export const loadConfig = (env: NodeJS.ProcessEnv = process.env): Config => {
         ...new Set([...(googleWeb ? [googleWeb.clientId] : []), ...e.GOOGLE_NATIVE_CLIENT_IDS]),
       ],
     },
+    external: { portfolioApiKey: e.PORTFOLIO_API_KEY ?? null },
   };
 };

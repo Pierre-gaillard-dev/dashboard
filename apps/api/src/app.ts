@@ -1,8 +1,10 @@
 import { Scalar } from '@scalar/hono-api-reference';
-import { openApiDocument, registerSecuritySchemes, type ApiError } from '@dashboard/shared';
+import { openApiDocument, PORTFOLIO_PREFIX, registerSecuritySchemes, type ApiError } from '@dashboard/shared';
 import { requireAuth } from './features/auth/auth.middleware.ts';
 import { authRoutes } from './features/auth/auth.routes.ts';
 import { coreRoutes } from './features/core/core.routes.ts';
+import { requirePortfolioKey } from './features/portfolio/portfolio.middleware.ts';
+import { portfolioRoutes } from './features/portfolio/portfolio.routes.ts';
 import { projectsRoutes } from './features/projects/projects.routes.ts';
 import { ticketsRoutes } from './features/tickets/tickets.routes.ts';
 import type { Deps } from './lib/deps.ts';
@@ -27,14 +29,17 @@ export const createApp = (deps: Deps) => {
     );
   });
 
-  // Toutes les routes /v1 exigent une session, sauf les routes publiques du contrat.
+  // Toutes les routes /v1 exigent une session, sauf les routes publiques et externes du contrat.
   app.use('/v1/*', requireAuth(deps));
+  // Projets externes : une clé par consommateur.
+  app.use(`${PORTFOLIO_PREFIX}/*`, requirePortfolioKey(deps));
 
   app
     .route('/', coreRoutes(deps))
     .route('/', authRoutes(deps))
     .route('/', projectsRoutes(deps))
-    .route('/', ticketsRoutes(deps));
+    .route('/', ticketsRoutes(deps))
+    .route('/', portfolioRoutes(deps));
 
   if (deps.config.apiDocsEnabled) {
     registerSecuritySchemes(app.openAPIRegistry);

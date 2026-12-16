@@ -9,6 +9,7 @@ import { AppError } from '../src/lib/errors.ts';
 import { createLogger } from '../src/lib/logger.ts';
 
 export const OWNER_EMAIL = 'owner@example.com';
+export const PORTFOLIO_API_KEY = 'portfolio-key-portfolio-key-portfolio-key';
 
 /** Faux Google : `identity` est l'identité renvoyée pour un code ou un ID token valide. */
 export const createFakeGoogle = () => {
@@ -67,6 +68,7 @@ export const setupTestApp = () => {
       googleWeb: null,
       googleAudiences: ['test-client-id'],
     },
+    external: { portfolioApiKey: PORTFOLIO_API_KEY },
   };
   const { db, close } = createDatabase(config.databaseUrl);
   const { fake, google } = createFakeGoogle();
