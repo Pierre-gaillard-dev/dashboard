@@ -3,7 +3,7 @@ openapi: 3.1.0
 info:
   title: Dashboard Overkill API
   version: 1.0.0
-  description: "API centrale du Dashboard Overkill. Contrat généré depuis les schémas Zod de @dashboard/shared. Sauf mention contraire (security: []), les routes exigent une session : réponse 401 sinon."
+  description: "API centrale du Dashboard Overkill. Contrat généré depuis les schémas Zod de @dashboard/shared. Sauf mention contraire, les routes exigent une session du propriétaire : réponse 401 sinon. Les routes /v1/external/<consommateur> exigent la clé X-API-Key du consommateur."
 security:
   - bearerAuth: []
   - cookieAuth: []
@@ -19,6 +19,11 @@ components:
       in: cookie
       name: access_token
       description: "Web : cookie HttpOnly posé après la connexion Google."
+    portfolioApiKey:
+      type: apiKey
+      in: header
+      name: X-API-Key
+      description: "Portfolio (routes /v1/external/portfolio) : clé PORTFOLIO_API_KEY de l’API."
   schemas:
     Health:
       type: object
@@ -201,6 +206,117 @@ components:
         refreshToken:
           type: string
           minLength: 1
+    ProjectBloc:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        projectId:
+          type: string
+          format: uuid
+        kind:
+          $ref: "#/components/schemas/ProjectBlocKind"
+        position:
+          type: integer
+          minimum: 0
+        integrationUrl:
+          type:
+            - string
+            - "null"
+          maxLength: 2048
+          format: uri
+        translations:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProjectBlocTranslation"
+        createdAt:
+          type: string
+          format: date-time
+          example: 2026-12-15T10:00:00.000Z
+        updatedAt:
+          type: string
+          format: date-time
+          example: 2026-12-15T10:00:00.000Z
+      required:
+        - id
+        - projectId
+        - kind
+        - position
+        - integrationUrl
+        - translations
+        - createdAt
+        - updatedAt
+    ProjectBlocKind:
+      type: string
+      enum:
+        - text
+        - carousel
+        - demo
+        - video
+    ProjectBlocTranslation:
+      type: object
+      properties:
+        languageCode:
+          type: string
+          minLength: 2
+          maxLength: 10
+          pattern: ^[a-z]{2}(?:-[A-Z]{2})?$
+          example: fr
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        content:
+          type: string
+          minLength: 1
+          maxLength: 100000
+      required:
+        - languageCode
+        - title
+        - content
+    ProjectBlocCreate:
+      oneOf:
+        - type: object
+          properties:
+            kind:
+              type: string
+              enum:
+                - text
+            position:
+              type: integer
+              minimum: 0
+            translations:
+              type: array
+              items:
+                $ref: "#/components/schemas/ProjectBlocTranslation"
+              minItems: 1
+          required:
+            - kind
+            - translations
+        - type: object
+          properties:
+            kind:
+              type: string
+              enum:
+                - demo
+                - video
+            integrationUrl:
+              type: string
+              maxLength: 2048
+              format: uri
+            position:
+              type: integer
+              minimum: 0
+            translations:
+              type: array
+              items:
+                $ref: "#/components/schemas/ProjectBlocTranslation"
+              minItems: 1
+          required:
+            - kind
+            - integrationUrl
+            - translations
     Project:
       type: object
       properties:
@@ -407,6 +523,33 @@ components:
         - title
         - slug
         - color
+    ProjectDetail:
+      allOf:
+        - $ref: "#/components/schemas/Project"
+        - type: object
+          properties:
+            blocs:
+              type: array
+              items:
+                $ref: "#/components/schemas/ProjectBloc"
+          required:
+            - blocs
+    Move:
+      type: object
+      properties:
+        position:
+          type: integer
+          minimum: 0
+          description: Index visé (0 = premier)
+      required:
+        - position
+    ProjectBlocUpdate:
+      type: object
+      properties:
+        integrationUrl:
+          type: string
+          maxLength: 2048
+          format: uri
     ProjectUpdate:
       type: object
       properties:
@@ -432,9 +575,6 @@ components:
           type: boolean
         isFeatured:
           type: boolean
-        position:
-          type: integer
-          minimum: 0
         startDate:
           type:
             - string
@@ -470,6 +610,20 @@ components:
           type: string
           pattern: ^#[0-9a-fA-F]{6}$
           example: "#3b82f6"
+    ProjectBlocTranslationUpsert:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        content:
+          type: string
+          minLength: 1
+          maxLength: 100000
+      required:
+        - title
+        - content
     ProjectTranslationUpsert:
       type: object
       properties:
@@ -797,6 +951,160 @@ components:
           items:
             type: string
             format: uuid
+    PortfolioProject:
+      allOf:
+        - $ref: "#/components/schemas/PortfolioProjectSummary"
+        - type: object
+          properties:
+            blocs:
+              type: array
+              items:
+                $ref: "#/components/schemas/PortfolioBloc"
+            alternates:
+              type: array
+              items:
+                $ref: "#/components/schemas/PortfolioAlternate"
+          required:
+            - blocs
+            - alternates
+    PortfolioStack:
+      type: object
+      properties:
+        title:
+          type: string
+        slug:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[a-z0-9]+(?:-[a-z0-9]+)*$
+          example: mon-projet
+        color:
+          type: string
+          pattern: ^#[0-9a-fA-F]{6}$
+          example: "#3b82f6"
+      required:
+        - title
+        - slug
+        - color
+    PortfolioBloc:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          $ref: "#/components/schemas/ProjectBlocKind"
+        integrationUrl:
+          type:
+            - string
+            - "null"
+          maxLength: 2048
+          format: uri
+        title:
+          type: string
+        content:
+          type: string
+      required:
+        - id
+        - kind
+        - integrationUrl
+        - title
+        - content
+    PortfolioAlternate:
+      type: object
+      properties:
+        languageCode:
+          type: string
+          minLength: 2
+          maxLength: 10
+          pattern: ^[a-z]{2}(?:-[A-Z]{2})?$
+          example: fr
+        slug:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[a-z0-9]+(?:-[a-z0-9]+)*$
+          example: mon-projet
+      required:
+        - languageCode
+        - slug
+    PortfolioProjectSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        languageCode:
+          type: string
+          minLength: 2
+          maxLength: 10
+          pattern: ^[a-z]{2}(?:-[A-Z]{2})?$
+          example: fr
+        slug:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[a-z0-9]+(?:-[a-z0-9]+)*$
+          example: mon-projet
+        title:
+          type: string
+        metaTitle:
+          type: string
+        metaDescription:
+          type: string
+        coverUrl:
+          type:
+            - string
+            - "null"
+          maxLength: 2048
+          format: uri
+        githubUrl:
+          type:
+            - string
+            - "null"
+          maxLength: 2048
+          format: uri
+        prodUrl:
+          type:
+            - string
+            - "null"
+          maxLength: 2048
+          format: uri
+        isFeatured:
+          type: boolean
+        position:
+          type: integer
+        startDate:
+          type:
+            - string
+            - "null"
+          format: date
+          example: 2026-12-15
+        endDate:
+          type:
+            - string
+            - "null"
+          format: date
+          example: 2026-12-15
+        stacks:
+          type: array
+          items:
+            $ref: "#/components/schemas/PortfolioStack"
+      required:
+        - id
+        - languageCode
+        - slug
+        - title
+        - metaTitle
+        - metaDescription
+        - coverUrl
+        - githubUrl
+        - prodUrl
+        - isFeatured
+        - position
+        - startDate
+        - endDate
+        - stacks
   parameters: {}
 paths:
   /health:
@@ -1013,6 +1321,76 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /v1/projects/{id}/blocs:
+    post:
+      tags:
+        - projects
+      summary: Créer un bloc
+      description: "`text` sans intégration, `demo` et `video` avec `integrationUrl`. `carousel` n’est pas encore pris en charge. Sans position, le bloc est ajouté à la fin."
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProjectBlocCreate"
+      responses:
+        "201":
+          description: Bloc créé
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectBloc"
+        "400":
+          description: Requête invalide
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Ressource introuvable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Règle métier non respectée
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    get:
+      tags:
+        - projects
+      summary: Lister les blocs d’un projet (triés par position)
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      responses:
+        "200":
+          description: Blocs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ProjectBloc"
+        "404":
+          description: Ressource introuvable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /v1/projects:
     post:
       tags:
@@ -1106,6 +1484,156 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/Stack"
+  /v1/blocs/{id}:
+    delete:
+      tags:
+        - projects
+      summary: Supprimer un bloc (les positions suivantes sont resserrées)
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      responses:
+        "204":
+          description: Succès, sans contenu
+        "404":
+          description: Ressource introuvable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    patch:
+      tags:
+        - projects
+      summary: Modifier un bloc
+      description: Seuls les blocs `demo` et `video` ont une intégration (422 sinon).
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProjectBlocUpdate"
+      responses:
+        "200":
+          description: Bloc modifié
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectBloc"
+        "400":
+          description: Requête invalide
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Ressource introuvable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Règle métier non respectée
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/blocs/{id}/translations/{languageCode}:
+    delete:
+      tags:
+        - projects
+      summary: Supprimer la traduction d’un bloc
+      description: Refusé (422) si c’est sa dernière traduction.
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+        - schema:
+            type: string
+            minLength: 2
+            maxLength: 10
+            pattern: ^[a-z]{2}(?:-[A-Z]{2})?$
+            example: fr
+          required: true
+          name: languageCode
+          in: path
+      responses:
+        "200":
+          description: Bloc à jour
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectBloc"
+        "404":
+          description: Ressource introuvable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Règle métier non respectée
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    put:
+      tags:
+        - projects
+      summary: Créer ou remplacer la traduction d’un bloc
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+        - schema:
+            type: string
+            minLength: 2
+            maxLength: 10
+            pattern: ^[a-z]{2}(?:-[A-Z]{2})?$
+            example: fr
+          required: true
+          name: languageCode
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProjectBlocTranslationUpsert"
+      responses:
+        "200":
+          description: Bloc à jour
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectBloc"
+        "400":
+          description: Requête invalide
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Ressource introuvable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /v1/projects/{id}:
     delete:
       tags:
@@ -1137,7 +1665,7 @@ paths:
     get:
       tags:
         - projects
-      summary: Lire un projet
+      summary: Lire un projet, avec ses blocs
       parameters:
         - schema:
             type: string
@@ -1147,11 +1675,11 @@ paths:
           in: path
       responses:
         "200":
-          description: Projet
+          description: Projet et blocs ordonnés
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Project"
+                $ref: "#/components/schemas/ProjectDetail"
         "404":
           description: Ressource introuvable
           content:
@@ -1162,7 +1690,7 @@ paths:
       tags:
         - projects
       summary: Modifier un projet
-      description: Publier (isPublic = true) exige metaTitle et metaDescription dans toutes les traductions.
+      description: Publier (isPublic = true) exige au moins une traduction complète (metaTitle et metaDescription). L’ordre se change avec /move.
       parameters:
         - schema:
             type: string
@@ -1191,6 +1719,104 @@ paths:
                 $ref: "#/components/schemas/Error"
         "404":
           description: Ressource introuvable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Règle métier non respectée
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/projects/{id}/translations/{languageCode}:
+    delete:
+      tags:
+        - projects
+      summary: Supprimer la traduction d’un projet
+      description: Refusé (422) pour la langue par défaut de l’API, ou si un projet publié n’aurait plus de traduction complète.
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+        - schema:
+            type: string
+            minLength: 2
+            maxLength: 10
+            pattern: ^[a-z]{2}(?:-[A-Z]{2})?$
+            example: fr
+          required: true
+          name: languageCode
+          in: path
+      responses:
+        "200":
+          description: Projet sans cette traduction
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Project"
+        "404":
+          description: Ressource introuvable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Règle métier non respectée
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    put:
+      tags:
+        - projects
+      summary: Créer ou remplacer la traduction d’un projet
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+        - schema:
+            type: string
+            minLength: 2
+            maxLength: 10
+            pattern: ^[a-z]{2}(?:-[A-Z]{2})?$
+            example: fr
+          required: true
+          name: languageCode
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProjectTranslationUpsert"
+      responses:
+        "200":
+          description: Projet avec ses traductions à jour
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Project"
+        "400":
+          description: Requête invalide
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Ressource introuvable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Conflit avec l’état actuel (doublon, ressource utilisée…)
           content:
             application/json:
               schema:
@@ -1264,11 +1890,11 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-  /v1/projects/{id}/translations/{languageCode}:
-    put:
+  /v1/blocs/{id}/move:
+    post:
       tags:
         - projects
-      summary: Créer ou remplacer la traduction d’un projet
+      summary: Déplacer un bloc dans son projet
       parameters:
         - schema:
             type: string
@@ -1276,28 +1902,19 @@ paths:
           required: true
           name: id
           in: path
-        - schema:
-            type: string
-            minLength: 2
-            maxLength: 10
-            pattern: ^[a-z]{2}(?:-[A-Z]{2})?$
-            example: fr
-          required: true
-          name: languageCode
-          in: path
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/ProjectTranslationUpsert"
+              $ref: "#/components/schemas/Move"
       responses:
         "200":
-          description: Projet avec ses traductions à jour
+          description: Bloc déplacé
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Project"
+                $ref: "#/components/schemas/ProjectBloc"
         "400":
           description: Requête invalide
           content:
@@ -1310,14 +1927,40 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-        "409":
-          description: Conflit avec l’état actuel (doublon, ressource utilisée…)
+  /v1/projects/{id}/move:
+    post:
+      tags:
+        - projects
+      summary: Déplacer un projet dans l’ordre d’affichage
+      description: Les positions des autres projets sont renumérotées (0..n-1).
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Move"
+      responses:
+        "200":
+          description: Projet déplacé
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Project"
+        "400":
+          description: Requête invalide
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-        "422":
-          description: Règle métier non respectée
+        "404":
+          description: Ressource introuvable
           content:
             application/json:
               schema:
@@ -1773,6 +2416,118 @@ paths:
                 $ref: "#/components/schemas/Error"
         "422":
           description: Règle métier non respectée
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/external/portfolio/projects/{slug}:
+    get:
+      tags:
+        - portfolio
+      summary: Page d’un projet publié
+      description: Projet identifié par son slug dans la langue demandée, avec ses blocs traduits dans cette langue et ses autres langues publiées.
+      security: &a1
+        - portfolioApiKey: []
+      parameters:
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[a-z0-9]+(?:-[a-z0-9]+)*$
+            example: mon-projet
+          required: true
+          name: slug
+          in: path
+        - schema:
+            type: string
+            minLength: 2
+            maxLength: 10
+            pattern: ^[a-z]{2}(?:-[A-Z]{2})?$
+            example: fr
+            description: "Langue du contenu. Par défaut : la langue par défaut de l’API."
+          required: false
+          description: "Langue du contenu. Par défaut : la langue par défaut de l’API."
+          name: lang
+          in: query
+      responses:
+        "200":
+          description: Projet publié
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PortfolioProject"
+        "400":
+          description: Requête invalide
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Clé X-API-Key absente ou invalide
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Ressource introuvable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Accès du portfolio non configuré (PORTFOLIO_API_KEY)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/external/portfolio/projects:
+    get:
+      tags:
+        - portfolio
+      summary: Projets publiés dans une langue
+      description: Projets publics ayant une traduction complète (metaTitle et metaDescription) dans la langue demandée, triés par position.
+      security: *a1
+      parameters:
+        - schema:
+            type: string
+            minLength: 2
+            maxLength: 10
+            pattern: ^[a-z]{2}(?:-[A-Z]{2})?$
+            example: fr
+            description: "Langue du contenu. Par défaut : la langue par défaut de l’API."
+          required: false
+          description: "Langue du contenu. Par défaut : la langue par défaut de l’API."
+          name: lang
+          in: query
+      responses:
+        "200":
+          description: Projets publiés
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PortfolioProjectSummary"
+        "400":
+          description: Requête invalide
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Clé X-API-Key absente ou invalide
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Langue inconnue
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Accès du portfolio non configuré (PORTFOLIO_API_KEY)
           content:
             application/json:
               schema:

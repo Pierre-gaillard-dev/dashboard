@@ -1,7 +1,13 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import { API_PREFIX, IdParamsSchema } from '../schemas/common.ts';
 import {
+  MoveSchema,
+  ProjectBlocCreateSchema,
+  ProjectBlocSchema,
+  ProjectBlocTranslationUpsertSchema,
+  ProjectBlocUpdateSchema,
   ProjectCreateSchema,
+  ProjectDetailSchema,
   ProjectSchema,
   ProjectTranslationParamsSchema,
   ProjectTranslationUpsertSchema,
@@ -68,9 +74,9 @@ export const getProjectRoute = createRoute({
   method: 'get',
   path: `${API_PREFIX}/projects/{id}`,
   tags: ['projects'],
-  summary: 'Lire un projet',
+  summary: 'Lire un projet, avec ses blocs',
   request: { params: IdParamsSchema },
-  responses: { 200: jsonContent(ProjectSchema, 'Projet'), 404: errors[404] },
+  responses: { 200: jsonContent(ProjectDetailSchema, 'Projet et blocs ordonnés'), 404: errors[404] },
 });
 
 export const createProjectRoute = createRoute({
@@ -94,7 +100,8 @@ export const updateProjectRoute = createRoute({
   path: `${API_PREFIX}/projects/{id}`,
   tags: ['projects'],
   summary: 'Modifier un projet',
-  description: 'Publier (isPublic = true) exige metaTitle et metaDescription dans toutes les traductions.',
+  description:
+    'Publier (isPublic = true) exige au moins une traduction complète (metaTitle et metaDescription). L’ordre se change avec /move.',
   request: { params: IdParamsSchema, body: jsonBody(ProjectUpdateSchema) },
   responses: {
     200: jsonContent(ProjectSchema, 'Projet modifié'),
@@ -127,4 +134,109 @@ export const upsertProjectTranslationRoute = createRoute({
     409: errors[409],
     422: errors[422],
   },
+});
+
+export const moveProjectRoute = createRoute({
+  method: 'post',
+  path: `${API_PREFIX}/projects/{id}/move`,
+  tags: ['projects'],
+  summary: 'Déplacer un projet dans l’ordre d’affichage',
+  description: 'Les positions des autres projets sont renumérotées (0..n-1).',
+  request: { params: IdParamsSchema, body: jsonBody(MoveSchema) },
+  responses: { 200: jsonContent(ProjectSchema, 'Projet déplacé'), 400: errors[400], 404: errors[404] },
+});
+
+export const deleteProjectTranslationRoute = createRoute({
+  method: 'delete',
+  path: `${API_PREFIX}/projects/{id}/translations/{languageCode}`,
+  tags: ['projects'],
+  summary: 'Supprimer la traduction d’un projet',
+  description:
+    'Refusé (422) pour la langue par défaut de l’API, ou si un projet publié n’aurait plus de traduction complète.',
+  request: { params: ProjectTranslationParamsSchema },
+  responses: {
+    200: jsonContent(ProjectSchema, 'Projet sans cette traduction'),
+    404: errors[404],
+    422: errors[422],
+  },
+});
+
+/* ───────────── Blocs ───────────── */
+
+export const listProjectBlocsRoute = createRoute({
+  method: 'get',
+  path: `${API_PREFIX}/projects/{id}/blocs`,
+  tags: ['projects'],
+  summary: 'Lister les blocs d’un projet (triés par position)',
+  request: { params: IdParamsSchema },
+  responses: { 200: jsonContent(z.array(ProjectBlocSchema), 'Blocs'), 404: errors[404] },
+});
+
+export const createProjectBlocRoute = createRoute({
+  method: 'post',
+  path: `${API_PREFIX}/projects/{id}/blocs`,
+  tags: ['projects'],
+  summary: 'Créer un bloc',
+  description:
+    '`text` sans intégration, `demo` et `video` avec `integrationUrl`. `carousel` n’est pas encore pris en charge. ' +
+    'Sans position, le bloc est ajouté à la fin.',
+  request: { params: IdParamsSchema, body: jsonBody(ProjectBlocCreateSchema) },
+  responses: {
+    201: jsonContent(ProjectBlocSchema, 'Bloc créé'),
+    400: errors[400],
+    404: errors[404],
+    422: errors[422],
+  },
+});
+
+export const updateProjectBlocRoute = createRoute({
+  method: 'patch',
+  path: `${API_PREFIX}/blocs/{id}`,
+  tags: ['projects'],
+  summary: 'Modifier un bloc',
+  description: 'Seuls les blocs `demo` et `video` ont une intégration (422 sinon).',
+  request: { params: IdParamsSchema, body: jsonBody(ProjectBlocUpdateSchema) },
+  responses: {
+    200: jsonContent(ProjectBlocSchema, 'Bloc modifié'),
+    400: errors[400],
+    404: errors[404],
+    422: errors[422],
+  },
+});
+
+export const upsertProjectBlocTranslationRoute = createRoute({
+  method: 'put',
+  path: `${API_PREFIX}/blocs/{id}/translations/{languageCode}`,
+  tags: ['projects'],
+  summary: 'Créer ou remplacer la traduction d’un bloc',
+  request: { params: ProjectTranslationParamsSchema, body: jsonBody(ProjectBlocTranslationUpsertSchema) },
+  responses: { 200: jsonContent(ProjectBlocSchema, 'Bloc à jour'), 400: errors[400], 404: errors[404] },
+});
+
+export const deleteProjectBlocTranslationRoute = createRoute({
+  method: 'delete',
+  path: `${API_PREFIX}/blocs/{id}/translations/{languageCode}`,
+  tags: ['projects'],
+  summary: 'Supprimer la traduction d’un bloc',
+  description: 'Refusé (422) si c’est sa dernière traduction.',
+  request: { params: ProjectTranslationParamsSchema },
+  responses: { 200: jsonContent(ProjectBlocSchema, 'Bloc à jour'), 404: errors[404], 422: errors[422] },
+});
+
+export const moveProjectBlocRoute = createRoute({
+  method: 'post',
+  path: `${API_PREFIX}/blocs/{id}/move`,
+  tags: ['projects'],
+  summary: 'Déplacer un bloc dans son projet',
+  request: { params: IdParamsSchema, body: jsonBody(MoveSchema) },
+  responses: { 200: jsonContent(ProjectBlocSchema, 'Bloc déplacé'), 400: errors[400], 404: errors[404] },
+});
+
+export const deleteProjectBlocRoute = createRoute({
+  method: 'delete',
+  path: `${API_PREFIX}/blocs/{id}`,
+  tags: ['projects'],
+  summary: 'Supprimer un bloc (les positions suivantes sont resserrées)',
+  request: { params: IdParamsSchema },
+  responses: { 204: noContent, 404: errors[404] },
 });

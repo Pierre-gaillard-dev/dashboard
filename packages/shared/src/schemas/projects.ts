@@ -75,7 +75,10 @@ export const ProjectCreateSchema = z
   })
   .openapi('ProjectCreate');
 
-/** Passer isPublic à true exige des meta remplies dans toutes les traductions (sinon 422). */
+/**
+ * Passer isPublic à true exige au moins une traduction complète (metaTitle et metaDescription), sinon 422.
+ * L'ordre se change avec /move.
+ */
 export const ProjectUpdateSchema = z
   .object({
     coverUrl: UrlSchema.nullable(),
@@ -83,7 +86,6 @@ export const ProjectUpdateSchema = z
     prodUrl: UrlSchema.nullable(),
     isPublic: z.boolean(),
     isFeatured: z.boolean(),
-    position: PositionSchema,
     startDate: DateSchema.nullable(),
     endDate: DateSchema.nullable(),
     stackIds: z.array(UuidSchema),
@@ -98,10 +100,85 @@ export const ProjectTranslationUpsertSchema = ProjectTranslationSchema.omit({ la
   })
   .openapi('ProjectTranslationUpsert');
 
+/** Déplacement dans une liste ordonnée : index visé, borné à la taille de la liste. */
+export const MoveSchema = z
+  .object({ position: PositionSchema.openapi({ description: 'Index visé (0 = premier)' }) })
+  .openapi('Move');
+
 export const ProjectTranslationParamsSchema = z.object({
   id: z.uuid().openapi({ param: { name: 'id', in: 'path' } }),
   languageCode: LanguageCodeSchema.openapi({ param: { name: 'languageCode', in: 'path' } }),
 });
+
+/* ───────────── Blocs ───────────── */
+
+export const PROJECT_BLOC_KINDS = ['text', 'carousel', 'demo', 'video'] as const;
+/** `carousel` n'est pas encore pris en charge (gestion des médias à concevoir). */
+export const SUPPORTED_PROJECT_BLOC_KINDS = ['text', 'demo', 'video'] as const;
+/** Types de bloc qui affichent une intégration (`integrationUrl` obligatoire). */
+export const EMBED_PROJECT_BLOC_KINDS = ['demo', 'video'] as const;
+
+export const ProjectBlocKindSchema = z.enum(PROJECT_BLOC_KINDS).openapi('ProjectBlocKind');
+
+export const ProjectBlocTranslationSchema = z
+  .object({
+    languageCode: LanguageCodeSchema,
+    title: z.string().min(1).max(200),
+    content: z.string().min(1).max(100_000),
+  })
+  .openapi('ProjectBlocTranslation');
+
+export const ProjectBlocSchema = z
+  .object({
+    id: UuidSchema,
+    projectId: UuidSchema,
+    kind: ProjectBlocKindSchema,
+    position: PositionSchema,
+    integrationUrl: UrlSchema.nullable(),
+    translations: z.array(ProjectBlocTranslationSchema),
+    createdAt: DateTimeSchema,
+    updatedAt: DateTimeSchema,
+  })
+  .openapi('ProjectBloc');
+
+const blocCreateBase = {
+  /** Absente : ajouté en fin de liste. */
+  position: PositionSchema.optional(),
+  /** Une seule traduction suffit, les autres s'ajoutent ensuite. */
+  translations: z.array(ProjectBlocTranslationSchema).min(1),
+};
+
+/** Création : `text` sans intégration ; `demo` et `video` avec `integrationUrl`. `carousel` refusé. */
+export const ProjectBlocCreateSchema = z
+  .discriminatedUnion('kind', [
+    z.object({ kind: z.literal('text'), ...blocCreateBase }),
+    z.object({ kind: z.enum(EMBED_PROJECT_BLOC_KINDS), integrationUrl: UrlSchema, ...blocCreateBase }),
+  ])
+  .openapi('ProjectBlocCreate');
+
+/** Seuls les blocs `demo` et `video` ont une intégration modifiable. */
+export const ProjectBlocUpdateSchema = z
+  .object({ integrationUrl: UrlSchema })
+  .partial()
+  .openapi('ProjectBlocUpdate');
+
+export const ProjectBlocTranslationUpsertSchema = ProjectBlocTranslationSchema.omit({
+  languageCode: true,
+}).openapi('ProjectBlocTranslationUpsert');
+
+/** Détail d'un projet : le projet et ses blocs ordonnés. */
+export const ProjectDetailSchema = ProjectSchema.extend({ blocs: z.array(ProjectBlocSchema) }).openapi(
+  'ProjectDetail',
+);
+
+export type ProjectBlocKind = z.infer<typeof ProjectBlocKindSchema>;
+export type ProjectBlocTranslation = z.infer<typeof ProjectBlocTranslationSchema>;
+export type ProjectBloc = z.infer<typeof ProjectBlocSchema>;
+export type ProjectBlocCreate = z.infer<typeof ProjectBlocCreateSchema>;
+export type ProjectBlocUpdate = z.infer<typeof ProjectBlocUpdateSchema>;
+export type ProjectBlocTranslationUpsert = z.infer<typeof ProjectBlocTranslationUpsertSchema>;
+export type ProjectDetail = z.infer<typeof ProjectDetailSchema>;
+export type Move = z.infer<typeof MoveSchema>;
 
 export type ProjectTranslation = z.infer<typeof ProjectTranslationSchema>;
 export type Project = z.infer<typeof ProjectSchema>;
