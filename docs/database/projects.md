@@ -19,21 +19,27 @@ Ce domaine gère les projets (utilisés par le Kanban et le portfolio) et leur c
 
 - On saisit un **nom**, qui remplit `title` (et le `slug` généré) des traductions **`fr` et `en`**.
 - `project` n'a donc pas de nom propre : le nom affiché est le `title` dans la langue courante, ou en `fr` par défaut.
+- La traduction dans la **langue par défaut** (`fr`) ne peut pas être supprimée ; les autres oui.
 
 ### Publication
 
 - `is_public = false` par défaut : le projet existe dans le dashboard (Kanban, diagrammes) sans être visible dans le portfolio.
-- Les `meta_title` / `meta_description` sont **nullable**. L'API refuse de passer `is_public` à `true` si les traductions des langues requises n'ont pas leurs meta remplies.
+- Les `meta_title` / `meta_description` sont **nullable**. Une traduction est **complète** quand les deux sont remplies.
+- Publier exige **au moins une traduction complète**. Un projet publié doit en garder une : l'API refuse de vider les meta (ou de supprimer) sa dernière traduction complète.
+- Le portfolio n'affiche le projet que dans les langues où sa traduction est complète.
 
 ### Affichage dans le portfolio
 
-- `position` : ordre d'affichage.
+- `position` : ordre d'affichage, de `0` à `n-1`. Il se change en déplaçant un projet (`POST /v1/projects/{id}/move`) : les autres sont renumérotés.
 - `is_featured` : mise en avant.
 - `start_date` / `end_date` : période du projet.
 
 ### Blocs
 
-- Ordonnés par `position`, unique par projet.
+- Ordonnés par `position` (`0` à `n-1`), unique par projet. Création à une position, déplacement et suppression renumérotent les autres blocs.
+- `text` : titre et contenu traduits. `demo` et `video` : en plus une `integration_url`, obligatoire.
+- Un bloc a **au moins une traduction** ; les autres langues s'ajoutent ensuite. Pas d'exigence de traduction des blocs pour publier : un bloc non traduit dans une langue est omis de la page dans cette langue.
+- Modifier un bloc ou une traduction met à jour le `updated_at` du projet.
 - Le type **`carousel` n'est pas encore pris en charge** : la gestion des médias (upload, hébergement) sera conçue plus tard. En attendant, les médias (`cover_url`, `integration_url`) sont des URLs.
 
 ## Relations avec les autres domaines

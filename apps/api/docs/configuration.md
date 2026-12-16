@@ -27,13 +27,18 @@ En local, `pnpm dev` lit `.env.dev` à la racine.
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` | —                                | Client OAuth « Application Web ». Les trois ensemble ; **obligatoires en production**. Sans eux, la connexion web répond `503 GOOGLE_NOT_CONFIGURED` |
 | `GOOGLE_NATIVE_CLIENT_IDS`                                        | —                                | Client IDs Android / desktop acceptés comme audience des ID tokens (liste séparée par des virgules)                                                  |
 
+## Projets externes
+
+| Variable            | Défaut | Rôle                                                                                                                                                   |
+| ------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `PORTFOLIO_API_KEY` | —      | Clé `X-API-Key` des routes `/v1/external/portfolio` (≥ 32 caractères). Sans elle : `503 PORTFOLIO_NOT_CONFIGURED`. Générer : `openssl rand -base64 48` |
+
 Mise en place côté Google : [docs/development/google-oauth.md](../../../docs/development/google-oauth.md).
 
 ## Prévues (pas encore utilisées)
 
 | Variable                                  | Rôle                                                            |
 | ----------------------------------------- | --------------------------------------------------------------- |
-| `PORTFOLIO_API_KEY`                       | Clé `X-API-Key` du portfolio                                    |
 | `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY` | GitHub App (pressentie) : lecture des diagrammes, commits et PR |
 | `ATTACHMENTS_DIR`                         | Dossier local des pièces jointes (volume persistant)            |
 
