@@ -1,5 +1,5 @@
-import type { Project } from '@dashboard/shared';
-import type { ProjectRecord } from '../../data/database/projects/projects.types.ts';
+import type { Project, ProjectBloc, ProjectDetail } from '@dashboard/shared';
+import type { ProjectBlocRecord, ProjectRecord } from '../../data/database/projects/projects.types.ts';
 
 export const toProjectDto = (p: ProjectRecord): Project => ({
   id: p.id,
@@ -21,4 +21,24 @@ export const toProjectDto = (p: ProjectRecord): Project => ({
   })),
   createdAt: p.createdAt.toISOString(),
   updatedAt: p.updatedAt.toISOString(),
+});
+
+export const toProjectBlocDto = (b: ProjectBlocRecord): ProjectBloc => ({
+  id: b.id,
+  projectId: b.projectId,
+  kind: b.kind,
+  position: b.position,
+  integrationUrl: b.integrationUrl,
+  translations: b.translations.map((t) => ({
+    languageCode: t.languageCode,
+    title: t.title,
+    content: t.content,
+  })),
+  createdAt: b.createdAt.toISOString(),
+  updatedAt: b.updatedAt.toISOString(),
+});
+
+export const toProjectDetailDto = (p: ProjectRecord, blocs: ProjectBlocRecord[]): ProjectDetail => ({
+  ...toProjectDto(p),
+  blocs: blocs.map(toProjectBlocDto),
 });

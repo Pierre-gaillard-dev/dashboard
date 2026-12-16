@@ -1,4 +1,4 @@
-import type { project, stack, txProject } from './projects.tables.ts';
+import type { project, projectBloc, stack, txProject, txProjectBloc } from './projects.tables.ts';
 
 /* ───────────── Projets ───────────── */
 
@@ -11,6 +11,46 @@ export type ProjectTranslationValues = Omit<typeof txProject.$inferInsert, 'proj
 export interface ProjectRecord extends ProjectRow {
   translations: ProjectTranslationRow[];
   stackIds: string[];
+}
+
+/** Traduction publiable : metaTitle et metaDescription remplies. */
+export type CompleteProjectTranslationRow = ProjectTranslationRow & {
+  metaTitle: string;
+  metaDescription: string;
+};
+
+/* ───────────── Blocs ───────────── */
+
+export type ProjectBlocRow = typeof projectBloc.$inferSelect;
+export type ProjectBlocTranslationRow = typeof txProjectBloc.$inferSelect;
+export type ProjectBlocTranslationValues = Omit<typeof txProjectBloc.$inferInsert, 'projectBlocId'>;
+
+export interface ProjectBlocValues {
+  kind: ProjectBlocRow['kind'];
+  integrationUrl: string | null;
+  /** Index visé ; absent = fin de liste. */
+  position?: number | undefined;
+  translations: ProjectBlocTranslationValues[];
+}
+
+/** Bloc avec ses traductions. */
+export interface ProjectBlocRecord extends ProjectBlocRow {
+  translations: ProjectBlocTranslationRow[];
+}
+
+/* ───────────── Portfolio (projets publiés) ───────────── */
+
+export interface PublishedProjectRecord {
+  project: ProjectRow;
+  translation: CompleteProjectTranslationRow;
+  stacks: StackRow[];
+}
+
+export interface PublishedProjectDetailRecord extends PublishedProjectRecord {
+  /** Blocs traduits dans la langue demandée, dans l'ordre. */
+  blocs: { bloc: ProjectBlocRow; translation: ProjectBlocTranslationRow }[];
+  /** Autres langues dans lesquelles le projet est publié. */
+  alternates: { languageCode: string; slug: string }[];
 }
 
 /* ───────────── Stacks ───────────── */

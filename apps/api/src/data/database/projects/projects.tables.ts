@@ -11,6 +11,7 @@ import {
   uuid,
   varchar,
 } from 'drizzle-orm/pg-core';
+import { PROJECT_BLOC_KINDS } from '@dashboard/shared';
 import { language } from '../core/core.tables.ts';
 
 /* TableGroup projects */
@@ -55,7 +56,7 @@ export const txProject = pgTable(
 );
 
 /** `carousel` : pas encore pris en charge (gestion des médias à concevoir). */
-export const projectBlocKind = pgEnum('project_bloc_kind', ['text', 'carousel', 'demo', 'video']);
+export const projectBlocKind = pgEnum('project_bloc_kind', PROJECT_BLOC_KINDS);
 
 export const projectBloc = pgTable(
   'project_bloc',
