@@ -1,13 +1,10 @@
 import { Scalar } from '@scalar/hono-api-reference';
 import { openApiDocument, registerSecuritySchemes, type ApiError } from '@dashboard/shared';
-import { authRoutes } from './features/auth/auth.ts';
-import { requireAuth } from './features/auth/middleware.ts';
-import { coreRoutes } from './features/core/core.ts';
-import { projectsRoutes } from './features/projects/projects.ts';
-import { stacksRoutes } from './features/projects/stacks.ts';
-import { labelsRoutes } from './features/tickets/labels.ts';
-import { statusesRoutes } from './features/tickets/statuses.ts';
-import { ticketsRoutes } from './features/tickets/tickets.ts';
+import { requireAuth } from './features/auth/auth.middleware.ts';
+import { authRoutes } from './features/auth/auth.routes.ts';
+import { coreRoutes } from './features/core/core.routes.ts';
+import { projectsRoutes } from './features/projects/projects.routes.ts';
+import { ticketsRoutes } from './features/tickets/tickets.routes.ts';
 import type { Deps } from './lib/deps.ts';
 import { AppError } from './lib/errors.ts';
 import { createRouter } from './lib/router.ts';
@@ -36,10 +33,7 @@ export const createApp = (deps: Deps) => {
   app
     .route('/', coreRoutes(deps))
     .route('/', authRoutes(deps))
-    .route('/', stacksRoutes(deps))
     .route('/', projectsRoutes(deps))
-    .route('/', statusesRoutes(deps))
-    .route('/', labelsRoutes(deps))
     .route('/', ticketsRoutes(deps));
 
   if (deps.config.apiDocsEnabled) {

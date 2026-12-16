@@ -11,7 +11,7 @@ import {
   uuid,
   varchar,
 } from 'drizzle-orm/pg-core';
-import { language } from './core.ts';
+import { language } from '../core/core.tables.ts';
 
 /* TableGroup projects */
 

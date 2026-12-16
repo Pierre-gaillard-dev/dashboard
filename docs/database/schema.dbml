@@ -1,4 +1,4 @@
-// FICHIER GÉNÉRÉ depuis le schéma Drizzle (apps/api/src/data/database/schema/) : ne pas modifier à la main.
+// FICHIER GÉNÉRÉ depuis le schéma Drizzle (apps/api/src/data/database/*/*.tables.ts) : ne pas modifier à la main.
 // Régénérer : pnpm --filter @dashboard/api db:dbml — Explications métier : docs/database/
 
 TableGroup core {

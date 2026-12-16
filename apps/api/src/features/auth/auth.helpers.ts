@@ -1,10 +1,7 @@
 import type { SessionPlatform } from '@dashboard/shared';
 import type { AuthConfig } from '../../config.ts';
-import {
-  createSession,
-  findActiveSessionByTokenHash,
-  rotateSessionToken,
-} from '../../data/database/core/sessions.ts';
+import { createSession, rotateSessionToken } from '../../data/database/core/core.mutations.ts';
+import { findActiveSessionByTokenHash } from '../../data/database/core/core.queries.ts';
 import { AppError, unauthenticated } from '../../lib/errors.ts';
 import type { GoogleIdentity } from '../../lib/auth/google.ts';
 import { generateRefreshToken, hashToken, signAccessToken } from '../../lib/auth/tokens.ts';

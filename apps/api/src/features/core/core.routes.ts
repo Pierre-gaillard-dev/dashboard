@@ -1,5 +1,5 @@
 import { healthRoute, listLanguagesRoute } from '@dashboard/shared';
-import { listLanguages } from '../../data/database/core/languages.ts';
+import { listLanguages } from '../../data/database/core/core.queries.ts';
 import type { Deps } from '../../lib/deps.ts';
 import { createRouter } from '../../lib/router.ts';
 

@@ -27,8 +27,14 @@ export default tseslint.config(
           patterns: [
             { group: ['drizzle-orm', 'drizzle-orm/*', 'postgres'], message: 'Passer par data/database/.' },
             {
-              group: ['**/data/database/schema', '**/data/database/schema/*', '**/data/database/client*'],
-              message: 'Passer par les fonctions de data/database/<domaine>/.',
+              group: [
+                '**/data/database/client*',
+                '**/data/database/schema*',
+                '**/data/database/helpers*',
+                '**/data/database/*/*.tables*',
+                '**/data/database/*/*.helpers*',
+              ],
+              message: 'Passer par <domaine>.queries / <domaine>.mutations (types : <domaine>.types).',
             },
             { group: ['node:fs', 'node:fs/*', 'fs'], message: 'Passer par data/files/.' },
           ],

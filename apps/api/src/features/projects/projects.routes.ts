@@ -1,81 +1,54 @@
 import {
   createProjectRoute,
+  createStackRoute,
   deleteProjectRoute,
+  deleteStackRoute,
   getProjectRoute,
   listProjectsRoute,
-  type Project,
+  listStacksRoute,
   updateProjectRoute,
+  updateStackRoute,
   upsertProjectTranslationRoute,
 } from '@dashboard/shared';
-import { languageExists, listLanguages } from '../../data/database/core/languages.ts';
+import { languageExists, listLanguages } from '../../data/database/core/core.queries.ts';
 import {
   createProject,
+  createStack,
   deleteProject,
-  findProject,
-  findTakenSlugs,
-  listProjects,
-  type ProjectRecord,
+  deleteStack,
   updateProject,
+  updateStack,
   upsertProjectTranslation,
-} from '../../data/database/projects/projects.ts';
-import { findMissingStackIds } from '../../data/database/projects/stacks.ts';
+} from '../../data/database/projects/projects.mutations.ts';
+import { findProject, listProjects, listStacks } from '../../data/database/projects/projects.queries.ts';
 import type { Deps } from '../../lib/deps.ts';
-import { notFound, unprocessable } from '../../lib/errors.ts';
+import { notFound } from '../../lib/errors.ts';
 import { createRouter } from '../../lib/router.ts';
 import { slugify } from '../../lib/slug.ts';
-
-type Db = Deps['db'];
-
-export const toProjectDto = (p: ProjectRecord): Project => ({
-  id: p.id,
-  coverUrl: p.coverUrl,
-  githubUrl: p.githubUrl,
-  prodUrl: p.prodUrl,
-  isPublic: p.isPublic,
-  isFeatured: p.isFeatured,
-  position: p.position,
-  startDate: p.startDate,
-  endDate: p.endDate,
-  stackIds: p.stackIds,
-  translations: p.translations.map((t) => ({
-    languageCode: t.languageCode,
-    slug: t.slug,
-    title: t.title,
-    metaTitle: t.metaTitle,
-    metaDescription: t.metaDescription,
-  })),
-  createdAt: p.createdAt.toISOString(),
-  updatedAt: p.updatedAt.toISOString(),
-});
-
-/** Règle de publication : chaque traduction doit avoir metaTitle et metaDescription. */
-const assertPublishable = (
-  translations: readonly { metaTitle: string | null; metaDescription: string | null }[],
-) => {
-  if (translations.length === 0 || translations.some((t) => !t.metaTitle || !t.metaDescription)) {
-    throw unprocessable(
-      'PUBLICATION_INCOMPLETE',
-      'Pour publier, chaque traduction doit avoir un metaTitle et une metaDescription',
-    );
-  }
-};
-
-const assertStacksExist = async (db: Db, stackIds: readonly string[]) => {
-  const missing = await findMissingStackIds(db, stackIds);
-  if (missing.length > 0) throw unprocessable('UNKNOWN_STACK', `Stacks inconnues : ${missing.join(', ')}`);
-};
-
-/** Premier slug libre dans la langue : base, base-2, base-3… */
-const freeSlug = async (db: Db, languageCode: string, base: string): Promise<string> => {
-  const candidates = [base, ...Array.from({ length: 49 }, (_, i) => `${base}-${i + 2}`)];
-  const taken = await findTakenSlugs(db, languageCode, candidates);
-  const free = candidates.find((slug) => !taken.has(slug));
-  if (!free) throw unprocessable('SLUG_UNAVAILABLE', `Aucun slug libre pour « ${base} »`);
-  return free;
-};
+import { toProjectDto } from './projects.dto.ts';
+import { assertPublishable, assertStacksExist, freeSlug } from './projects.helpers.ts';
 
 export const projectsRoutes = ({ db }: Deps) =>
   createRouter()
+    /* ───────────── Stacks ───────────── */
+
+    .openapi(listStacksRoute, async (c) => c.json(await listStacks(db), 200))
+
+    .openapi(createStackRoute, async (c) => c.json(await createStack(db, c.req.valid('json')), 201))
+
+    .openapi(updateStackRoute, async (c) => {
+      const row = await updateStack(db, c.req.valid('param').id, c.req.valid('json'));
+      if (!row) throw notFound('Stack');
+      return c.json(row, 200);
+    })
+
+    .openapi(deleteStackRoute, async (c) => {
+      if (!(await deleteStack(db, c.req.valid('param').id))) throw notFound('Stack');
+      return c.body(null, 204);
+    })
+
+    /* ───────────── Projets ───────────── */
+
     .openapi(listProjectsRoute, async (c) => c.json((await listProjects(db)).map(toProjectDto), 200))
 
     .openapi(getProjectRoute, async (c) => {

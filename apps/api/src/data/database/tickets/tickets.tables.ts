@@ -13,7 +13,7 @@ import {
   varchar,
 } from 'drizzle-orm/pg-core';
 import { STATUS_CATEGORIES, TICKET_PRIORITIES } from '@dashboard/shared';
-import { project } from './projects.ts';
+import { project } from '../projects/projects.tables.ts';
 
 /* TableGroup tickets */
 

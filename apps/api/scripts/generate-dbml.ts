@@ -5,17 +5,17 @@
  * Post-traitements :
  * - noms de colonnes convertis en snake_case (le schéma utilise `casing: 'snake_case'`,
  *   que le générateur ne connaît pas) ;
- * - un TableGroup par fichier de schéma (core, projects, tickets, diagrams).
+ * - un TableGroup par domaine, d'après son fichier `<domaine>/<domaine>.tables.ts`.
  */
 import { writeFile } from 'node:fs/promises';
 import { getTableName, is } from 'drizzle-orm';
 import { PgTable } from 'drizzle-orm/pg-core';
 import { pgGenerate } from 'drizzle-dbml-generator';
-import * as core from '../src/data/database/schema/core.ts';
-import * as diagrams from '../src/data/database/schema/diagrams.ts';
-import * as schema from '../src/data/database/schema/index.ts';
-import * as projects from '../src/data/database/schema/projects.ts';
-import * as tickets from '../src/data/database/schema/tickets.ts';
+import * as core from '../src/data/database/core/core.tables.ts';
+import * as diagrams from '../src/data/database/diagrams/diagrams.tables.ts';
+import * as projects from '../src/data/database/projects/projects.tables.ts';
+import * as schema from '../src/data/database/schema.ts';
+import * as tickets from '../src/data/database/tickets/tickets.tables.ts';
 
 const out = new URL('../../../docs/database/schema.dbml', import.meta.url).pathname;
 
@@ -32,7 +32,7 @@ const tableGroup = (name: string, module: Record<string, unknown>) => {
 };
 
 const header = [
-  '// FICHIER GÉNÉRÉ depuis le schéma Drizzle (apps/api/src/data/database/schema/) : ne pas modifier à la main.',
+  '// FICHIER GÉNÉRÉ depuis le schéma Drizzle (apps/api/src/data/database/*/*.tables.ts) : ne pas modifier à la main.',
   '// Régénérer : pnpm --filter @dashboard/api db:dbml — Explications métier : docs/database/',
 ].join('\n');
 

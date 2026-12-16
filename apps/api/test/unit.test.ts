@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { loadConfig } from '../src/config.ts';
-import { nextStatusDates } from '../src/features/tickets/status-dates.ts';
+import { nextStatusDates } from '../src/features/tickets/tickets.helpers.ts';
 import {
   generateRefreshToken,
   hashToken,

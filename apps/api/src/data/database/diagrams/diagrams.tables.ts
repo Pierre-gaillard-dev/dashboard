@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { check, integer, jsonb, pgEnum, pgTable, text, timestamp, uuid, varchar } from 'drizzle-orm/pg-core';
 import { DIAGRAM_SOURCES, DIAGRAM_TYPES, type DiagramLayout } from '@dashboard/shared';
-import { project } from './projects.ts';
+import { project } from '../projects/projects.tables.ts';
 
 /* TableGroup diagrams */
 

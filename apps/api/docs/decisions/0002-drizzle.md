@@ -9,7 +9,7 @@ Il faut un accès à PostgreSQL typé, avec des migrations. Les options étudié
 ## Décision
 
 - **Drizzle ORM**, avec **drizzle-kit** pour les migrations.
-- Le **schéma Drizzle** (`apps/api/src/data/database/schema/`, un fichier par domaine) **fait foi**.
+- Le **schéma Drizzle** (`apps/api/src/data/database/<domaine>/<domaine>.tables.ts`, un fichier par domaine) **fait foi**.
 - `docs/database/schema.dbml` est **généré** depuis Drizzle (ex. `drizzle-dbml-generator`) pour la doc et la visualisation.
 
 ## Conséquences

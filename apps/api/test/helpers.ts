@@ -3,7 +3,7 @@ import { afterAll, beforeEach, inject } from 'vitest';
 import { createApp } from '../src/app.ts';
 import type { Config } from '../src/config.ts';
 import { createDatabase } from '../src/data/database/client.ts';
-import { startSession } from '../src/features/auth/sessions.ts';
+import { startSession } from '../src/features/auth/auth.helpers.ts';
 import type { GoogleAuth, GoogleIdentity } from '../src/lib/auth/google.ts';
 import { AppError } from '../src/lib/errors.ts';
 import { createLogger } from '../src/lib/logger.ts';

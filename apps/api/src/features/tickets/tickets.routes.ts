@@ -1,72 +1,97 @@
 import {
+  createLabelRoute,
+  createStatusRoute,
   createTicketRoute,
+  deleteLabelRoute,
+  deleteStatusRoute,
   deleteTicketRoute,
   getTicketRoute,
+  listLabelsRoute,
+  listStatusesRoute,
   listTicketsRoute,
   moveTicketRoute,
-  type Ticket,
+  updateLabelRoute,
+  updateStatusRoute,
   updateTicketRoute,
 } from '@dashboard/shared';
-import { projectExists } from '../../data/database/projects/projects.ts';
-import { findLabelIdsOutsideProject } from '../../data/database/tickets/labels.ts';
-import { findFirstStatusOfCategory, findStatus } from '../../data/database/tickets/statuses.ts';
+import { projectExists } from '../../data/database/projects/projects.queries.ts';
 import {
+  createLabel,
+  createStatus,
   createTicket,
+  deleteLabel,
+  deleteStatus,
   deleteTicket,
+  moveTicket,
+  updateLabel,
+  updateStatus,
+  updateTicket,
+} from '../../data/database/tickets/tickets.mutations.ts';
+import {
+  findFirstStatusOfCategory,
   findTicket,
   isSelfOrDescendant,
+  listLabels,
+  listStatuses,
   listTickets,
-  moveTicket,
-  type TicketRecord,
-  updateTicket,
-} from '../../data/database/tickets/tickets.ts';
+} from '../../data/database/tickets/tickets.queries.ts';
 import type { Deps } from '../../lib/deps.ts';
 import { notFound, unprocessable } from '../../lib/errors.ts';
 import { createRouter } from '../../lib/router.ts';
-import { nextStatusDates } from './status-dates.ts';
-
-type Db = Deps['db'];
-
-export const toTicketDto = (t: TicketRecord): Ticket => ({
-  id: t.id,
-  projectId: t.projectId,
-  parentId: t.parentId,
-  statusId: t.statusId,
-  name: t.name,
-  body: t.body,
-  priority: t.priority,
-  position: t.position,
-  startDate: t.startDate?.toISOString() ?? null,
-  endDate: t.endDate?.toISOString() ?? null,
-  isArchived: t.isArchived,
-  labelIds: t.labelIds,
-  createdAt: t.createdAt.toISOString(),
-  updatedAt: t.updatedAt.toISOString(),
-});
-
-const requireStatus = async (db: Db, statusId: string) => {
-  const status = await findStatus(db, statusId);
-  if (!status) throw unprocessable('UNKNOWN_STATUS', 'Statut inconnu');
-  return status;
-};
-
-const assertLabelsInProject = async (db: Db, projectId: string, labelIds: readonly string[]) => {
-  const outside = await findLabelIdsOutsideProject(db, projectId, labelIds);
-  if (outside.length > 0) {
-    throw unprocessable('UNKNOWN_LABEL', `Labels inconnus dans ce projet : ${outside.join(', ')}`);
-  }
-};
-
-/** Le parent doit exister dans le même projet. */
-const assertParentInProject = async (db: Db, projectId: string, parentId: string) => {
-  const parent = await findTicket(db, parentId);
-  if (parent?.projectId !== projectId) {
-    throw unprocessable('INVALID_PARENT', 'Le ticket parent doit exister dans le même projet');
-  }
-};
+import { toTicketDto } from './tickets.dto.ts';
+import {
+  assertLabelsInProject,
+  assertParentInProject,
+  nextStatusDates,
+  requireStatus,
+} from './tickets.helpers.ts';
 
 export const ticketsRoutes = ({ db }: Deps) =>
   createRouter()
+    /* ───────────── Statuts ───────────── */
+
+    .openapi(listStatusesRoute, async (c) => c.json(await listStatuses(db), 200))
+
+    .openapi(createStatusRoute, async (c) => c.json(await createStatus(db, c.req.valid('json')), 201))
+
+    .openapi(updateStatusRoute, async (c) => {
+      const row = await updateStatus(db, c.req.valid('param').id, c.req.valid('json'));
+      if (!row) throw notFound('Statut');
+      return c.json(row, 200);
+    })
+
+    .openapi(deleteStatusRoute, async (c) => {
+      if (!(await deleteStatus(db, c.req.valid('param').id))) throw notFound('Statut');
+      return c.body(null, 204);
+    })
+
+    /* ───────────── Labels ───────────── */
+
+    .openapi(listLabelsRoute, async (c) => {
+      const { projectId } = c.req.valid('param');
+      if (!(await projectExists(db, projectId))) throw notFound('Projet');
+      return c.json(await listLabels(db, projectId), 200);
+    })
+
+    .openapi(createLabelRoute, async (c) => {
+      const { projectId } = c.req.valid('param');
+      if (!(await projectExists(db, projectId))) throw notFound('Projet');
+      return c.json(await createLabel(db, projectId, c.req.valid('json')), 201);
+    })
+
+    .openapi(updateLabelRoute, async (c) => {
+      const row = await updateLabel(db, c.req.valid('param').id, c.req.valid('json'));
+      if (!row) throw notFound('Label');
+      return c.json(row, 200);
+    })
+
+    .openapi(deleteLabelRoute, async (c) => {
+      if (!(await deleteLabel(db, c.req.valid('param').id))) throw notFound('Label');
+      return c.body(null, 204);
+    })
+
+    /* ───────────── Tickets ───────────── */
+
     .openapi(listTicketsRoute, async (c) => {
       const { projectId } = c.req.valid('param');
       if (!(await projectExists(db, projectId))) throw notFound('Projet');

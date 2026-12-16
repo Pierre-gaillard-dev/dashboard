@@ -36,6 +36,6 @@ pnpm --filter @dashboard/api dev                               # API en watch (t
 
 1. **Contrat** : modifier schémas et routes dans `packages/shared`, puis `pnpm generate` à la racine.
 2. **Modèle de données** (si besoin) : voir [database.md](database.md).
-3. **Accès aux données** : fonctions dans `src/data/database/<domaine>/`.
-4. **Route** : handler dans `src/features/<domaine>/`, monté dans `src/app.ts`.
+3. **Accès aux données** : lectures dans `<domaine>.queries.ts`, écritures dans `<domaine>.mutations.ts` (`src/data/database/<domaine>/`, voir [structure.md](structure.md#découpage-des-fichiers)).
+4. **Route** : handler dans `src/features/<domaine>/<domaine>.routes.ts` (un nouveau domaine : monter son routeur dans `src/app.ts`).
 5. **Tests** dans `test/`, puis `pnpm check` et `pnpm test` à la racine.

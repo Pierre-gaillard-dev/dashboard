@@ -1,7 +1,7 @@
 import { AUTH_COOKIES, publicRoutes } from '@dashboard/shared';
 import { getCookie } from 'hono/cookie';
 import { defineMiddleware } from 'hono/handler';
-import { isSessionActive } from '../../data/database/core/sessions.ts';
+import { isSessionActive } from '../../data/database/core/core.queries.ts';
 import { verifyAccessToken } from '../../lib/auth/tokens.ts';
 import type { Deps } from '../../lib/deps.ts';
 import { unauthenticated } from '../../lib/errors.ts';

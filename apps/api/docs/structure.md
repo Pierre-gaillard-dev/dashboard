@@ -11,17 +11,18 @@ apps/api/
 │   ├── data/                     # TOUT l'accès aux données (lecture et écriture)
 │   │   ├── database/             # PostgreSQL
 │   │   │   ├── client.ts         # Client Drizzle, migrations, types Database / Executor
-│   │   │   ├── utils.ts          # one(), Patch<T>…
-│   │   │   ├── schema/           # Schéma Drizzle, un fichier par domaine (core, projects, tickets, diagrams)
-│   │   │   ├── core/             # languages, sessions
-│   │   │   ├── projects/         # projects, stacks
-│   │   │   └── tickets/          # tickets, statuses, labels
+│   │   │   ├── schema.ts         # Agrège les *.tables.ts (client, drizzle-kit, DBML)
+│   │   │   ├── helpers.ts        # one(), Patch<T>, definedOnly()
+│   │   │   ├── core/             # language, session
+│   │   │   ├── projects/         # project, tx_project, stack, project_stack
+│   │   │   ├── tickets/          # status, label, ticket, ticket_label
+│   │   │   └── diagrams/         # diagram (tables seulement pour l'instant)
 │   │   └── files/                # (plus tard) pièces jointes sur disque local
 │   ├── features/                 # Implémentation des routes du contrat (packages/shared)
-│   │   ├── auth/                 # /v1/auth/* + middleware requireAuth + sessions (émission, rotation)
+│   │   ├── auth/                 # /v1/auth/* + middleware requireAuth
 │   │   ├── core/                 # /health, /v1/languages
 │   │   ├── projects/             # /v1/projects, /v1/stacks
-│   │   └── tickets/              # /v1/statuses, /v1/labels, /v1/tickets (+ règle des dates)
+│   │   └── tickets/              # /v1/statuses, /v1/labels, /v1/tickets
 │   └── lib/                      # Transverse : deps, errors, logger, router, slug
 │       └── auth/                 # google.ts (arctic + vérif ID token), tokens.ts (JWT, refresh token)
 ├── drizzle/                      # Migrations SQL (générées + seed), commitées
@@ -33,7 +34,31 @@ apps/api/
 └── vitest.config.ts
 ```
 
-## Les deux couches
+## Découpage des fichiers
+
+Un dossier par domaine (les TableGroups de la base), et dans chaque dossier **un fichier par nature de code**, préfixé par le nom du domaine. Un fichier ne mélange pas lectures, écritures et utilitaires.
+
+**`data/database/<domaine>/`**
+
+| Fichier                  | Contenu                                                                                                   | Importable depuis `features/` |
+| ------------------------ | --------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| `<domaine>.tables.ts`    | Tables et enums Drizzle du domaine (source de vérité du schéma)                                           | non                           |
+| `<domaine>.types.ts`     | Types des lignes (`ProjectRow`), des valeurs à écrire (`ProjectValues`) et des agrégats (`ProjectRecord`) | oui                           |
+| `<domaine>.queries.ts`   | Lectures : `list*`, `find*`, `*Exists`                                                                    | oui                           |
+| `<domaine>.mutations.ts` | Écritures : `create*`, `update*`, `delete*`, `move*`, `upsert*`, avec leurs transactions                  | oui                           |
+| `<domaine>.helpers.ts`   | Utilitaires internes partagés par queries et mutations (chargement des relations, positions, erreurs SQL) | non                           |
+
+Un fichier absent quand le domaine n'en a pas besoin (`diagrams/` n'a que ses tables). Les sections d'un fichier sont séparées par entité (`/* ── Stacks ── */`).
+
+**`features/<domaine>/`**
+
+| Fichier                | Contenu                                                                   |
+| ---------------------- | ------------------------------------------------------------------------- |
+| `<domaine>.routes.ts`  | Le routeur du domaine : un handler par route du contrat                   |
+| `<domaine>.dto.ts`     | Conversion des lignes de `data/` vers les DTO du contrat (`toProjectDto`) |
+| `<domaine>.helpers.ts` | Règles métier et vérifications (`assertPublishable`, `nextStatusDates`)   |
+| `auth.middleware.ts`   | Propre à `auth` : `requireAuth`                                           |
+| `auth.cookies.ts`      | Propre à `auth` : pose, lecture et effacement des cookies                 |
 
 | Couche      | Rôle                                                                                                                                                                                                          | Peut importer                      |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
@@ -42,7 +67,7 @@ apps/api/
 
 Règles, **vérifiées par ESLint** (`no-restricted-imports` sur `src/features/**`) :
 
-- `features/` n'importe **jamais** `drizzle-orm`, `postgres`, `data/database/schema`, `data/database/client` ni `node:fs`. Tout accès passe par une fonction de `data/database/<domaine>/` ou de `data/files/`.
+- `features/` n'importe **jamais** `drizzle-orm`, `postgres` ni `node:fs`, ni dans `data/database/` : `client`, `schema`, `helpers`, `*.tables`, `*.helpers`. Tout accès passe par `<domaine>.queries` / `<domaine>.mutations` (et `<domaine>.types`), ou par `data/files/`.
 - `data/` ne dépend jamais de `features/`.
 - Les lignes de `data/` ne sortent pas telles quelles : `features/` les convertit dans les DTO du contrat (`toProjectDto`, `toTicketDto`…).
 
