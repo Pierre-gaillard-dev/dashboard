@@ -1,0 +1,807 @@
+{
+  "name": "Dashboard Overkill",
+  "version": 1,
+  "color": {
+    "themes": [
+      {
+        "id": "clair",
+        "name": "Clair"
+      },
+      {
+        "id": "nuit",
+        "name": "Nuit spatiale"
+      }
+    ],
+    "tokens": [
+      {
+        "name": "ground",
+        "value": {
+          "clair": "#EEF0F8",
+          "nuit": "#0A0C1A"
+        },
+        "usage": "Fond de la fenêtre, sous les lueurs. Le contenu ne pose jamais directement dessus : il passe par un panneau en verre."
+      },
+      {
+        "name": "glow-violet",
+        "value": {
+          "clair": "rgba(139,112,232,.30)",
+          "nuit": "rgba(139,112,232,.38)"
+        },
+        "usage": "Lueur radiale du fond, coin haut gauche : ellipse 900×620 px centrée à 6 % / −6 %, transparente à 62 %."
+      },
+      {
+        "name": "glow-teal",
+        "value": {
+          "clair": "rgba(64,196,170,.26)",
+          "nuit": "rgba(64,196,170,.26)"
+        },
+        "usage": "Lueur radiale du fond, coin bas droit : ellipse 820×620 px centrée à 104 % / 108 %, transparente à 60 %."
+      },
+      {
+        "name": "star",
+        "value": {
+          "clair": "rgba(240,241,249,0)",
+          "nuit": "rgba(240,241,249,.55)"
+        },
+        "usage": "Étoiles du fond (thème nuit seulement) : points de 1 à 1,5 px, opacité variable. Invisibles en clair."
+      },
+      {
+        "name": "glass-panel-top",
+        "value": {
+          "clair": "rgba(255,255,255,.80)",
+          "nuit": "rgba(255,255,255,.10)"
+        },
+        "usage": "Haut du dégradé 160° des panneaux (barre latérale, carte de contenu). Avec `glass-panel-bottom`, `blur-panel` et `glass-border`."
+      },
+      {
+        "name": "glass-panel-bottom",
+        "value": {
+          "clair": "rgba(255,255,255,.52)",
+          "nuit": "rgba(255,255,255,.03)"
+        },
+        "usage": "Bas du dégradé des panneaux."
+      },
+      {
+        "name": "glass-card-top",
+        "value": {
+          "clair": "rgba(255,255,255,.72)",
+          "nuit": "rgba(255,255,255,.08)"
+        },
+        "usage": "Haut du dégradé des cartes posées dans un panneau (tickets, blocs)."
+      },
+      {
+        "name": "glass-card-bottom",
+        "value": {
+          "clair": "rgba(255,255,255,.42)",
+          "nuit": "rgba(255,255,255,.02)"
+        },
+        "usage": "Bas du dégradé des cartes."
+      },
+      {
+        "name": "glass-pill-top",
+        "value": {
+          "clair": "rgba(255,255,255,.85)",
+          "nuit": "rgba(255,255,255,.12)"
+        },
+        "usage": "Haut du dégradé des pilules (recherche, bouton secondaire)."
+      },
+      {
+        "name": "glass-pill-bottom",
+        "value": {
+          "clair": "rgba(255,255,255,.55)",
+          "nuit": "rgba(255,255,255,.04)"
+        },
+        "usage": "Bas du dégradé des pilules."
+      },
+      {
+        "name": "glass-menu-top",
+        "value": {
+          "clair": "rgba(255,255,255,.52)",
+          "nuit": "rgba(255,255,255,.10)"
+        },
+        "usage": "Haut du dégradé des surfaces flottantes (menu du compte, toasts, infobulles riches) : plus limpide que les panneaux. Avec `blur-float`."
+      },
+      {
+        "name": "glass-menu-bottom",
+        "value": {
+          "clair": "rgba(255,255,255,.28)",
+          "nuit": "rgba(255,255,255,.03)"
+        },
+        "usage": "Bas du dégradé des surfaces flottantes."
+      },
+      {
+        "name": "glass-dialog-top",
+        "value": {
+          "clair": "rgba(255,255,255,.50)",
+          "nuit": "rgba(255,255,255,.10)"
+        },
+        "usage": "Haut du dégradé de la palette Ctrl K et des dialogues."
+      },
+      {
+        "name": "glass-dialog-bottom",
+        "value": {
+          "clair": "rgba(255,255,255,.26)",
+          "nuit": "rgba(255,255,255,.03)"
+        },
+        "usage": "Bas du dégradé de la palette et des dialogues."
+      },
+      {
+        "name": "glass-border",
+        "value": {
+          "clair": "rgba(255,255,255,.90)",
+          "nuit": "rgba(240,241,249,.20)"
+        },
+        "usage": "Bordure 1 px de toute surface en verre. Décorative : ne sert jamais seule à délimiter un contrôle."
+      },
+      {
+        "name": "glass-highlight",
+        "value": {
+          "clair": "rgba(255,255,255,.95)",
+          "nuit": "rgba(240,241,249,.28)"
+        },
+        "usage": "Reflet `inset 0 1px 0` en haut de toute surface en verre (déjà inclus dans les tokens d'ombre)."
+      },
+      {
+        "name": "scrim",
+        "value": {
+          "clair": "rgba(40,34,110,.10)",
+          "nuit": "rgba(4,5,14,.50)"
+        },
+        "usage": "Voile derrière la palette Ctrl K et les dialogues. Pas de flou sur le voile : le flou est sur le dialogue."
+      },
+      {
+        "name": "fg",
+        "value": {
+          "clair": "#171A33",
+          "nuit": "#F0F1F9"
+        },
+        "usage": "Texte principal et titres, sur `ground` et sur tout verre."
+      },
+      {
+        "name": "fg-muted",
+        "value": {
+          "clair": "#575B76",
+          "nuit": "#A5AABE"
+        },
+        "usage": "Texte secondaire (descriptions, méta, compteurs, libellés de section), sur `ground` et sur tout verre."
+      },
+      {
+        "name": "fg-nav",
+        "value": {
+          "clair": "#2A2D47",
+          "nuit": "#D9DBEA"
+        },
+        "usage": "Libellés et icônes de la barre latérale au repos, sur `glass-panel-*`."
+      },
+      {
+        "name": "accent",
+        "value": {
+          "clair": "#5B4BC4",
+          "nuit": "#6E5DE0"
+        },
+        "usage": "Remplissage du bouton primaire, compteur plein, case cochée, interrupteur actif. Texte dessus : `on-accent`."
+      },
+      {
+        "name": "accent-hover",
+        "value": {
+          "clair": "#4B3DB5",
+          "nuit": "#6453D8"
+        },
+        "usage": "Bouton primaire au survol."
+      },
+      {
+        "name": "accent-press",
+        "value": {
+          "clair": "#36298F",
+          "nuit": "#5B4BC4"
+        },
+        "usage": "Bouton primaire pressé."
+      },
+      {
+        "name": "on-accent",
+        "value": {
+          "clair": "#FFFFFF",
+          "nuit": "#FFFFFF"
+        },
+        "usage": "Texte et icônes sur `accent`, `accent-hover` et `accent-press`."
+      },
+      {
+        "name": "accent-text",
+        "value": {
+          "clair": "#4B3DB5",
+          "nuit": "#B9AEFA"
+        },
+        "usage": "Texte et icônes en accent (liens, bouton discret, eyebrow, badges d'accent), sur `ground`, tout verre et `accent-soft`."
+      },
+      {
+        "name": "accent-strong",
+        "value": {
+          "clair": "#36298F",
+          "nuit": "#DCD5FF"
+        },
+        "usage": "Libellé de l'élément de navigation actif, sur `accent-selected`."
+      },
+      {
+        "name": "accent-hover-bg",
+        "value": {
+          "clair": "rgba(91,75,196,.08)",
+          "nuit": "rgba(150,135,250,.08)"
+        },
+        "usage": "Voile de survol des éléments de navigation et des lignes de liste."
+      },
+      {
+        "name": "accent-soft",
+        "value": {
+          "clair": "rgba(91,75,196,.10)",
+          "nuit": "rgba(150,135,250,.10)"
+        },
+        "usage": "Fond des touches de raccourci, de l'état « synchronisation » et survol du bouton discret."
+      },
+      {
+        "name": "accent-selected",
+        "value": {
+          "clair": "rgba(91,75,196,.13)",
+          "nuit": "rgba(150,135,250,.13)"
+        },
+        "usage": "Fond de l'élément de navigation actif, de la ligne choisie dans la palette et du badge « En cours »."
+      },
+      {
+        "name": "accent-press-bg",
+        "value": {
+          "clair": "rgba(91,75,196,.16)",
+          "nuit": "rgba(150,135,250,.16)"
+        },
+        "usage": "Bouton discret pressé."
+      },
+      {
+        "name": "accent-halo",
+        "value": {
+          "clair": "rgba(91,75,196,.20)",
+          "nuit": "rgba(150,135,250,.20)"
+        },
+        "usage": "Halo 3 px autour d'un champ qui a le focus."
+      },
+      {
+        "name": "focus-ring",
+        "value": {
+          "clair": "#5B4BC4",
+          "nuit": "#B9AEFA"
+        },
+        "usage": "Anneau de focus clavier : 2 px plein, décalé de 2 px, sur tout élément interactif. 3:1 au moins sur `ground` et tout verre."
+      },
+      {
+        "name": "line",
+        "value": {
+          "clair": "rgba(23,26,51,.14)",
+          "nuit": "rgba(240,241,249,.18)"
+        },
+        "usage": "Séparateurs, contour des labels de projet et des touches de raccourci. Décoratif."
+      },
+      {
+        "name": "control-border",
+        "value": {
+          "clair": "rgba(23,26,51,.50)",
+          "nuit": "rgba(240,241,249,.42)"
+        },
+        "usage": "Contour des champs, des cases à cocher et de la piste d'interrupteur éteinte : 3:1 sur le verre."
+      },
+      {
+        "name": "field-bg",
+        "value": {
+          "clair": "rgba(255,255,255,.75)",
+          "nuit": "rgba(255,255,255,.05)"
+        },
+        "usage": "Fond des champs de saisie."
+      },
+      {
+        "name": "control-bg",
+        "value": {
+          "clair": "rgba(255,255,255,.70)",
+          "nuit": "rgba(240,241,249,.08)"
+        },
+        "usage": "Fond des boutons ronds (« + » de la barre latérale, contrôles de fenêtre)."
+      },
+      {
+        "name": "success",
+        "value": {
+          "clair": "#15614D",
+          "nuit": "#7FDCC6"
+        },
+        "usage": "Texte et icône de succès (Synchronisé, Terminé), sur tout verre et `success-soft`. Toujours avec une icône ou un mot."
+      },
+      {
+        "name": "success-soft",
+        "value": {
+          "clair": "rgba(47,165,133,.15)",
+          "nuit": "rgba(92,196,160,.16)"
+        },
+        "usage": "Fond d'un état ou badge de succès."
+      },
+      {
+        "name": "warning",
+        "value": {
+          "clair": "#784E00",
+          "nuit": "#F1C77A"
+        },
+        "usage": "Texte et icône d'avertissement (Hors ligne, priorité Haute), sur tout verre et `warning-soft`."
+      },
+      {
+        "name": "warning-soft",
+        "value": {
+          "clair": "rgba(217,154,38,.17)",
+          "nuit": "rgba(232,181,90,.16)"
+        },
+        "usage": "Fond d'un état ou badge d'avertissement."
+      },
+      {
+        "name": "danger",
+        "value": {
+          "clair": "#963322",
+          "nuit": "#FFAB99"
+        },
+        "usage": "Texte et icône d'erreur et d'action destructrice (Se déconnecter, Supprimer, Urgente), sur tout verre et `danger-soft`."
+      },
+      {
+        "name": "danger-soft",
+        "value": {
+          "clair": "rgba(208,69,58,.12)",
+          "nuit": "rgba(255,123,102,.14)"
+        },
+        "usage": "Fond d'un état ou badge d'erreur, survol du bouton danger."
+      },
+      {
+        "name": "danger-soft-strong",
+        "value": {
+          "clair": "rgba(208,69,58,.20)",
+          "nuit": "rgba(255,123,102,.22)"
+        },
+        "usage": "Bouton danger pressé."
+      },
+      {
+        "name": "danger-mark",
+        "value": {
+          "clair": "#D0453A",
+          "nuit": "#FF7B66"
+        },
+        "usage": "Point de notification, contour d'un champ en erreur, anneau de focus du bouton danger. Jamais du texte."
+      },
+      {
+        "name": "danger-line",
+        "value": {
+          "clair": "rgba(180,64,42,.40)",
+          "nuit": "rgba(255,158,138,.45)"
+        },
+        "usage": "Contour du bouton danger et du bouton « Réessayer »."
+      },
+      {
+        "name": "info",
+        "value": {
+          "clair": "#294FA2",
+          "nuit": "#B5C6F4"
+        },
+        "usage": "Texte de la priorité Moyenne et des informations neutres, sur tout verre et `info-soft`."
+      },
+      {
+        "name": "info-soft",
+        "value": {
+          "clair": "rgba(90,120,200,.15)",
+          "nuit": "rgba(143,166,232,.16)"
+        },
+        "usage": "Fond d'un badge d'information."
+      },
+      {
+        "name": "neutral",
+        "value": {
+          "clair": "#3A3E5C",
+          "nuit": "#D9DBEA"
+        },
+        "usage": "Texte des badges neutres (À faire, priorité Basse), sur `neutral-soft`."
+      },
+      {
+        "name": "neutral-soft",
+        "value": {
+          "clair": "rgba(23,26,51,.07)",
+          "nuit": "rgba(240,241,249,.08)"
+        },
+        "usage": "Fond des badges neutres."
+      },
+      {
+        "name": "tooltip-bg",
+        "value": {
+          "clair": "#171A33",
+          "nuit": "#F0F1F9"
+        },
+        "usage": "Fond plein des infobulles (pas de verre : lisibilité d'abord)."
+      },
+      {
+        "name": "tooltip-fg",
+        "value": {
+          "clair": "#F0F1F9",
+          "nuit": "#171A33"
+        },
+        "usage": "Texte des infobulles, sur `tooltip-bg`."
+      },
+      {
+        "name": "project-blue",
+        "value": {
+          "clair": "#5A78C8",
+          "nuit": "#5A78C8"
+        },
+        "usage": "Planète de projet bleue (dégradé radial #D9E6FF → #5A78C8 à 60 % → #243463) et label « api »."
+      },
+      {
+        "name": "project-copper",
+        "value": {
+          "clair": "#D7775A",
+          "nuit": "#D7775A"
+        },
+        "usage": "Planète de projet cuivre (#FFE1D0 → #D7775A → #6B2A1F) et label « ui »."
+      },
+      {
+        "name": "project-teal",
+        "value": {
+          "clair": "#3FA886",
+          "nuit": "#3FA886"
+        },
+        "usage": "Planète de projet sarcelle (#E6FFF4 → #5CC4A0 → #1D5A48) et label « docs »."
+      },
+      {
+        "name": "sun",
+        "value": {
+          "clair": "#F4B05F",
+          "nuit": "#F4B05F"
+        },
+        "usage": "Soleil du logo (dégradé radial #FFF4DC → #F4B05F à 45 % → #C4552C)."
+      }
+    ]
+  },
+  "type": {
+    "fonts": [],
+    "families": {
+      "display": "Montserrat, system-ui, sans-serif",
+      "body": "Inter, system-ui, sans-serif"
+    },
+    "groups": [
+      {
+        "name": "Titres (Montserrat)",
+        "family": "display",
+        "styles": [
+          {
+            "name": "page-title",
+            "fontSize": "26px",
+            "lineHeight": "32px",
+            "fontWeight": 700,
+            "letterSpacing": "-0.26px",
+            "sample": "Tickets",
+            "usage": "Titre de la page, en haut de la carte de contenu."
+          },
+          {
+            "name": "section-title",
+            "fontSize": "16px",
+            "lineHeight": "22px",
+            "fontWeight": 700,
+            "sample": "Sous-tickets",
+            "usage": "Titre d'un bloc dans une page."
+          },
+          {
+            "name": "brand",
+            "fontSize": "15px",
+            "lineHeight": "20px",
+            "fontWeight": 700,
+            "letterSpacing": "0.15px",
+            "sample": "Overkill",
+            "usage": "Nom de l'app à côté du logo."
+          },
+          {
+            "name": "eyebrow",
+            "fontSize": "11px",
+            "lineHeight": "16px",
+            "fontWeight": 700,
+            "letterSpacing": "1.1px",
+            "sample": "VUE D'ENSEMBLE",
+            "usage": "Surtitre en capitales, en `accent-text`, au-dessus du titre de page."
+          },
+          {
+            "name": "nav-section",
+            "fontSize": "11px",
+            "lineHeight": "16px",
+            "fontWeight": 700,
+            "letterSpacing": "0.88px",
+            "sample": "PROJETS",
+            "usage": "Libellé de section de la barre latérale, en capitales, en `fg-muted`."
+          }
+        ]
+      },
+      {
+        "name": "Interface (Inter)",
+        "family": "body",
+        "styles": [
+          {
+            "name": "palette-input",
+            "fontSize": "16px",
+            "lineHeight": "22px",
+            "fontWeight": 400,
+            "sample": "Rechercher ou lancer une commande",
+            "usage": "Saisie de la palette Ctrl K."
+          },
+          {
+            "name": "body",
+            "fontSize": "14px",
+            "lineHeight": "20px",
+            "fontWeight": 400,
+            "sample": "Brancher la palette Ctrl K",
+            "usage": "Texte courant, champs, lignes de liste."
+          },
+          {
+            "name": "body-strong",
+            "fontSize": "14px",
+            "lineHeight": "20px",
+            "fontWeight": 600,
+            "sample": "Ticket déplacé dans « Terminé »",
+            "usage": "Libellé de bouton, titre de toast, élément actif."
+          },
+          {
+            "name": "nav-label",
+            "fontSize": "14px",
+            "lineHeight": "20px",
+            "fontWeight": 500,
+            "sample": "Activité",
+            "usage": "Élément de navigation au repos (600 quand il est actif)."
+          },
+          {
+            "name": "label",
+            "fontSize": "12px",
+            "lineHeight": "16px",
+            "fontWeight": 600,
+            "sample": "Titre du ticket",
+            "usage": "Libellé de champ, en-tête de groupe."
+          },
+          {
+            "name": "caption",
+            "fontSize": "12px",
+            "lineHeight": "16px",
+            "fontWeight": 400,
+            "sample": "À l'instant",
+            "usage": "Méta, aide sous un champ, description de toast."
+          },
+          {
+            "name": "badge",
+            "fontSize": "11px",
+            "lineHeight": "14px",
+            "fontWeight": 600,
+            "sample": "Bientôt",
+            "usage": "Badges, compteurs, touches de raccourci."
+          }
+        ]
+      }
+    ]
+  },
+  "spacing": {
+    "tokens": [
+      {
+        "name": "space-2",
+        "value": "2px",
+        "usage": "Écart entre les éléments de navigation (densité confortable)."
+      },
+      {
+        "name": "space-4",
+        "value": "4px",
+        "usage": "Écart entre les touches d'un raccourci, marges internes minimes."
+      },
+      {
+        "name": "space-6",
+        "value": "6px",
+        "usage": "Écart icône/texte dans un badge ou un bouton ; libellé/champ."
+      },
+      {
+        "name": "space-8",
+        "value": "8px",
+        "usage": "Écart entre badges ; padding horizontal des badges (10 px pour les étiquettes)."
+      },
+      {
+        "name": "space-10",
+        "value": "10px",
+        "usage": "Marge de la fenêtre autour des panneaux ; écart entre panneaux."
+      },
+      {
+        "name": "space-12",
+        "value": "12px",
+        "usage": "Padding horizontal des éléments de navigation et des champs ; écart icône/libellé en navigation."
+      },
+      {
+        "name": "space-16",
+        "value": "16px",
+        "usage": "Écart entre sections de la barre latérale ; padding horizontal des boutons."
+      },
+      {
+        "name": "space-20",
+        "value": "20px",
+        "usage": "Écart entre groupes dans un panneau."
+      },
+      {
+        "name": "space-24",
+        "value": "24px",
+        "usage": "Padding des panneaux secondaires et des cartes."
+      },
+      {
+        "name": "space-28",
+        "value": "28px",
+        "usage": "Padding vertical de la carte de contenu (28 px × 30 px)."
+      }
+    ]
+  },
+  "radius": {
+    "tokens": [
+      {
+        "name": "radius-check",
+        "value": "6px",
+        "usage": "Case à cocher, touche de raccourci."
+      },
+      {
+        "name": "radius-label",
+        "value": "8px",
+        "usage": "Labels de projet, infobulles."
+      },
+      {
+        "name": "radius-item",
+        "value": "10px",
+        "usage": "Éléments de navigation, champs, lignes de la palette et des menus."
+      },
+      {
+        "name": "radius-inner",
+        "value": "14px",
+        "usage": "Blocs internes d'un panneau, états de synchronisation."
+      },
+      {
+        "name": "radius-panel",
+        "value": "18px",
+        "usage": "Panneaux, carte de contenu, menu du compte, palette, toasts."
+      },
+      {
+        "name": "radius-pill",
+        "value": "999px",
+        "usage": "Boutons, recherche, badges, compteurs, interrupteurs."
+      }
+    ]
+  },
+  "shadow": {
+    "tokens": [
+      {
+        "name": "shadow-panel",
+        "value": {
+          "clair": "inset 0 1px 0 rgba(255,255,255,.95), 0 12px 32px rgba(40,40,110,.09)",
+          "nuit": "inset 0 1px 0 rgba(240,241,249,.28), 0 12px 32px rgba(0,0,0,.32)"
+        },
+        "usage": "Barre latérale et carte de contenu."
+      },
+      {
+        "name": "shadow-card",
+        "value": {
+          "clair": "inset 0 1px 0 rgba(255,255,255,.95), 0 12px 32px rgba(40,40,110,.07)",
+          "nuit": "inset 0 1px 0 rgba(240,241,249,.28), 0 12px 32px rgba(0,0,0,.25)"
+        },
+        "usage": "Cartes posées dans un panneau."
+      },
+      {
+        "name": "shadow-control",
+        "value": {
+          "clair": "inset 0 1px 0 rgba(255,255,255,.95), 0 6px 18px rgba(40,40,110,.08)",
+          "nuit": "inset 0 1px 0 rgba(240,241,249,.28), 0 6px 18px rgba(0,0,0,.28)"
+        },
+        "usage": "Pilule de recherche, bouton secondaire."
+      },
+      {
+        "name": "shadow-float",
+        "value": {
+          "clair": "inset 0 1px 0 rgba(255,255,255,.95), 0 18px 44px rgba(40,40,110,.16)",
+          "nuit": "inset 0 1px 0 rgba(240,241,249,.28), 0 18px 44px rgba(0,0,0,.56)"
+        },
+        "usage": "Menu du compte, toasts."
+      },
+      {
+        "name": "shadow-dialog",
+        "value": {
+          "clair": "inset 0 1px 0 rgba(255,255,255,.95), 0 28px 64px rgba(40,40,110,.20)",
+          "nuit": "inset 0 1px 0 rgba(240,241,249,.28), 0 28px 64px rgba(0,0,0,.60)"
+        },
+        "usage": "Palette Ctrl K et dialogues."
+      },
+      {
+        "name": "shadow-accent",
+        "value": {
+          "clair": "0 6px 16px rgba(91,75,196,.30)",
+          "nuit": "0 6px 16px rgba(150,135,250,.30)"
+        },
+        "usage": "Bouton primaire au repos et au survol (retirée quand il est pressé ou désactivé)."
+      },
+      {
+        "name": "shadow-thumb",
+        "value": {
+          "clair": "0 1px 3px rgba(0,0,0,.25)",
+          "nuit": "0 1px 3px rgba(0,0,0,.25)"
+        },
+        "usage": "Pastille d'interrupteur."
+      }
+    ]
+  },
+  "size": {
+    "note": "Gabarits de la fenêtre, densité confortable.",
+    "tokens": [
+      {
+        "name": "sidebar-width",
+        "value": "256px",
+        "usage": "Largeur de la barre latérale (min 220 px)."
+      },
+      {
+        "name": "header-height",
+        "value": "58px",
+        "usage": "Hauteur de l'en-tête de la fenêtre et du haut de la barre latérale."
+      },
+      {
+        "name": "nav-item-height",
+        "value": "36px",
+        "usage": "Hauteur d'un élément de navigation."
+      },
+      {
+        "name": "control-height",
+        "value": "36px",
+        "usage": "Hauteur des boutons et de la pilule de recherche."
+      },
+      {
+        "name": "field-height",
+        "value": "38px",
+        "usage": "Hauteur des champs de saisie et des lignes de la palette."
+      },
+      {
+        "name": "icon-nav",
+        "value": "18px",
+        "usage": "Icônes de navigation."
+      },
+      {
+        "name": "icon-ui",
+        "value": "16px",
+        "usage": "Icônes dans les boutons, champs et l'en-tête."
+      },
+      {
+        "name": "icon-status",
+        "value": "20px",
+        "usage": "Icônes des toasts et des états de synchronisation."
+      }
+    ]
+  },
+  "blur": {
+    "note": "Valeurs de backdrop-filter.",
+    "tokens": [
+      {
+        "name": "blur-panel",
+        "value": "blur(18px)",
+        "usage": "Flou d'arrière-plan des panneaux, cartes et pilules (les deux thèmes)."
+      },
+      {
+        "name": "blur-float",
+        "value": "blur(16px) saturate(1.7)",
+        "usage": "Flou des surfaces flottantes et de la palette, thème clair."
+      },
+      {
+        "name": "blur-float-nuit",
+        "value": "blur(14px) saturate(1.6)",
+        "usage": "Flou des surfaces flottantes et de la palette, thème nuit spatiale."
+      }
+    ]
+  },
+  "duration": {
+    "note": "Durées de transition proposées ; tout mouvement s'arrête sous prefers-reduced-motion.",
+    "tokens": [
+      {
+        "name": "duration-hover",
+        "value": "120ms",
+        "usage": "Survol et pression (couleur de fond, échelle). Proposition, à valider à l'usage."
+      },
+      {
+        "name": "duration-float",
+        "value": "160ms",
+        "usage": "Apparition d'un menu, d'un toast ou de la palette (fondu + 4 px). Proposition, à valider à l'usage."
+      }
+    ]
+  }
+}
