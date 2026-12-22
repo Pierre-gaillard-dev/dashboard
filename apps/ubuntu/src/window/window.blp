@@ -3,8 +3,6 @@ using Adw 1;
 
 template $OverkillWindow: Adw.ApplicationWindow {
   title: "Overkill";
-  default-width: 1280;
-  default-height: 800;
   width-request: 960;
   height-request: 600;
 
@@ -14,7 +12,7 @@ template $OverkillWindow: Adw.ApplicationWindow {
   ]
 
   content: Box {
-    $OverkillSidebar {
+    $OverkillSidebar sidebar {
       // Sans ça, les libellés extensibles de la barre la feraient s'élargir.
       hexpand: false;
     }
@@ -23,9 +21,10 @@ template $OverkillWindow: Adw.ApplicationWindow {
       orientation: vertical;
       hexpand: true;
 
-      $OverkillHeader {}
+      $OverkillHeader header {}
 
-      $OverkillTicketsPage {
+      // Une page par route. Elles sont ajoutées par le code de la fenêtre.
+      Stack stack {
         vexpand: true;
       }
     }

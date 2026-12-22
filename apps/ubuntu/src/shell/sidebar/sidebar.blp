@@ -16,7 +16,7 @@ template $OverkillSidebar: Box {
       "sidebar-top",
     ]
 
-    Box {
+    Box brand {
       hexpand: true;
 
       styles [
@@ -30,6 +30,7 @@ template $OverkillSidebar: Box {
 
       Label {
         label: "Overkill";
+        visible: bind template.collapsed inverted;
 
         styles [
           "t-brand",
@@ -40,7 +41,9 @@ template $OverkillSidebar: Box {
     Button {
       icon-name: "ph-plus-symbolic";
       tooltip-text: "Nouveau";
+      action-name: "win.new";
       valign: center;
+      visible: bind template.collapsed inverted;
 
       styles [
         "btn",
@@ -49,119 +52,131 @@ template $OverkillSidebar: Box {
     }
   }
 
-  Box {
-    orientation: vertical;
+  ScrolledWindow {
     vexpand: true;
+    hscrollbar-policy: never;
+    propagate-natural-width: true;
 
-    styles [
-      "sidebar-nav",
-    ]
-
-    Box {
+    child: Box {
       orientation: vertical;
 
       styles [
-        "nav-group",
-      ]
-
-      $OverkillNavItem {
-        icon: "ph-house-symbolic";
-        title: "Accueil";
-      }
-
-      $OverkillNavItem {
-        icon: "ph-kanban-symbolic";
-        title: "Tickets";
-        count: "7";
-        active: true;
-      }
-
-      $OverkillNavItem {
-        icon: "ph-tray-symbolic";
-        title: "Activité";
-        dot: true;
-      }
-    }
-
-    Box {
-      orientation: vertical;
-
-      styles [
-        "nav-group",
+        "sidebar-nav",
       ]
 
       Box {
+        orientation: vertical;
+
         styles [
-          "nav-section",
+          "nav-group",
+        ]
+
+        $OverkillNavItem {
+          icon: "ph-house-symbolic";
+          title: "Accueil";
+          action-name: "win.navigate";
+          action-target: "'home'";
+        }
+
+        $OverkillNavItem {
+          icon: "ph-kanban-symbolic";
+          title: "Tickets";
+          action-name: "win.navigate";
+          action-target: "'tickets'";
+        }
+
+        $OverkillNavItem {
+          icon: "ph-tray-symbolic";
+          title: "Activité";
+          action-name: "win.navigate";
+          action-target: "'activity'";
+        }
+      }
+
+      Box {
+        orientation: vertical;
+
+        styles [
+          "nav-group",
+        ]
+
+        ToggleButton projects_toggle {
+          action-name: "win.projects-expanded";
+          tooltip-text: "Afficher ou masquer les projets";
+          visible: bind template.collapsed inverted;
+
+          styles [
+            "nav-section",
+          ]
+
+          child: Box {
+            Label {
+              label: "Projets";
+              hexpand: true;
+              xalign: 0;
+
+              styles [
+                "t-nav-section",
+                "uppercase",
+              ]
+            }
+
+            Image {
+              icon-name: "ph-caret-right-symbolic";
+            }
+          };
+        }
+
+        Box projects_box {
+          orientation: vertical;
+
+          styles [
+            "nav-group",
+          ]
+        }
+      }
+
+      Box {
+        orientation: vertical;
+
+        styles [
+          "nav-group",
         ]
 
         Label {
-          label: "Projets";
-          hexpand: true;
+          label: "Outils";
           xalign: 0;
+          visible: bind template.collapsed inverted;
 
           styles [
+            "nav-section",
             "t-nav-section",
             "uppercase",
           ]
         }
 
-        Image {
-          icon-name: "ph-caret-right-symbolic";
+        $OverkillNavItem {
+          icon: "ph-tree-structure-symbolic";
+          title: "Diagrammes";
+          action-name: "win.navigate";
+          action-target: "'diagrams'";
+        }
+
+        $OverkillNavItem {
+          icon: "ph-planet-symbolic";
+          title: "Contenu portfolio";
+          action-name: "win.navigate";
+          action-target: "'portfolio'";
+        }
+
+        $OverkillNavItem {
+          icon: "ph-sparkle-symbolic";
+          title: "Assistant";
+          badge: "Bientôt";
+          sensitive: false;
         }
       }
-
-      $OverkillNavItem {
-        planet: "blue";
-        title: "Dashboard Overkill";
-      }
-
-      $OverkillNavItem {
-        planet: "copper";
-        title: "Portfolio";
-      }
-
-      $OverkillNavItem {
-        planet: "teal";
-        title: "Éditeur de diagrammes";
-      }
-    }
-
-    Box {
-      orientation: vertical;
-
-      styles [
-        "nav-group",
-      ]
-
-      Label {
-        label: "Outils";
-        xalign: 0;
-
-        styles [
-          "nav-section",
-          "t-nav-section",
-          "uppercase",
-        ]
-      }
-
-      $OverkillNavItem {
-        icon: "ph-tree-structure-symbolic";
-        title: "Diagrammes";
-      }
-
-      $OverkillNavItem {
-        icon: "ph-planet-symbolic";
-        title: "Contenu portfolio";
-      }
-
-      $OverkillNavItem {
-        icon: "ph-sparkle-symbolic";
-        title: "Assistant";
-        badge: "Bientôt";
-        sensitive: false;
-      }
-    }
+    };
   }
 
   Box {
@@ -174,16 +189,18 @@ template $OverkillSidebar: Box {
     $OverkillNavItem {
       icon: "ph-sliders-horizontal-symbolic";
       title: "Paramètres";
+      action-name: "win.navigate";
+      action-target: "'settings'";
     }
 
-    Box {
+    Box account {
       styles [
         "account",
       ]
 
-      Label {
-        label: "P";
+      Label avatar {
         valign: center;
+        accessible-role: presentation;
 
         styles [
           "avatar",
@@ -193,10 +210,13 @@ template $OverkillSidebar: Box {
       Box {
         orientation: vertical;
         hexpand: true;
+        visible: bind template.collapsed inverted;
 
         Label {
-          label: "Pierre";
+          label: bind template.account-name;
           xalign: 0;
+          ellipsize: end;
+          max-width-chars: 1;
 
           styles [
             "t-body-strong",
@@ -226,6 +246,7 @@ template $OverkillSidebar: Box {
 
       Image {
         icon-name: "ph-caret-up-down-symbolic";
+        visible: bind template.collapsed inverted;
       }
     }
   }

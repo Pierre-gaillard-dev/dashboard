@@ -12,29 +12,50 @@ template $OverkillHeader: Adw.Bin {
         hexpand: true;
 
         styles [
-          "breadcrumb",
+          "header-start",
         ]
 
-        Label {
-          label: "Overkill";
-        }
-
-        Label {
-          label: "/";
-          accessible-role: presentation;
-        }
-
-        Label {
-          label: "Tickets";
+        ToggleButton {
+          icon-name: "ph-caret-right-symbolic";
+          tooltip-text: "Replier ou déplier la barre latérale (F9)";
+          action-name: "win.sidebar-collapsed";
+          valign: center;
 
           styles [
-            "current",
+            "btn",
+            "btn-round",
+            "quiet",
+            "sidebar-toggle",
           ]
+        }
+
+        Box {
+          styles [
+            "breadcrumb",
+          ]
+
+          Label {
+            label: "Overkill";
+          }
+
+          Label {
+            label: "/";
+            accessible-role: presentation;
+          }
+
+          Label {
+            label: bind template.page-title;
+
+            styles [
+              "current",
+            ]
+          }
         }
       };
 
       center-widget: Button {
         tooltip-text: "Ouvrir la palette de commandes";
+        action-name: "win.open-palette";
         valign: center;
         // Sans ça, le libellé extensible ferait s'élargir la pilule.
         hexpand: false;
@@ -83,10 +104,12 @@ template $OverkillHeader: Adw.Bin {
           child: Button {
             icon-name: "ph-bell-symbolic";
             tooltip-text: "Notifications";
+            action-name: "win.show-notifications";
 
             styles [
               "btn",
               "btn-round",
+              "quiet",
               "bell",
             ]
           };
@@ -105,6 +128,7 @@ template $OverkillHeader: Adw.Bin {
         }
 
         Button {
+          action-name: "win.new-ticket";
           valign: center;
 
           styles [

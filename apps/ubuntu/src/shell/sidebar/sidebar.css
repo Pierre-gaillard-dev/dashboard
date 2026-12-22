@@ -28,7 +28,48 @@ app-sidebar .nav-section {
 
 app-sidebar .nav-section image {
   -gtk-icon-size: 14px;
+}
+
+/* En-tête de la section Projets : un bouton qui la replie. */
+app-sidebar button.nav-section {
+  min-height: 0;
+  border: none;
+  border-radius: var(--radius-item);
+  background: none;
+  box-shadow: none;
+  transition: background-color var(--duration-hover) ease-out;
+}
+
+app-sidebar button.nav-section:hover {
+  background-color: var(--accent-hover-bg);
+}
+
+app-sidebar button.nav-section.expanded image {
   -gtk-icon-transform: rotate(90deg);
+}
+
+app-sidebar scrolledwindow,
+app-sidebar scrolledwindow > viewport {
+  background: none;
+}
+
+/* Repliée : un rail d'icônes, dont la largeur vient des entrées. */
+app-sidebar.collapsed {
+  min-width: 0;
+}
+
+app-sidebar.collapsed .sidebar-top {
+  padding: 0 var(--space-10);
+}
+
+app-sidebar.collapsed .account {
+  padding: var(--space-8) 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  app-sidebar button.nav-section {
+    transition: none;
+  }
 }
 
 app-sidebar .sidebar-bottom {

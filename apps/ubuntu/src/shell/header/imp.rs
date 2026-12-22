@@ -1,9 +1,17 @@
+use std::cell::RefCell;
+
 use adw::subclass::prelude::*;
 use gtk::glib;
+use gtk::prelude::*;
 
-#[derive(Default, gtk::CompositeTemplate)]
+#[derive(Default, glib::Properties, gtk::CompositeTemplate)]
+#[properties(wrapper_type = super::Header)]
 #[template(resource = "/dev/overkill/Dashboard/ui/header.ui")]
-pub struct Header;
+pub struct Header {
+    /// Titre de la page affichée, dernier maillon du fil d'Ariane.
+    #[property(get, set)]
+    page_title: RefCell<String>,
+}
 
 #[glib::object_subclass]
 impl ObjectSubclass for Header {
@@ -21,6 +29,7 @@ impl ObjectSubclass for Header {
     }
 }
 
+#[glib::derived_properties]
 impl ObjectImpl for Header {}
 impl WidgetImpl for Header {}
 impl BinImpl for Header {}

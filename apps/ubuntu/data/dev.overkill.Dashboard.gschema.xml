@@ -12,5 +12,13 @@
       <default>"clair"</default>
       <summary>Thème de l'interface</summary>
     </key>
+    <key name="sidebar-collapsed" type="b">
+      <default>false</default>
+      <summary>Barre latérale réduite à ses icônes</summary>
+    </key>
+    <key name="projects-expanded" type="b">
+      <default>true</default>
+      <summary>Section Projets de la barre latérale dépliée</summary>
+    </key>
   </schema>
 </schemalist>

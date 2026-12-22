@@ -40,7 +40,7 @@ mod imp {
             let app = self.obj();
             let window = app
                 .active_window()
-                .unwrap_or_else(|| Window::new(&*app).upcast());
+                .unwrap_or_else(|| Window::new(&app).upcast());
             window.present();
 
             #[cfg(debug_assertions)]
@@ -113,5 +113,7 @@ impl Application {
         self.add_action(&self.settings().create_action("color-scheme"));
 
         self.set_accels_for_action("app.quit", &["<Control>q"]);
+        self.set_accels_for_action("win.sidebar-collapsed", &["F9"]);
+        self.set_accels_for_action("win.navigate::settings", &["<Control>comma"]);
     }
 }

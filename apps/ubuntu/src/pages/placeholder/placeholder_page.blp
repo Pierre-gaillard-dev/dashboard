@@ -1,0 +1,56 @@
+using Gtk 4.0;
+
+template $OverkillPlaceholderPage: Box {
+  orientation: vertical;
+
+  styles [
+    "glass-panel",
+    "page",
+  ]
+
+  Box {
+    orientation: vertical;
+
+    styles [
+      "page-titles",
+    ]
+
+    Label {
+      label: bind template.eyebrow;
+      xalign: 0;
+
+      styles [
+        "t-eyebrow",
+        "uppercase",
+        "accent-text",
+      ]
+    }
+
+    Label {
+      label: bind template.title;
+      xalign: 0;
+
+      styles [
+        "t-page-title",
+      ]
+    }
+
+    Label {
+      label: bind template.description;
+      xalign: 0;
+
+      styles [
+        "muted",
+      ]
+    }
+  }
+
+  Label {
+    label: "Cet écran n'est pas encore construit.";
+    vexpand: true;
+
+    styles [
+      "muted",
+    ]
+  }
+}

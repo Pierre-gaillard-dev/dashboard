@@ -1,8 +1,11 @@
 mod application;
 mod config;
+mod demo;
 #[cfg(debug_assertions)]
 mod dev;
 mod fonts;
+mod models;
+mod navigation;
 mod pages;
 mod settings;
 mod shell;
