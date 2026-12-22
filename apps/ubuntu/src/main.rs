@@ -9,6 +9,7 @@ mod navigation;
 mod pages;
 mod settings;
 mod shell;
+mod tokens;
 mod ui;
 mod window;
 

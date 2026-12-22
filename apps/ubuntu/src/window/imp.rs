@@ -1,8 +1,8 @@
 use std::cell::OnceCell;
 
+use adw::prelude::*;
 use adw::subclass::prelude::*;
-use gtk::prelude::*;
-use gtk::{gio, glib};
+use gtk::{gdk, gio, glib, graphene};
 
 use crate::demo;
 use crate::models::Project;
@@ -12,6 +12,7 @@ use crate::pages::settings::SettingsPage;
 use crate::pages::tickets::TicketsPage;
 use crate::shell::header::Header;
 use crate::shell::sidebar::Sidebar;
+use crate::tokens;
 
 #[derive(Default, gtk::CompositeTemplate)]
 #[template(resource = "/dev/overkill/Dashboard/ui/window.ui")]
@@ -22,6 +23,9 @@ pub struct Window {
     header: TemplateChild<Header>,
     #[template_child]
     stack: TemplateChild<gtk::Stack>,
+    #[template_child]
+    theme_veil: TemplateChild<gtk::Picture>,
+    theme_fade: OnceCell<adw::TimedAnimation>,
 
     settings: OnceCell<gio::Settings>,
     projects: OnceCell<gio::ListStore>,
@@ -167,6 +171,64 @@ impl Window {
         self.header.set_page_title(title);
         self.sidebar.set_route(route.path());
         true
+    }
+
+    /// Rend la fenêtre telle qu'elle est dans une image, pose cette image
+    /// par-dessus le contenu et la fait disparaître en fondu.
+    pub(super) fn fade_from_current_look(&self) {
+        let obj = self.obj();
+        let (width, height) = (obj.width(), obj.height());
+        let (Some(renderer), Some(surface)) = (obj.renderer(), obj.surface()) else {
+            return;
+        };
+        if !obj.is_mapped() || width == 0 || height == 0 {
+            return;
+        }
+        // « Réduire les animations » : le thème change d'un coup.
+        if !obj.settings().is_gtk_enable_animations() {
+            return;
+        }
+
+        // Rendue à la densité de l'écran, pour rester nette pendant le fondu.
+        let scale = surface.scale() as f32;
+        let snapshot = gtk::Snapshot::new();
+        snapshot.scale(scale, scale);
+        gtk::WidgetPaintable::new(Some(&*obj)).snapshot(&snapshot, width.into(), height.into());
+        let Some(node) = snapshot.to_node() else {
+            return;
+        };
+        let bounds = graphene::Rect::new(0.0, 0.0, width as f32 * scale, height as f32 * scale);
+        let image = renderer.render_texture(&node, Some(&bounds));
+
+        self.theme_veil.set_paintable(Some(&image));
+        self.theme_veil.set_opacity(1.0);
+        self.theme_veil.set_visible(true);
+
+        // Un changement pendant un fondu repart de l'image du moment, voile compris.
+        let fade = self.theme_fade.get_or_init(|| self.new_theme_fade());
+        fade.reset();
+        fade.play();
+    }
+
+    fn new_theme_fade(&self) -> adw::TimedAnimation {
+        let veil = &*self.theme_veil;
+        let fade = adw::TimedAnimation::builder()
+            .widget(veil)
+            .value_from(1.0)
+            .value_to(0.0)
+            .duration(tokens::DURATION_THEME_MS)
+            .easing(adw::Easing::EaseInOutSine)
+            .target(&adw::PropertyAnimationTarget::new(veil, "opacity"))
+            .build();
+        fade.connect_done(glib::clone!(
+            #[weak]
+            veil,
+            move |_| {
+                veil.set_visible(false);
+                veil.set_paintable(gdk::Paintable::NONE);
+            }
+        ));
+        fade
     }
 
     fn project(&self, id: &str) -> Option<Project> {

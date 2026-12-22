@@ -182,6 +182,7 @@ Montserrat (`display`) pour le nom de l'app, les titres et les libellés de sect
 | `radius-pill`     | `999px` | Boutons, recherche, badges, compteurs, interrupteurs.                                               |
 | `duration-hover`  | `120ms` | Survol et pression (couleur de fond, échelle). Proposition, à valider à l'usage.                    |
 | `duration-float`  | `160ms` | Apparition d'un menu, d'un toast ou de la palette (fondu + 4 px). Proposition, à valider à l'usage. |
+| `duration-theme`  | `500ms` | Fondu de l'ancien thème vers le nouveau, sur toute la fenêtre.                                      |
 
 ## États
 
@@ -190,7 +191,7 @@ Montserrat (`display`) pour le nom de l'app, les titres et les libellés de sect
 - Actif : fond `accent-selected`, texte `accent-strong`, graisse 600.
 - Pressé : `accent-press` (ou voile plus marqué) et échelle 97 %.
 - Désactivé : 45 % d'opacité, sans ombre. Fonction à venir : atténuée avec un badge « Bientôt ».
-- Mouvement : survols en `duration-hover`, apparitions en `duration-float` (fondu + 4 px). Seule animation continue : l'icône de synchronisation. Rien ne bouge sous « réduire les animations ».
+- Mouvement : survols en `duration-hover`, apparitions en `duration-float` (fondu + 4 px), changement de thème en fondu de `duration-theme`. Seule animation continue : l'icône de synchronisation. Rien ne bouge sous « réduire les animations ».
 
 ## Composants
 

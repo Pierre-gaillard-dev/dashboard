@@ -98,7 +98,15 @@ impl Application {
             glib::clone!(
                 #[weak(rename_to = app)]
                 self,
-                move |settings, key| app.apply_color_scheme(&settings.string(key))
+                move |settings, key| {
+                    // L'ancien thème s'efface en fondu au lieu de sauter.
+                    for window in app.windows() {
+                        if let Some(window) = window.downcast_ref::<Window>() {
+                            window.fade_from_current_look();
+                        }
+                    }
+                    app.apply_color_scheme(&settings.string(key));
+                }
             ),
         );
     }

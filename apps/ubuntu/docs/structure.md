@@ -20,6 +20,7 @@ apps/ubuntu/
 │   ├── application.rs            # L'app : actions, raccourcis, thème, préférences
 │   ├── settings.rs               # Charge les préférences (GSettings)
 │   ├── navigation.rs             # Les routes de l'app
+│   ├── tokens.rs                 # Les tokens dont le code a besoin (durées), générés au build
 │   ├── demo.rs                   # Données de démonstration, en attendant l'API
 │   ├── fonts.rs                  # Déclare les polices embarquées à Pango
 │   ├── dev.rs                    # Outils de développement (builds de debug seulement)
@@ -50,6 +51,14 @@ Décrites par la [décision 0004](decisions/0004-navigation-par-actions-preferen
 - Une **route** ([navigation.rs](../src/navigation.rs)) s'écrit comme un chemin : `home`, `tickets`, `activity`, `diagrams`, `portfolio`, `settings`, `project/<id>`.
 - La fenêtre garde **une page par route** dans un `GtkStack`. Tous les projets partagent la même page.
 - Afficher une route met à jour la pile, le fil d'Ariane de l'en-tête et l'entrée surlignée de la barre latérale. Une route vers un projet inconnu est ignorée.
+
+### Changement de thème
+
+Le thème change en fondu, sur la durée `duration-theme`. Juste avant le changement, la fenêtre rend son image dans l'ancien thème, la pose par-dessus son contenu et la fait disparaître (`Window::fade_from_current_look`).
+
+Une transition CSS sur les couleurs ne suffit pas : libadwaita suspend les transitions CSS pendant un changement de thème.
+
+Limites : le fondu ne joue pas sous « réduire les animations », ni quand c'est Ubuntu qui change de thème alors que l'app est réglée sur « Système ».
 
 ### Actions de la coque
 
@@ -126,6 +135,7 @@ Règles (pas encore vérifiées par un outil) :
 - Les gabarits **Blueprint** (`src/**/*.blp`) sont compilés en XML GTK par `blueprint-compiler`.
 - Le schéma des préférences est compilé par `glib-compile-schemas`.
 - Les tokens de [design-tokens.json](design-tokens.json) deviennent des variables CSS (`--accent`, `--space-12`…). Le thème clair est posé sur `:root`, la nuit spatiale dans `@media (prefers-color-scheme: dark)`. Chaque style de texte devient une classe `.t-<nom>` (`.t-page-title`, `.t-caption`…).
+- Les durées sont aussi exposées en constantes Rust (`tokens::DURATION_THEME_MS`), pour les animations pilotées par le code.
 - `style.css` est la concaténation de ces tokens, de `data/style/*.css` puis des CSS des widgets (`src/**/*.css`).
 
 Conventions de style :

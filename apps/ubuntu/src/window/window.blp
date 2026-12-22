@@ -11,22 +11,34 @@ template $OverkillWindow: Adw.ApplicationWindow {
     "t-body",
   ]
 
-  content: Box {
-    $OverkillSidebar sidebar {
-      // Sans ça, les libellés extensibles de la barre la feraient s'élargir.
-      hexpand: false;
+  content: Overlay {
+    Box {
+      $OverkillSidebar sidebar {
+        // Sans ça, les libellés extensibles de la barre la feraient s'élargir.
+        hexpand: false;
+      }
+
+      Box {
+        orientation: vertical;
+        hexpand: true;
+
+        $OverkillHeader header {}
+
+        // Une page par route. Elles sont ajoutées par le code de la fenêtre.
+        Stack stack {
+          vexpand: true;
+        }
+      }
     }
 
-    Box {
-      orientation: vertical;
-      hexpand: true;
+    // Image de la fenêtre dans l'ancien thème, fondue par-dessus le nouveau.
 
-      $OverkillHeader header {}
-
-      // Une page par route. Elles sont ajoutées par le code de la fenêtre.
-      Stack stack {
-        vexpand: true;
-      }
+    [overlay]
+    Picture theme_veil {
+      visible: false;
+      can-target: false;
+      content-fit: fill;
+      accessible-role: presentation;
     }
   };
 }

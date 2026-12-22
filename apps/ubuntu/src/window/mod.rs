@@ -4,6 +4,8 @@
 //! - `win.navigate('<route>')` affiche une page ([`crate::navigation::Route`]) ;
 //! - `win.sidebar-collapsed` et `win.projects-expanded` lisent et écrivent
 //!   directement leur préférence.
+//!
+//! Un changement de thème se fait en fondu : voir [`Window::fade_from_current_look`].
 
 mod imp;
 
@@ -24,5 +26,11 @@ impl Window {
         let window: Self = glib::Object::builder().property("application", app).build();
         window.imp().setup(app.settings());
         window
+    }
+
+    /// Fige l'image actuelle de la fenêtre et la fait fondre. À appeler juste
+    /// avant un changement de thème : l'ancien s'efface au lieu de sauter.
+    pub fn fade_from_current_look(&self) {
+        self.imp().fade_from_current_look();
     }
 }

@@ -21,7 +21,11 @@ fn main() {
 
     let out = PathBuf::from(env::var("OUT_DIR").expect("OUT_DIR est défini par Cargo"));
 
-    let mut style = tokens_css();
+    let tokens: Value =
+        serde_json::from_str(&read(Path::new(TOKENS))).expect("tokens JSON valides");
+    fs::write(out.join("tokens.rs"), tokens_rust(&tokens)).expect("écriture de tokens.rs");
+
+    let mut style = tokens_css(&tokens);
     let mut sheets = files_with_extension(Path::new("data/style"), "css");
     sheets.extend(files_with_extension(Path::new("src"), "css"));
     for sheet in sheets {
@@ -43,9 +47,7 @@ fn main() {
 
 /// Convertit les tokens en CSS : variables du thème clair sur `:root`, valeurs
 /// du thème nuit dans une media query, et une classe `.t-<style>` par style de texte.
-fn tokens_css() -> String {
-    let tokens: Value =
-        serde_json::from_str(&read(Path::new(TOKENS))).expect("tokens JSON valides");
+fn tokens_css(tokens: &Value) -> String {
     let mut clair = Vec::new();
     let mut nuit = Vec::new();
 
@@ -112,6 +114,21 @@ fn tokens_css() -> String {
         nuit.join("\n"),
         classes.join("\n"),
     )
+}
+
+/// Expose les durées en constantes Rust (`DURATION_THEME_MS`), pour les
+/// animations pilotées par le code plutôt que par la CSS. `src/tokens.rs` les inclut.
+fn tokens_rust(tokens: &Value) -> String {
+    let mut lines = vec![format!("// Généré depuis {TOKENS} : ne pas modifier.")];
+    for token in tokens["duration"]["tokens"].as_array().expect("durées") {
+        let name = text(token, "name").replace('-', "_").to_uppercase();
+        let milliseconds: u32 = text(token, "value")
+            .strip_suffix("ms")
+            .and_then(|value| value.parse().ok())
+            .expect("durée en millisecondes");
+        lines.push(format!("pub const {name}_MS: u32 = {milliseconds};"));
+    }
+    lines.join("\n") + "\n"
 }
 
 /// Compile tous les gabarits de `src/` en `.ui`, en gardant leur chemin relatif.

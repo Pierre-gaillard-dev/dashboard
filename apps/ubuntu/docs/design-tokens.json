@@ -801,6 +801,11 @@
         "name": "duration-float",
         "value": "160ms",
         "usage": "Apparition d'un menu, d'un toast ou de la palette (fondu + 4 px). Proposition, à valider à l'usage."
+      },
+      {
+        "name": "duration-theme",
+        "value": "500ms",
+        "usage": "Fondu de l'ancien thème vers le nouveau, sur toute la fenêtre."
       }
     ]
   }
