@@ -1,16 +1,16 @@
 # Stack technique de l'app Ubuntu
 
-| Besoin            | Choix                                                                    | Notes                                                                                           |
-| ----------------- | ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
-| Toolkit           | **GTK 4** (≥ 4.22) + **libadwaita** (≥ 1.9)                              | [Décision 0002](decisions/0002-gtk4-libadwaita-rust.md). Ubuntu 26.04 au minimum                |
-| Langage           | **Rust**, bindings **`gtk4-rs`** et **`libadwaita-rs`**                  | Versions des crates à figer à la création du projet Cargo                                       |
-| Composants        | Sous-classes **GObject** avec gabarits composites, sans Relm4            | [Décision 0003](decisions/0003-widgets-gobject-sans-relm4.md)                                   |
-| Gabarits          | **Blueprint** (`.blp`), compilé en XML GTK par `blueprint-compiler`      | [structure.md](structure.md#gabarits-et-style). Paquet `blueprint-compiler` d'Ubuntu            |
-| Style             | **CSS GTK**, générée à la compilation depuis `design-tokens.json`        | [design-system.md](design-system.md). Le flou des verres est la propriété `backdrop-filter`     |
-| Thèmes            | `AdwStyleManager` : clair, nuit ou thème du système                      |                                                                                                 |
-| Fenêtre           | Décorations dessinées par l'app (`GtkWindowHandle`, `GtkWindowControls`) | En-tête sans barre de titre ; déplacement, redimensionnement et tuilage restent gérés par GNOME |
-| Polices et icônes | Montserrat, Inter et Phosphor **embarqués** dans le binaire (ressources) | Rien à installer sur le système                                                                 |
-| Build             | **Cargo**                                                                | Hors du workspace pnpm                                                                          |
+| Besoin            | Choix                                                                    | Notes                                                                                                                                                       |
+| ----------------- | ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Toolkit           | **GTK 4** (≥ 4.22) + **libadwaita** (≥ 1.9)                              | [Décision 0002](decisions/0002-gtk4-libadwaita-rust.md). Ubuntu 26.04 au minimum                                                                            |
+| Langage           | **Rust**, bindings **`gtk4-rs`** et **`libadwaita-rs`**                  | `gtk4` 0.11, `libadwaita` 0.9, Rust édition 2024 (testé avec rustc 1.100)                                                                                   |
+| Composants        | Sous-classes **GObject** avec gabarits composites, sans Relm4            | [Décision 0003](decisions/0003-widgets-gobject-sans-relm4.md)                                                                                               |
+| Gabarits          | **Blueprint** (`.blp`), compilé en XML GTK par `blueprint-compiler`      | [structure.md](structure.md#gabarits-et-style). Paquet `blueprint-compiler` d'Ubuntu                                                                        |
+| Style             | **CSS GTK**, générée à la compilation depuis `design-tokens.json`        | [design-system.md](design-system.md). Le flou des verres est la propriété `backdrop-filter`                                                                 |
+| Thèmes            | `AdwStyleManager` : clair, nuit ou thème du système                      |                                                                                                                                                             |
+| Fenêtre           | Décorations dessinées par l'app (`GtkWindowHandle`, `GtkWindowControls`) | En-tête sans barre de titre ; déplacement, redimensionnement et tuilage restent gérés par GNOME                                                             |
+| Polices et icônes | Montserrat, Inter et Phosphor **embarqués** dans le binaire (ressources) | Rien à installer sur le système. Les polices sont copiées dans le cache de l'utilisateur au démarrage, car Pango ne charge une police que depuis un fichier |
+| Build             | **Cargo**                                                                | Hors du workspace pnpm                                                                                                                                      |
 
 ## À définir
 
