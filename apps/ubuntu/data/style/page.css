@@ -1,0 +1,14 @@
+/* Mise en page commune à toutes les pages : une grande carte en verre. */
+.page {
+  margin: var(--space-10) var(--space-10) var(--space-10) var(--space-12);
+  padding: var(--space-28) 30px;
+  border-spacing: var(--space-20);
+}
+
+.page .page-heading {
+  border-spacing: var(--space-16);
+}
+
+.page .page-titles {
+  border-spacing: var(--space-4);
+}

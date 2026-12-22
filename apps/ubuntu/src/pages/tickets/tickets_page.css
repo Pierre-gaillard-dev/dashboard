@@ -1,17 +1,3 @@
-tickets-page {
-  margin: var(--space-10) var(--space-10) var(--space-10) var(--space-12);
-  padding: var(--space-28) 30px;
-  border-spacing: var(--space-20);
-}
-
-tickets-page .page-heading {
-  border-spacing: var(--space-16);
-}
-
-tickets-page .page-titles {
-  border-spacing: var(--space-4);
-}
-
 tickets-page .board {
   border-spacing: var(--space-16);
 }
