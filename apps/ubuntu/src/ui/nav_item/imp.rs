@@ -30,7 +30,14 @@ pub struct NavItem {
     /// L'entrée correspond à la page affichée.
     #[property(get, set)]
     active: Cell<bool>,
+    /// Barre latérale repliée : seule l'icône ou la planète reste, le titre passe en infobulle.
+    #[property(get, set)]
+    compact: Cell<bool>,
 
+    #[template_child]
+    content: TemplateChild<gtk::Box>,
+    #[template_child]
+    title_label: TemplateChild<gtk::Label>,
     #[template_child]
     icon_image: TemplateChild<gtk::Image>,
     #[template_child]
@@ -76,13 +83,15 @@ impl NavItem {
     /// Aligne les enfants du gabarit sur les propriétés.
     fn sync(&self) {
         let obj = self.obj();
+        let compact = self.compact.get();
 
         self.icon_image.set_visible(!self.icon.borrow().is_empty());
+        self.title_label.set_visible(!compact);
         self.count_label
-            .set_visible(!self.count.borrow().is_empty());
+            .set_visible(!compact && !self.count.borrow().is_empty());
         self.badge_label
-            .set_visible(!self.badge.borrow().is_empty());
-        self.dot_box.set_visible(self.dot.get());
+            .set_visible(!compact && !self.badge.borrow().is_empty());
+        self.dot_box.set_visible(!compact && self.dot.get());
 
         let planet = self.planet.borrow();
         self.planet_box.set_visible(!planet.is_empty());
@@ -95,10 +104,23 @@ impl NavItem {
             }
         }
 
-        if self.active.get() {
-            obj.add_css_class("active");
+        let (align, tooltip) = if compact {
+            (gtk::Align::Center, Some(self.title.borrow().clone()))
         } else {
-            obj.remove_css_class("active");
-        }
+            (gtk::Align::Fill, None)
+        };
+        self.content.set_halign(align);
+        obj.set_tooltip_text(tooltip.as_deref());
+
+        set_class(&*obj, "active", self.active.get());
+        set_class(&*obj, "compact", compact);
+    }
+}
+
+fn set_class(widget: &impl IsA<gtk::Widget>, class: &str, on: bool) {
+    if on {
+        widget.add_css_class(class);
+    } else {
+        widget.remove_css_class(class);
     }
 }

@@ -24,6 +24,10 @@ nav-item.active {
   font-weight: 600;
 }
 
+nav-item.compact {
+  padding: 0 var(--space-10);
+}
+
 nav-item:focus-visible {
   outline-offset: -2px;
 }

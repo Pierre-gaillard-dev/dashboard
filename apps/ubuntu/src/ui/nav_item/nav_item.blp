@@ -1,7 +1,7 @@
 using Gtk 4.0;
 
 template $OverkillNavItem: Button {
-  child: Box {
+  child: Box content {
     Image icon_image {
       icon-name: bind template.icon;
     }
@@ -14,7 +14,7 @@ template $OverkillNavItem: Button {
       ]
     }
 
-    Label {
+    Label title_label {
       label: bind template.title;
       hexpand: true;
       xalign: 0;
