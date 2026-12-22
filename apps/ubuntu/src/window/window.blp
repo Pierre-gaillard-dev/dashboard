@@ -13,5 +13,10 @@ template $OverkillWindow: Adw.ApplicationWindow {
     "t-body",
   ]
 
-  content: Box {};
+  content: Box {
+    $OverkillSidebar {
+      // Sans ça, les libellés extensibles de la barre la feraient s'élargir.
+      hexpand: false;
+    }
+  };
 }

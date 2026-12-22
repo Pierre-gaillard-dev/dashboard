@@ -1,0 +1,232 @@
+using Gtk 4.0;
+
+template $OverkillSidebar: Box {
+  orientation: vertical;
+
+  styles [
+    "glass-panel",
+  ]
+
+  accessibility {
+    label: "Navigation principale";
+  }
+
+  Box {
+    styles [
+      "sidebar-top",
+    ]
+
+    Box {
+      hexpand: true;
+
+      styles [
+        "sidebar-brand",
+      ]
+
+      Image logo {
+        pixel-size: 28;
+        accessible-role: presentation;
+      }
+
+      Label {
+        label: "Overkill";
+
+        styles [
+          "t-brand",
+        ]
+      }
+    }
+
+    Button {
+      icon-name: "ph-plus-symbolic";
+      tooltip-text: "Nouveau";
+      valign: center;
+
+      styles [
+        "btn",
+        "btn-round",
+      ]
+    }
+  }
+
+  Box {
+    orientation: vertical;
+    vexpand: true;
+
+    styles [
+      "sidebar-nav",
+    ]
+
+    Box {
+      orientation: vertical;
+
+      styles [
+        "nav-group",
+      ]
+
+      $OverkillNavItem {
+        icon: "ph-house-symbolic";
+        title: "Accueil";
+      }
+
+      $OverkillNavItem {
+        icon: "ph-kanban-symbolic";
+        title: "Tickets";
+        count: "7";
+        active: true;
+      }
+
+      $OverkillNavItem {
+        icon: "ph-tray-symbolic";
+        title: "Activité";
+        dot: true;
+      }
+    }
+
+    Box {
+      orientation: vertical;
+
+      styles [
+        "nav-group",
+      ]
+
+      Box {
+        styles [
+          "nav-section",
+        ]
+
+        Label {
+          label: "Projets";
+          hexpand: true;
+          xalign: 0;
+
+          styles [
+            "t-nav-section",
+            "uppercase",
+          ]
+        }
+
+        Image {
+          icon-name: "ph-caret-right-symbolic";
+        }
+      }
+
+      $OverkillNavItem {
+        planet: "blue";
+        title: "Dashboard Overkill";
+      }
+
+      $OverkillNavItem {
+        planet: "copper";
+        title: "Portfolio";
+      }
+
+      $OverkillNavItem {
+        planet: "teal";
+        title: "Éditeur de diagrammes";
+      }
+    }
+
+    Box {
+      orientation: vertical;
+
+      styles [
+        "nav-group",
+      ]
+
+      Label {
+        label: "Outils";
+        xalign: 0;
+
+        styles [
+          "nav-section",
+          "t-nav-section",
+          "uppercase",
+        ]
+      }
+
+      $OverkillNavItem {
+        icon: "ph-tree-structure-symbolic";
+        title: "Diagrammes";
+      }
+
+      $OverkillNavItem {
+        icon: "ph-planet-symbolic";
+        title: "Contenu portfolio";
+      }
+
+      $OverkillNavItem {
+        icon: "ph-sparkle-symbolic";
+        title: "Assistant";
+        badge: "Bientôt";
+        sensitive: false;
+      }
+    }
+  }
+
+  Box {
+    orientation: vertical;
+
+    styles [
+      "sidebar-bottom",
+    ]
+
+    $OverkillNavItem {
+      icon: "ph-sliders-horizontal-symbolic";
+      title: "Paramètres";
+    }
+
+    Box {
+      styles [
+        "account",
+      ]
+
+      Label {
+        label: "P";
+        valign: center;
+
+        styles [
+          "avatar",
+        ]
+      }
+
+      Box {
+        orientation: vertical;
+        hexpand: true;
+
+        Label {
+          label: "Pierre";
+          xalign: 0;
+
+          styles [
+            "t-body-strong",
+          ]
+        }
+
+        Box {
+          styles [
+            "account-state",
+            "t-caption",
+          ]
+
+          Box {
+            valign: center;
+
+            styles [
+              "pip",
+              "pip-ok",
+            ]
+          }
+
+          Label {
+            label: "Synchronisé";
+          }
+        }
+      }
+
+      Image {
+        icon-name: "ph-caret-up-down-symbolic";
+      }
+    }
+  }
+}

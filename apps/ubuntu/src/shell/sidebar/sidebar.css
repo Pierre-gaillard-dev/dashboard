@@ -1,0 +1,67 @@
+app-sidebar {
+  min-width: var(--sidebar-width);
+  margin: var(--space-10) 0 var(--space-10) var(--space-10);
+}
+
+app-sidebar .sidebar-top {
+  min-height: var(--header-height);
+  padding: 0 var(--space-10) 0 var(--space-16);
+}
+
+app-sidebar .sidebar-brand {
+  border-spacing: var(--space-10);
+}
+
+app-sidebar .sidebar-nav {
+  padding: var(--space-4) var(--space-10) var(--space-10);
+  border-spacing: var(--space-16);
+}
+
+app-sidebar .nav-group {
+  border-spacing: var(--space-2);
+}
+
+app-sidebar .nav-section {
+  padding: var(--space-6) var(--space-12);
+  color: var(--fg-muted);
+}
+
+app-sidebar .nav-section image {
+  -gtk-icon-size: 14px;
+  -gtk-icon-transform: rotate(90deg);
+}
+
+app-sidebar .sidebar-bottom {
+  padding: var(--space-10);
+  border-top: 1px solid var(--line);
+  border-spacing: var(--space-2);
+}
+
+app-sidebar .account {
+  padding: var(--space-8) var(--space-10);
+  border-radius: var(--radius-item);
+  border-spacing: var(--space-10);
+}
+
+app-sidebar .account-state {
+  border-spacing: var(--space-6);
+  color: var(--fg-muted);
+}
+
+app-sidebar .account image {
+  color: var(--fg-muted);
+  -gtk-icon-size: var(--icon-ui);
+}
+
+/* Avatar : initiale sur l'accent, avec un reflet. */
+app-sidebar .avatar {
+  min-width: 34px;
+  min-height: 34px;
+  border-radius: 50%;
+  background-color: var(--accent);
+  background-image: radial-gradient(circle at 30% 28%, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0) 40%);
+  color: var(--on-accent);
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 700;
+}

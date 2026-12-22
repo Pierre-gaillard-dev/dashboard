@@ -1,5 +1,8 @@
 use adw::subclass::prelude::*;
 use gtk::glib;
+use gtk::prelude::*;
+
+use crate::shell::sidebar::Sidebar;
 
 #[derive(Default, gtk::CompositeTemplate)]
 #[template(resource = "/dev/overkill/Dashboard/ui/window.ui")]
@@ -12,6 +15,8 @@ impl ObjectSubclass for Window {
     type ParentType = adw::ApplicationWindow;
 
     fn class_init(klass: &mut Self::Class) {
+        // Les widgets cités par le gabarit doivent être enregistrés avant lui.
+        Sidebar::ensure_type();
         klass.bind_template();
     }
 
