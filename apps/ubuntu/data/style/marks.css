@@ -1,0 +1,37 @@
+/* Pastilles et planètes de projet. */
+.dot {
+  min-width: 8px;
+  min-height: 8px;
+  border-radius: 50%;
+  background-color: var(--danger-mark);
+}
+
+.pip {
+  min-width: 7px;
+  min-height: 7px;
+  border-radius: 50%;
+}
+
+.pip-ok {
+  background-color: var(--success);
+}
+
+/* Planètes de projet. Les extrémités des dégradés ne sont pas des tokens :
+   elles viennent de la description des tokens project-*. */
+.planet {
+  min-width: 14px;
+  min-height: 14px;
+  border-radius: 50%;
+}
+
+.planet-blue {
+  background-image: radial-gradient(circle at 35% 35%, #d9e6ff, var(--project-blue) 60%, #243463);
+}
+
+.planet-copper {
+  background-image: radial-gradient(circle at 35% 35%, #ffe1d0, var(--project-copper) 60%, #6b2a1f);
+}
+
+.planet-teal {
+  background-image: radial-gradient(circle at 35% 35%, #e6fff4, #5cc4a0 60%, #1d5a48);
+}

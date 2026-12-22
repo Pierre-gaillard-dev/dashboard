@@ -10,7 +10,7 @@ apps/ubuntu/
 ├── build.rs                      # Génère la CSS depuis les tokens, compile gabarits et ressources
 ├── data/                         # Tout ce qui n'est pas du code
 │   ├── resources.gresource.xml   # Liste de ce qui est embarqué dans le binaire
-│   ├── style/                    # Styles partagés : base, verre, boutons, badges
+│   ├── style/                    # Styles partagés : base, verre, boutons, badges, pastilles
 │   ├── icons/                    # Phosphor regular et logo
 │   └── fonts/                    # Montserrat et Inter, avec leur licence
 ├── src/
