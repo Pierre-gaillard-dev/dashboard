@@ -20,5 +20,17 @@
       <default>true</default>
       <summary>Section Projets de la barre latérale dépliée</summary>
     </key>
+    <key name="window-width" type="i">
+      <default>1280</default>
+      <summary>Largeur de la fenêtre à la fermeture</summary>
+    </key>
+    <key name="window-height" type="i">
+      <default>800</default>
+      <summary>Hauteur de la fenêtre à la fermeture</summary>
+    </key>
+    <key name="window-maximized" type="b">
+      <default>false</default>
+      <summary>Fenêtre agrandie à la fermeture</summary>
+    </key>
   </schema>
 </schemalist>

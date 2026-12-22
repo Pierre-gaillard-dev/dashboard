@@ -105,7 +105,13 @@ impl Application {
 
     fn setup_actions(&self) {
         let quit = gio::ActionEntry::builder("quit")
-            .activate(|app: &Self, _, _| app.quit())
+            // Fermer les fenêtres plutôt que couper l'app : chacune enregistre
+            // sa taille en se fermant, et l'app s'arrête avec la dernière.
+            .activate(|app: &Self, _, _| {
+                for window in app.windows() {
+                    window.close();
+                }
+            })
             .build();
         self.add_action_entries([quit]);
 

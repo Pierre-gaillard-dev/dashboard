@@ -22,6 +22,7 @@ pub struct Window {
     #[template_child]
     stack: TemplateChild<gtk::Stack>,
 
+    settings: OnceCell<gio::Settings>,
     projects: OnceCell<gio::ListStore>,
     /// La page partagée par tous les projets.
     project_page: OnceCell<PlaceholderPage>,
@@ -48,7 +49,12 @@ impl ObjectSubclass for Window {
 impl ObjectImpl for Window {}
 impl WidgetImpl for Window {}
 
-impl WindowImpl for Window {}
+impl WindowImpl for Window {
+    fn close_request(&self) -> glib::Propagation {
+        self.save_size();
+        self.parent_close_request()
+    }
+}
 
 impl ApplicationWindowImpl for Window {}
 impl AdwApplicationWindowImpl for Window {}
@@ -58,6 +64,15 @@ impl Window {
     /// Appelé une fois, juste après la création.
     pub(super) fn setup(&self, settings: &gio::Settings) {
         let obj = self.obj();
+        self.settings
+            .set(settings.clone())
+            .expect("la fenêtre n'est configurée qu'une fois");
+
+        obj.set_default_size(settings.int("window-width"), settings.int("window-height"));
+        if settings.boolean("window-maximized") {
+            obj.maximize();
+        }
+
         self.add_pages();
 
         let projects = gio::ListStore::new::<Project>();
@@ -158,5 +173,19 @@ impl Window {
             .iter::<Project>()
             .flatten()
             .find(|project| project.id() == id)
+    }
+
+    fn save_size(&self) {
+        let Some(settings) = self.settings.get() else {
+            return;
+        };
+        let obj = self.obj();
+        let saved = settings
+            .set_boolean("window-maximized", obj.is_maximized())
+            .and_then(|()| settings.set_int("window-width", obj.default_width()))
+            .and_then(|()| settings.set_int("window-height", obj.default_height()));
+        if let Err(error) = saved {
+            glib::g_warning!("overkill", "taille de la fenêtre non enregistrée : {error}");
+        }
     }
 }
