@@ -3,6 +3,7 @@ mod config;
 #[cfg(debug_assertions)]
 mod dev;
 mod fonts;
+mod ui;
 mod window;
 
 use gtk::prelude::*;

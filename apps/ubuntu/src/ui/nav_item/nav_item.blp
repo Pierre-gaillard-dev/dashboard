@@ -1,0 +1,55 @@
+using Gtk 4.0;
+
+template $OverkillNavItem: Button {
+  child: Box {
+    Image icon_image {
+      icon-name: bind template.icon;
+    }
+
+    Box planet_box {
+      valign: center;
+
+      styles [
+        "planet",
+      ]
+    }
+
+    Label {
+      label: bind template.title;
+      hexpand: true;
+      xalign: 0;
+      ellipsize: end;
+      // Largeur naturelle minimale : c'est la barre latérale qui fixe la largeur.
+      max-width-chars: 1;
+    }
+
+    Label count_label {
+      label: bind template.count;
+
+      styles [
+        "nav-count",
+        "t-caption",
+      ]
+    }
+
+    Box dot_box {
+      valign: center;
+
+      styles [
+        "dot",
+      ]
+    }
+
+    Label badge_label {
+      label: bind template.badge;
+      valign: center;
+
+      styles [
+        "badge",
+        "badge-sm",
+        "badge-accent",
+        "t-badge",
+      ]
+    }
+  };
+}
