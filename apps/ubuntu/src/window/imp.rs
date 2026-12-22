@@ -8,6 +8,7 @@ use crate::demo;
 use crate::models::Project;
 use crate::navigation::Route;
 use crate::pages::placeholder::PlaceholderPage;
+use crate::pages::settings::SettingsPage;
 use crate::pages::tickets::TicketsPage;
 use crate::shell::header::Header;
 use crate::shell::sidebar::Sidebar;
@@ -136,7 +137,8 @@ impl Window {
             "Schémas de base de données et diagrammes libres.",
         );
         waiting(Route::Portfolio, "Projets publiés sur le portfolio.");
-        waiting(Route::Settings, "Préférences de l'app sur cet appareil.");
+        self.stack
+            .add_named(&SettingsPage::default(), Some(Route::Settings.page()));
 
         let project_page =
             PlaceholderPage::new("Projet", "", "Tickets, contenu et diagrammes du projet.");

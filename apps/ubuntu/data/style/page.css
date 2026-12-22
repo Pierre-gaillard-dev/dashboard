@@ -12,3 +12,15 @@
 .page .page-titles {
   border-spacing: var(--space-4);
 }
+
+.page .section {
+  border-spacing: var(--space-12);
+}
+
+/* Réglage : libellé et aide à gauche, contrôle à droite. */
+.page .setting {
+  padding: var(--space-12) var(--space-16);
+  border-radius: var(--radius-inner);
+  border-spacing: var(--space-16);
+  background-color: var(--neutral-soft);
+}

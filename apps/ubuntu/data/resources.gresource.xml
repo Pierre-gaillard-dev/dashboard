@@ -9,6 +9,7 @@
     <file alias="ui/nav_item.ui">ui/ui/nav_item/nav_item.ui</file>
     <file alias="ui/tickets_page.ui">ui/pages/tickets/tickets_page.ui</file>
     <file alias="ui/placeholder_page.ui">ui/pages/placeholder/placeholder_page.ui</file>
+    <file alias="ui/settings_page.ui">ui/pages/settings/settings_page.ui</file>
     <file>fonts/Inter-Variable.ttf</file>
     <file>fonts/Montserrat-Variable.ttf</file>
     <file>icons/overkill-mark.svg</file>

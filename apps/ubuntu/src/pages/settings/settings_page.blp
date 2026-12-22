@@ -1,0 +1,169 @@
+using Gtk 4.0;
+
+template $OverkillSettingsPage: Box {
+  orientation: vertical;
+
+  styles [
+    "glass-panel",
+    "page",
+  ]
+
+  Box {
+    orientation: vertical;
+
+    styles [
+      "page-titles",
+    ]
+
+    Label {
+      label: "Overkill";
+      xalign: 0;
+
+      styles [
+        "t-eyebrow",
+        "uppercase",
+        "accent-text",
+      ]
+    }
+
+    Label {
+      label: "Paramètres";
+      xalign: 0;
+
+      styles [
+        "t-page-title",
+      ]
+    }
+
+    Label {
+      label: "Préférences de l'app sur cet appareil.";
+      xalign: 0;
+
+      styles [
+        "muted",
+      ]
+    }
+  }
+
+  Box {
+    orientation: vertical;
+
+    styles [
+      "section",
+    ]
+
+    Label {
+      label: "Apparence";
+      xalign: 0;
+
+      styles [
+        "t-section-title",
+      ]
+    }
+
+    Box {
+      styles [
+        "setting",
+      ]
+
+      Box {
+        orientation: vertical;
+        hexpand: true;
+        valign: center;
+
+        Label theme_label {
+          label: "Thème";
+          xalign: 0;
+
+          styles [
+            "t-body-strong",
+          ]
+        }
+
+        Label {
+          label: "« Système » suit le réglage clair ou sombre d'Ubuntu.";
+          xalign: 0;
+
+          styles [
+            "muted",
+            "t-caption",
+          ]
+        }
+      }
+
+      Box {
+        valign: center;
+
+        styles [
+          "choice",
+        ]
+
+        accessibility {
+          labelled-by: [
+            theme_label,
+          ];
+        }
+
+        ToggleButton {
+          label: "Clair";
+          action-name: "app.color-scheme";
+          action-target: "'clair'";
+        }
+
+        ToggleButton {
+          label: "Nuit spatiale";
+          action-name: "app.color-scheme";
+          action-target: "'nuit'";
+        }
+
+        ToggleButton {
+          label: "Système";
+          action-name: "app.color-scheme";
+          action-target: "'systeme'";
+        }
+      }
+    }
+
+    Box {
+      styles [
+        "setting",
+      ]
+
+      Box {
+        orientation: vertical;
+        hexpand: true;
+        valign: center;
+
+        Label sidebar_label {
+          label: "Replier la barre latérale";
+          xalign: 0;
+
+          styles [
+            "t-body-strong",
+          ]
+        }
+
+        Label {
+          label: "Ne garde que les icônes. Raccourci : F9.";
+          xalign: 0;
+
+          styles [
+            "muted",
+            "t-caption",
+          ]
+        }
+      }
+
+      Switch {
+        action-name: "win.sidebar-collapsed";
+        valign: center;
+
+        accessibility {
+          labelled-by: [
+            sidebar_label,
+          ];
+        }
+      }
+    }
+  }
+}
