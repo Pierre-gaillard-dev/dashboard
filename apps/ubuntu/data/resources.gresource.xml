@@ -6,5 +6,25 @@
     <file alias="ui/window.ui">ui/window/window.ui</file>
     <file>fonts/Inter-Variable.ttf</file>
     <file>fonts/Montserrat-Variable.ttf</file>
+    <file>icons/overkill-mark.svg</file>
+    <file>icons/overkill-mark-nuit.svg</file>
+    <file>icons/scalable/actions/ph-bell-symbolic.svg</file>
+    <file>icons/scalable/actions/ph-caret-right-symbolic.svg</file>
+    <file>icons/scalable/actions/ph-caret-up-down-symbolic.svg</file>
+    <file>icons/scalable/actions/ph-check-circle-symbolic.svg</file>
+    <file>icons/scalable/actions/ph-check-symbolic.svg</file>
+    <file>icons/scalable/actions/ph-dots-three-outline-symbolic.svg</file>
+    <file>icons/scalable/actions/ph-house-symbolic.svg</file>
+    <file>icons/scalable/actions/ph-kanban-symbolic.svg</file>
+    <file>icons/scalable/actions/ph-magnifying-glass-symbolic.svg</file>
+    <file>icons/scalable/actions/ph-minus-symbolic.svg</file>
+    <file>icons/scalable/actions/ph-planet-symbolic.svg</file>
+    <file>icons/scalable/actions/ph-plus-symbolic.svg</file>
+    <file>icons/scalable/actions/ph-sliders-horizontal-symbolic.svg</file>
+    <file>icons/scalable/actions/ph-sparkle-symbolic.svg</file>
+    <file>icons/scalable/actions/ph-square-symbolic.svg</file>
+    <file>icons/scalable/actions/ph-tray-symbolic.svg</file>
+    <file>icons/scalable/actions/ph-tree-structure-symbolic.svg</file>
+    <file>icons/scalable/actions/ph-x-symbolic.svg</file>
   </gresource>
 </gresources>
