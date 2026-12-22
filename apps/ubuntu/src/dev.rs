@@ -1,6 +1,6 @@
 //! Outils de développement, absents des builds release.
 //!
-//! - `OVERKILL_THEME=clair|nuit|systeme` : thème au démarrage.
+//! - `OVERKILL_THEME=clair|nuit|systeme` : thème de cette session, sans toucher à la préférence.
 //! - `OVERKILL_NO_BLUR=1` : retire tous les flous, pour comparer le coût du rendu.
 //! - `OVERKILL_SCREENSHOT=/chemin/capture.png` : rend la fenêtre dans un PNG,
 //!   affiche le temps moyen d'un rendu, puis quitte.
@@ -16,7 +16,7 @@ const RENDERS: u32 = 30;
 
 pub fn install(app: &Application, window: &gtk::Window) {
     if let Ok(theme) = std::env::var("OVERKILL_THEME") {
-        app.activate_action("color-scheme", Some(&theme.to_variant()));
+        app.apply_color_scheme(&theme);
     }
 
     if std::env::var_os("OVERKILL_NO_BLUR").is_some() {

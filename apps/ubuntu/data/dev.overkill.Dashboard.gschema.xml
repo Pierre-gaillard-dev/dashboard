@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Préférences de l'app sur cet appareil. Une clé ajoutée ici se lit avec
+     Application::settings() et peut se lier à une propriété ou à une action. -->
+<schemalist>
+  <schema id="dev.overkill.Dashboard" path="/dev/overkill/Dashboard/">
+    <key name="color-scheme" type="s">
+      <choices>
+        <choice value="clair"/>
+        <choice value="nuit"/>
+        <choice value="systeme"/>
+      </choices>
+      <default>"clair"</default>
+      <summary>Thème de l'interface</summary>
+    </key>
+  </schema>
+</schemalist>

@@ -4,6 +4,7 @@ mod config;
 mod dev;
 mod fonts;
 mod pages;
+mod settings;
 mod shell;
 mod ui;
 mod window;

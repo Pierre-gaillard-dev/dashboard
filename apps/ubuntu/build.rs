@@ -3,7 +3,8 @@
 //! 1. les tokens de `docs/design-tokens.json`, convertis en variables CSS ;
 //! 2. `style.css` : ces tokens, puis `data/style/`, puis la CSS de chaque widget ;
 //! 3. les gabarits Blueprint (`src/**/*.blp`), compilés en XML GTK ;
-//! 4. le tout, empaqueté selon `data/resources.gresource.xml`.
+//! 4. le tout, empaqueté selon `data/resources.gresource.xml` ;
+//! 5. le schéma des préférences (`data/*.gschema.xml`), compilé pour GSettings.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -30,6 +31,7 @@ fn main() {
     fs::write(out.join("style.css"), style).expect("écriture de style.css");
 
     compile_blueprints(&out.join("ui"));
+    compile_schemas(&out.join("schemas"));
 
     let out = out.to_str().expect("OUT_DIR est en UTF-8");
     glib_build_tools::compile_resources(
@@ -129,6 +131,19 @@ fn compile_blueprints(target: &Path) {
             String::from_utf8_lossy(&output.stderr),
         );
     }
+}
+
+/// Compile le schéma des préférences. `src/settings.rs` embarque le résultat.
+fn compile_schemas(target: &Path) {
+    fs::create_dir_all(target).expect("création du dossier des schémas");
+    let status = Command::new("glib-compile-schemas")
+        .arg("--strict")
+        .arg("--targetdir")
+        .arg(target)
+        .arg("data")
+        .status()
+        .expect("glib-compile-schemas est installé (paquet libglib2.0-bin)");
+    assert!(status.success(), "glib-compile-schemas a échoué");
 }
 
 /// Les fichiers de `dir` (récursif) qui portent l'extension donnée, triés.

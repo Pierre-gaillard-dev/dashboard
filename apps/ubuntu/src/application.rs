@@ -1,5 +1,7 @@
 //! L'application : son cycle de vie, ses actions et son thème.
 
+use std::cell::OnceCell;
+
 use adw::prelude::*;
 use adw::subclass::prelude::*;
 use gtk::{gio, glib};
@@ -11,7 +13,9 @@ mod imp {
     use super::*;
 
     #[derive(Default)]
-    pub struct Application;
+    pub struct Application {
+        pub(super) settings: OnceCell<gio::Settings>,
+    }
 
     #[glib::object_subclass]
     impl ObjectSubclass for Application {
@@ -28,8 +32,7 @@ mod imp {
             let app = self.obj();
             crate::fonts::register();
             app.setup_actions();
-            // Le design system pose le thème clair par défaut.
-            app.apply_color_scheme("clair");
+            app.follow_color_scheme();
         }
 
         fn activate(&self) {
@@ -62,6 +65,11 @@ impl Application {
             .build()
     }
 
+    /// Les préférences de l'app sur cet appareil.
+    pub fn settings(&self) -> &gio::Settings {
+        self.imp().settings.get_or_init(crate::settings::load)
+    }
+
     /// Applique un thème : `clair`, `nuit` ou `systeme`.
     pub fn apply_color_scheme(&self, name: &str) {
         let scheme = match name {
@@ -72,25 +80,29 @@ impl Application {
         self.style_manager().set_color_scheme(scheme);
     }
 
+    /// Applique le thème enregistré, puis le suit à chaque changement.
+    fn follow_color_scheme(&self) {
+        let settings = self.settings();
+        self.apply_color_scheme(&settings.string("color-scheme"));
+        settings.connect_changed(
+            Some("color-scheme"),
+            glib::clone!(
+                #[weak(rename_to = app)]
+                self,
+                move |settings, key| app.apply_color_scheme(&settings.string(key))
+            ),
+        );
+    }
+
     fn setup_actions(&self) {
         let quit = gio::ActionEntry::builder("quit")
             .activate(|app: &Self, _, _| app.quit())
             .build();
+        self.add_action_entries([quit]);
 
-        // `app.color-scheme` : action à état, que le menu du compte pilotera.
-        let color_scheme = gio::ActionEntry::builder("color-scheme")
-            .parameter_type(Some(glib::VariantTy::STRING))
-            .state("clair".to_variant())
-            .activate(|app: &Self, action, parameter| {
-                let Some(name) = parameter.and_then(|p| p.str()) else {
-                    return;
-                };
-                app.apply_color_scheme(name);
-                action.set_state(&name.to_variant());
-            })
-            .build();
+        // `app.color-scheme` lit et écrit directement la préférence.
+        self.add_action(&self.settings().create_action("color-scheme"));
 
-        self.add_action_entries([quit, color_scheme]);
         self.set_accels_for_action("app.quit", &["<Control>q"]);
     }
 }
