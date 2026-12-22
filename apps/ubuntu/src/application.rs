@@ -38,6 +38,9 @@ mod imp {
                 .active_window()
                 .unwrap_or_else(|| Window::new(&*app).upcast());
             window.present();
+
+            #[cfg(debug_assertions)]
+            crate::dev::install(&app, &window);
         }
     }
 

@@ -1,5 +1,7 @@
 mod application;
 mod config;
+#[cfg(debug_assertions)]
+mod dev;
 mod window;
 
 use gtk::prelude::*;
