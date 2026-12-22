@@ -4,5 +4,7 @@
   <gresource prefix="/dev/overkill/Dashboard">
     <file>style.css</file>
     <file alias="ui/window.ui">ui/window/window.ui</file>
+    <file>fonts/Inter-Variable.ttf</file>
+    <file>fonts/Montserrat-Variable.ttf</file>
   </gresource>
 </gresources>

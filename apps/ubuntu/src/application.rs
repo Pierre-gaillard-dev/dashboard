@@ -26,6 +26,7 @@ mod imp {
         fn startup(&self) {
             self.parent_startup();
             let app = self.obj();
+            crate::fonts::register();
             app.setup_actions();
             // Le design system pose le thème clair par défaut.
             app.apply_color_scheme("clair");
