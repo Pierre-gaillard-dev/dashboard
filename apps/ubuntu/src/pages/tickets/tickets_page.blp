@@ -1,0 +1,674 @@
+using Gtk 4.0;
+// Contenu statique de démonstration : la vraie page lira les tickets de l'API.
+template $OverkillTicketsPage: Box {
+  orientation: vertical;
+
+  styles [
+    "glass-panel",
+  ]
+
+  Box {
+    styles [
+      "page-heading",
+    ]
+
+    Box {
+      orientation: vertical;
+      hexpand: true;
+
+      styles [
+        "page-titles",
+      ]
+
+      Label {
+        label: "Dashboard Overkill";
+        xalign: 0;
+
+        styles [
+          "t-eyebrow",
+          "uppercase",
+          "accent-text",
+        ]
+      }
+
+      Label {
+        label: "Tickets";
+        xalign: 0;
+
+        styles [
+          "t-page-title",
+        ]
+      }
+
+      Label {
+        label: "7 tickets · 2 en cours · tableau du projet";
+        xalign: 0;
+
+        styles [
+          "muted",
+        ]
+      }
+    }
+
+    Button {
+      valign: end;
+
+      styles [
+        "btn",
+        "btn-secondary",
+      ]
+
+      child: Box {
+        Image {
+          icon-name: "ph-sliders-horizontal-symbolic";
+        }
+
+        Label {
+          label: "Filtrer";
+        }
+      };
+    }
+
+    Button {
+      icon-name: "ph-dots-three-outline-symbolic";
+      tooltip-text: "Plus d'actions";
+      valign: end;
+
+      styles [
+        "btn",
+        "btn-ghost",
+        "btn-icon",
+      ]
+    }
+  }
+
+  Box {
+    homogeneous: true;
+    vexpand: true;
+
+    styles [
+      "board",
+    ]
+
+    Box {
+      orientation: vertical;
+      valign: start;
+
+      styles [
+        "column",
+      ]
+
+      Box {
+        styles [
+          "column-head",
+        ]
+
+        Label {
+          label: "À faire";
+          halign: start;
+          hexpand: true;
+
+          styles [
+            "badge",
+            "badge-neutral",
+            "t-label",
+          ]
+        }
+
+        Label {
+          label: "3";
+
+          styles [
+            "muted",
+            "t-caption",
+          ]
+        }
+      }
+
+      Box {
+        orientation: vertical;
+
+        styles [
+          "glass-card",
+          "ticket",
+        ]
+
+        Box {
+          Label {
+            label: "Choisir le toolkit de l'app Ubuntu";
+            hexpand: true;
+            xalign: 0;
+            ellipsize: end;
+
+            styles [
+              "ticket-title",
+            ]
+          }
+
+          Label {
+            label: "#48";
+
+            styles [
+              "muted",
+              "t-caption",
+            ]
+          }
+        }
+
+        Box {
+          styles [
+            "ticket-row",
+          ]
+
+          Box {
+            valign: center;
+
+            styles [
+              "project-label",
+              "t-caption",
+            ]
+
+            Box {
+              valign: center;
+
+              styles [
+                "pip",
+                "pip-copper",
+              ]
+            }
+
+            Label {
+              label: "ui";
+            }
+          }
+
+          Label {
+            label: "Haute";
+            valign: center;
+
+            styles [
+              "badge",
+              "badge-sm",
+              "badge-warning",
+              "t-badge",
+            ]
+          }
+        }
+      }
+
+      Box {
+        orientation: vertical;
+
+        styles [
+          "glass-card",
+          "ticket",
+        ]
+
+        Box {
+          Label {
+            label: "Pièces jointes des tickets";
+            hexpand: true;
+            xalign: 0;
+            ellipsize: end;
+
+            styles [
+              "ticket-title",
+            ]
+          }
+
+          Label {
+            label: "#51";
+
+            styles [
+              "muted",
+              "t-caption",
+            ]
+          }
+        }
+
+        Box {
+          styles [
+            "ticket-row",
+          ]
+
+          Box {
+            valign: center;
+
+            styles [
+              "project-label",
+              "t-caption",
+            ]
+
+            Box {
+              valign: center;
+
+              styles [
+                "pip",
+                "pip-blue",
+              ]
+            }
+
+            Label {
+              label: "api";
+            }
+          }
+
+          Label {
+            label: "Moyenne";
+            valign: center;
+
+            styles [
+              "badge",
+              "badge-sm",
+              "badge-info",
+              "t-badge",
+            ]
+          }
+        }
+      }
+
+      Box {
+        orientation: vertical;
+
+        styles [
+          "glass-card",
+          "ticket",
+        ]
+
+        Box {
+          Label {
+            label: "CORS pour les apps web";
+            hexpand: true;
+            xalign: 0;
+            ellipsize: end;
+
+            styles [
+              "ticket-title",
+            ]
+          }
+
+          Label {
+            label: "#53";
+
+            styles [
+              "muted",
+              "t-caption",
+            ]
+          }
+        }
+
+        Box {
+          styles [
+            "ticket-row",
+          ]
+
+          Box {
+            valign: center;
+
+            styles [
+              "project-label",
+              "t-caption",
+            ]
+
+            Box {
+              valign: center;
+
+              styles [
+                "pip",
+                "pip-blue",
+              ]
+            }
+
+            Label {
+              label: "api";
+            }
+          }
+
+          Label {
+            label: "Basse";
+            valign: center;
+
+            styles [
+              "badge",
+              "badge-sm",
+              "badge-neutral",
+              "t-badge",
+            ]
+          }
+        }
+      }
+    }
+
+    Box {
+      orientation: vertical;
+      valign: start;
+
+      styles [
+        "column",
+      ]
+
+      Box {
+        styles [
+          "column-head",
+        ]
+
+        Label {
+          label: "En cours";
+          halign: start;
+          hexpand: true;
+
+          styles [
+            "badge",
+            "badge-accent",
+            "t-label",
+          ]
+        }
+
+        Label {
+          label: "2";
+
+          styles [
+            "muted",
+            "t-caption",
+          ]
+        }
+      }
+
+      Box {
+        orientation: vertical;
+
+        styles [
+          "glass-card",
+          "ticket",
+        ]
+
+        Box {
+          Label {
+            label: "Brancher la palette Ctrl K";
+            hexpand: true;
+            xalign: 0;
+            ellipsize: end;
+
+            styles [
+              "ticket-title",
+            ]
+          }
+
+          Label {
+            label: "#42";
+
+            styles [
+              "muted",
+              "t-caption",
+            ]
+          }
+        }
+
+        Box {
+          styles [
+            "ticket-row",
+          ]
+
+          Box {
+            valign: center;
+
+            styles [
+              "project-label",
+              "t-caption",
+            ]
+
+            Box {
+              valign: center;
+
+              styles [
+                "pip",
+                "pip-copper",
+              ]
+            }
+
+            Label {
+              label: "ui";
+            }
+          }
+
+          Label {
+            label: "Urgente";
+            valign: center;
+
+            styles [
+              "badge",
+              "badge-sm",
+              "badge-danger",
+              "t-badge",
+            ]
+          }
+        }
+      }
+
+      Box {
+        orientation: vertical;
+
+        styles [
+          "glass-card",
+          "ticket",
+        ]
+
+        Box {
+          Label {
+            label: "Routes des diagrammes";
+            hexpand: true;
+            xalign: 0;
+            ellipsize: end;
+
+            styles [
+              "ticket-title",
+            ]
+          }
+
+          Label {
+            label: "#45";
+
+            styles [
+              "muted",
+              "t-caption",
+            ]
+          }
+        }
+
+        Box {
+          styles [
+            "ticket-row",
+          ]
+
+          Box {
+            valign: center;
+
+            styles [
+              "project-label",
+              "t-caption",
+            ]
+
+            Box {
+              valign: center;
+
+              styles [
+                "pip",
+                "pip-blue",
+              ]
+            }
+
+            Label {
+              label: "api";
+            }
+          }
+
+          Label {
+            label: "Moyenne";
+            valign: center;
+
+            styles [
+              "badge",
+              "badge-sm",
+              "badge-info",
+              "t-badge",
+            ]
+          }
+        }
+      }
+    }
+
+    Box {
+      orientation: vertical;
+      valign: start;
+
+      styles [
+        "column",
+      ]
+
+      Box {
+        styles [
+          "column-head",
+        ]
+
+        Label {
+          label: "Terminé";
+          halign: start;
+          hexpand: true;
+
+          styles [
+            "badge",
+            "badge-success",
+            "t-label",
+          ]
+        }
+
+        Label {
+          label: "2";
+
+          styles [
+            "muted",
+            "t-caption",
+          ]
+        }
+      }
+
+      Box {
+        orientation: vertical;
+
+        styles [
+          "glass-card",
+          "ticket",
+        ]
+
+        Box {
+          Label {
+            label: "Règle de publication du portfolio";
+            hexpand: true;
+            xalign: 0;
+            ellipsize: end;
+
+            styles [
+              "ticket-title",
+            ]
+          }
+
+          Label {
+            label: "#39";
+
+            styles [
+              "muted",
+              "t-caption",
+            ]
+          }
+        }
+
+        Box {
+          styles [
+            "ticket-row",
+          ]
+
+          Box {
+            valign: center;
+
+            styles [
+              "project-label",
+              "t-caption",
+            ]
+
+            Box {
+              valign: center;
+
+              styles [
+                "pip",
+                "pip-blue",
+              ]
+            }
+
+            Label {
+              label: "api";
+            }
+          }
+        }
+      }
+
+      Box {
+        orientation: vertical;
+
+        styles [
+          "glass-card",
+          "ticket",
+        ]
+
+        Box {
+          Label {
+            label: "Design system desktop";
+            hexpand: true;
+            xalign: 0;
+            ellipsize: end;
+
+            styles [
+              "ticket-title",
+            ]
+          }
+
+          Label {
+            label: "#44";
+
+            styles [
+              "muted",
+              "t-caption",
+            ]
+          }
+        }
+
+        Box {
+          styles [
+            "ticket-row",
+          ]
+
+          Box {
+            valign: center;
+
+            styles [
+              "project-label",
+              "t-caption",
+            ]
+
+            Box {
+              valign: center;
+
+              styles [
+                "pip",
+                "pip-teal",
+              ]
+            }
+
+            Label {
+              label: "docs";
+            }
+          }
+        }
+      }
+    }
+  }
+}

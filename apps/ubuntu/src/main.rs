@@ -3,6 +3,7 @@ mod config;
 #[cfg(debug_assertions)]
 mod dev;
 mod fonts;
+mod pages;
 mod shell;
 mod ui;
 mod window;

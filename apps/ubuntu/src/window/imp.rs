@@ -2,6 +2,7 @@ use adw::subclass::prelude::*;
 use gtk::glib;
 use gtk::prelude::*;
 
+use crate::pages::tickets::TicketsPage;
 use crate::shell::header::Header;
 use crate::shell::sidebar::Sidebar;
 
@@ -19,6 +20,7 @@ impl ObjectSubclass for Window {
         // Les widgets cités par le gabarit doivent être enregistrés avant lui.
         Sidebar::ensure_type();
         Header::ensure_type();
+        TicketsPage::ensure_type();
         klass.bind_template();
     }
 

@@ -1,0 +1,55 @@
+tickets-page {
+  margin: var(--space-10) var(--space-10) var(--space-10) var(--space-12);
+  padding: var(--space-28) 30px;
+  border-spacing: var(--space-20);
+}
+
+tickets-page .page-heading {
+  border-spacing: var(--space-16);
+}
+
+tickets-page .page-titles {
+  border-spacing: var(--space-4);
+}
+
+tickets-page .board {
+  border-spacing: var(--space-16);
+}
+
+tickets-page .column {
+  border-spacing: var(--space-10);
+}
+
+tickets-page .column-head {
+  padding: 0 var(--space-4) var(--space-2);
+}
+
+tickets-page .ticket {
+  padding: var(--space-12) 14px;
+  border-spacing: var(--space-10);
+}
+
+tickets-page .ticket-title {
+  font-weight: 600;
+}
+
+tickets-page .ticket-row {
+  border-spacing: var(--space-6);
+}
+
+tickets-page .project-label .pip {
+  min-width: 8px;
+  min-height: 8px;
+}
+
+tickets-page .pip-blue {
+  background-color: var(--project-blue);
+}
+
+tickets-page .pip-copper {
+  background-color: var(--project-copper);
+}
+
+tickets-page .pip-teal {
+  background-color: var(--project-teal);
+}
