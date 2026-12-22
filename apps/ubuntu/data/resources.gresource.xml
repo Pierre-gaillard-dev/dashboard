@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Ce qui est embarqué dans le binaire. style.css et ui/ sont produits par build.rs. -->
+<gresources>
+  <gresource prefix="/dev/overkill/Dashboard">
+    <file>style.css</file>
+    <file alias="ui/window.ui">ui/window/window.ui</file>
+  </gresource>
+</gresources>

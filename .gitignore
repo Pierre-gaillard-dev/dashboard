@@ -6,3 +6,6 @@ coverage/
 .env.*
 !.env.example
 storage/
+
+# App Ubuntu (Cargo)
+apps/ubuntu/target/

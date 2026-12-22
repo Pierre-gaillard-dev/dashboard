@@ -1,0 +1,25 @@
+/* Fenêtre : le sol et ses deux lueurs. */
+window.overkill {
+  background-color: var(--ground);
+  background-image:
+    radial-gradient(900px 620px at 6% -6%, var(--glow-violet), transparent 62%),
+    radial-gradient(820px 620px at 104% 108%, var(--glow-teal), transparent 60%);
+  color: var(--fg);
+}
+
+*:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.muted {
+  color: var(--fg-muted);
+}
+
+.accent-text {
+  color: var(--accent-text);
+}
+
+.uppercase {
+  text-transform: uppercase;
+}
