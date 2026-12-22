@@ -2,6 +2,8 @@
 
 Les décisions propres à `apps/ubuntu`. Les décisions transverses sont dans [docs/decisions/](../../../../docs/decisions/README.md).
 
-| #                                                  | Décision                               | Statut  |
-| -------------------------------------------------- | -------------------------------------- | ------- |
-| [0001](0001-direction-artistique-verre-spatial.md) | Direction artistique « verre spatial » | Accepté |
+| #                                                  | Décision                                    | Statut  |
+| -------------------------------------------------- | ------------------------------------------- | ------- |
+| [0001](0001-direction-artistique-verre-spatial.md) | Direction artistique « verre spatial »      | Accepté |
+| [0002](0002-gtk4-libadwaita-rust.md)               | GTK 4, libadwaita et Rust                   | Accepté |
+| [0003](0003-widgets-gobject-sans-relm4.md)         | Widgets en sous-classes GObject, sans Relm4 | Accepté |

@@ -30,6 +30,6 @@ Les valeurs sont dans [design-tokens.json](../design-tokens.json) et décrites d
 
 ## Conséquences
 
-- Le toolkit de l'app doit offrir un vrai flou d'arrière-plan. C'est un critère du choix encore ouvert : une webview (Tauri, Electron) le permet directement, alors que GTK4/libadwaita le rend difficile.
+- Le toolkit de l'app doit offrir un vrai flou d'arrière-plan. C'est un critère du choix encore ouvert : une webview (Tauri, Electron) le permet directement, alors que GTK4/libadwaita le rend difficile. Tranché depuis par la [décision 0002](0002-gtk4-libadwaita-rust.md) : GTK 4.22 rend ce flou nativement.
 - Le contraste a été vérifié sur le verre dans les deux thèmes. Toute nouvelle couleur doit passer la même vérification : texte à 4.5:1, contours et focus à 3:1.
 - Le code de l'app doit lire `design-tokens.json`, ou un export généré depuis ce fichier, plutôt que recopier les valeurs.

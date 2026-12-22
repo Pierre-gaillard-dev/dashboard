@@ -10,7 +10,7 @@ dashboard/
 │   ├── api/                # Backend Node.js + TypeScript strict
 │   ├── web/                # Interface web simplifiée (ultérieure)
 │   ├── diagram/            # Éditeur de diagrammes (web, self-hosted)
-│   ├── ubuntu/             # Application native Ubuntu
+│   ├── ubuntu/             # Application native Ubuntu (GTK 4, Rust, Cargo)
 │   └── kotlin/             # Application native Kotlin / Android (Gradle)
 ├── packages/
 │   └── shared/             # Contrats OpenAPI, schémas Zod, types et helpers partagés

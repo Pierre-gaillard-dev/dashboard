@@ -224,4 +224,4 @@ Français, casse de phrase, pas de point d'exclamation ni d'emoji. Boutons à l'
 
 ## Contrainte technique
 
-Le rendu repose sur un vrai flou d'arrière-plan (`backdrop-filter`). Le toolkit de l'app, encore à choisir, doit le permettre : c'est un critère du choix. Sans flou, chaque verre devient son dégradé posé sur un fond uni plus opaque, plutôt que de supprimer les surfaces.
+Le rendu repose sur un vrai flou d'arrière-plan (`backdrop-filter`). Le toolkit retenu, GTK 4.22, le rend nativement dans sa CSS ([décision 0002](decisions/0002-gtk4-libadwaita-rust.md)). Sans flou, chaque verre devient son dégradé posé sur un fond uni plus opaque, plutôt que de supprimer les surfaces.

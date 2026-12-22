@@ -1,0 +1,21 @@
+# Stack technique de l'app Ubuntu
+
+| Besoin            | Choix                                                                    | Notes                                                                                           |
+| ----------------- | ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| Toolkit           | **GTK 4** (≥ 4.22) + **libadwaita** (≥ 1.9)                              | [Décision 0002](decisions/0002-gtk4-libadwaita-rust.md). Ubuntu 26.04 au minimum                |
+| Langage           | **Rust**, bindings **`gtk4-rs`** et **`libadwaita-rs`**                  | Versions des crates à figer à la création du projet Cargo                                       |
+| Composants        | Sous-classes **GObject** avec gabarits composites, sans Relm4            | [Décision 0003](decisions/0003-widgets-gobject-sans-relm4.md)                                   |
+| Gabarits          | **Blueprint** (`.blp`), compilé en XML GTK par `blueprint-compiler`      | [structure.md](structure.md#gabarits-et-style). Paquet `blueprint-compiler` d'Ubuntu            |
+| Style             | **CSS GTK**, générée à la compilation depuis `design-tokens.json`        | [design-system.md](design-system.md). Le flou des verres est la propriété `backdrop-filter`     |
+| Thèmes            | `AdwStyleManager` : clair, nuit ou thème du système                      |                                                                                                 |
+| Fenêtre           | Décorations dessinées par l'app (`GtkWindowHandle`, `GtkWindowControls`) | En-tête sans barre de titre ; déplacement, redimensionnement et tuilage restent gérés par GNOME |
+| Polices et icônes | Montserrat, Inter et Phosphor **embarqués** dans le binaire (ressources) | Rien à installer sur le système                                                                 |
+| Build             | **Cargo**                                                                | Hors du workspace pnpm                                                                          |
+
+## À définir
+
+- **État de l'app** : où vivent la session, les tickets chargés et l'état de synchronisation, et comment les widgets en sont informés ([structure.md](structure.md#à-définir)).
+- **Client de l'API** : outil de génération depuis `packages/shared/openapi.yaml`. Le contrat est en OpenAPI 3.1 et sans `operationId`, ce que tous les générateurs Rust ne gèrent pas.
+- **Stockage du jeton** : trousseau système (Secret Service) ou fichier `chmod 600` ([tokens](../../../docs/security/tokens.md)).
+- **Écran Diagrammes** : `apps/diagram` est une app web. L'embarquer dans une vue WebKitGTK ou ouvrir le navigateur.
+- **Tests, packaging et distribution** (`.deb`, Flatpak).
