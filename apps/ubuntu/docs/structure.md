@@ -1,6 +1,6 @@
 # Organisation du code
 
-> La coque (fenêtre, barre latérale, en-tête) et une page Tickets statique existent. Les dossiers `models/`, `services/` et `api/` sont prévus mais pas encore créés.
+> La coque (fenêtre, barre latérale, en-tête, navigation, préférences) fonctionne. Les pages sont statiques ou en attente. Les dossiers `services/` et `api/` sont prévus mais pas encore créés.
 
 ## Arborescence
 
@@ -10,21 +10,25 @@ apps/ubuntu/
 ├── build.rs                      # Génère la CSS depuis les tokens, compile gabarits et ressources
 ├── data/                         # Tout ce qui n'est pas du code
 │   ├── resources.gresource.xml   # Liste de ce qui est embarqué dans le binaire
-│   ├── style/                    # Styles partagés : base, verre, boutons, badges, pastilles
+│   ├── dev.overkill.Dashboard.gschema.xml  # Schéma des préférences
+│   ├── style/                    # Styles partagés : base, verre, boutons, contrôles, badges, pastilles, pages
 │   ├── icons/                    # Phosphor regular et logo
 │   └── fonts/                    # Montserrat et Inter, avec leur licence
 ├── src/
 │   ├── main.rs                   # Enregistre les ressources, démarre l'application
 │   ├── config.rs                 # Identifiant de l'app
-│   ├── application.rs            # L'app : actions, raccourcis, thème
+│   ├── application.rs            # L'app : actions, raccourcis, thème, préférences
+│   ├── settings.rs               # Charge les préférences (GSettings)
+│   ├── navigation.rs             # Les routes de l'app
+│   ├── demo.rs                   # Données de démonstration, en attendant l'API
 │   ├── fonts.rs                  # Déclare les polices embarquées à Pango
 │   ├── dev.rs                    # Outils de développement (builds de debug seulement)
-│   ├── window/                   # La fenêtre : coque + page affichée
+│   ├── window/                   # La fenêtre : coque, pile des pages, navigation
 │   ├── ui/                       # Design system, sans métier
 │   │   └── nav_item/             # Un dossier par widget (voir plus bas)
 │   ├── shell/                    # Barre latérale, en-tête ; plus tard palette Ctrl K, menu du compte
-│   ├── pages/                    # Un dossier par écran : tickets, plus tard accueil, activité…
-│   ├── models/                   # (à venir) Objets de données affichés (Ticket, Projet)
+│   ├── pages/                    # Un dossier par écran : tickets, settings, placeholder (page d'attente)
+│   ├── models/                   # Objets de données affichés : Project, plus tard Ticket
 │   ├── services/                 # (à venir) Session, synchronisation, stockage du jeton
 │   └── api/                      # (à venir) Client HTTP généré depuis le contrat OpenAPI
 └── docs/
@@ -34,9 +38,44 @@ apps/ubuntu/
 
 - **Application, fenêtre, arbre de widgets.** L'app crée une fenêtre, qui contient un arbre de widgets : des objets natifs qui restent en mémoire, pas une vue recalculée.
 - **Un seul fil pour l'interface.** Tous les widgets vivent sur le fil de la boucle principale. Un appel réseau part ailleurs et son résultat revient sur ce fil.
-- **Actions.** Une commande (« nouveau ticket », « aller aux tickets ») est une action nommée, déclarée sur l'app ou la fenêtre, à laquelle on attache un raccourci. La palette Ctrl K listera ces actions. Aujourd'hui : `app.quit` (Ctrl Q) et `app.color-scheme` (`clair`, `nuit`, `systeme`).
+- **Actions.** Une commande (« nouveau ticket », « aller aux tickets ») est une action nommée, déclarée sur l'app ou la fenêtre, à laquelle on attache un raccourci. La palette Ctrl K listera ces actions. Voir [Actions de la coque](#actions-de-la-coque).
 - **Ressources.** Gabarits, CSS, polices et icônes sont compilés dans le binaire, sous le chemin `/dev/overkill/Dashboard`. libadwaita charge de lui-même `style.css` et GTK le dossier `icons/` qui s'y trouvent.
-- **Modèles de liste.** Une liste GTK n'affiche que des objets GObject : d'où le futur dossier `models/`.
+- **Modèles de liste.** Une liste GTK n'affiche que des objets GObject : d'où le dossier `models/`.
+- **Préférences.** GSettings garde des clés typées, décrites par un schéma. Une clé se lie à une propriété de widget ou s'expose en action, sans code intermédiaire.
+
+## Navigation et préférences
+
+Décrites par la [décision 0004](decisions/0004-navigation-par-actions-preferences-gsettings.md).
+
+- Une **route** ([navigation.rs](../src/navigation.rs)) s'écrit comme un chemin : `home`, `tickets`, `activity`, `diagrams`, `portfolio`, `settings`, `project/<id>`.
+- La fenêtre garde **une page par route** dans un `GtkStack`. Tous les projets partagent la même page.
+- Afficher une route met à jour la pile, le fil d'Ariane de l'en-tête et l'entrée surlignée de la barre latérale. Une route vers un projet inconnu est ignorée.
+
+### Actions de la coque
+
+| Action                        | Effet                                                  | Raccourci                |
+| ----------------------------- | ------------------------------------------------------ | ------------------------ |
+| `win.navigate('<route>')`     | Affiche une page. Son état est la route affichée       | `Ctrl ,` pour `settings` |
+| `win.sidebar-collapsed`       | Replie la barre latérale en rail d'icônes (préférence) | `F9`                     |
+| `win.projects-expanded`       | Déplie la section Projets (préférence)                 |                          |
+| `app.color-scheme('<thème>')` | `clair`, `nuit` ou `systeme` (préférence)              |                          |
+| `app.quit`                    | Ferme les fenêtres, ce qui enregistre leur taille      | `Ctrl Q`                 |
+
+Les gabarits citent aussi `win.new`, `win.new-ticket`, `win.open-palette` et `win.show-notifications`, qui n'existent pas encore : leurs boutons restent inactifs jusque-là.
+
+### Ajouter une page
+
+1. Créer son dossier dans `pages/` et l'inscrire dans `pages/mod.rs` et `data/resources.gresource.xml`.
+2. Poser les classes `glass-panel` et `page` sur sa racine ([page.css](../data/style/page.css)).
+3. Dans `Window::add_pages`, l'ajouter à la pile sous le nom de sa route, à la place de la page d'attente.
+
+Pour une nouvelle route, ajouter aussi une variante à `Route` et une entrée `NavItem` dans le gabarit de la barre latérale.
+
+### Ajouter une préférence
+
+1. Déclarer la clé dans `data/dev.overkill.Dashboard.gschema.xml`.
+2. La lier à une propriété (`settings.bind`) ou l'exposer en action (`settings.create_action`).
+3. Poser son contrôle dans la page Paramètres, relié à l'action par `action-name`.
 
 ## Découpage d'un widget
 
@@ -85,6 +124,7 @@ Règles (pas encore vérifiées par un outil) :
 `build.rs` produit tout ce qui est embarqué :
 
 - Les gabarits **Blueprint** (`src/**/*.blp`) sont compilés en XML GTK par `blueprint-compiler`.
+- Le schéma des préférences est compilé par `glib-compile-schemas`.
 - Les tokens de [design-tokens.json](design-tokens.json) deviennent des variables CSS (`--accent`, `--space-12`…). Le thème clair est posé sur `:root`, la nuit spatiale dans `@media (prefers-color-scheme: dark)`. Chaque style de texte devient une classe `.t-<nom>` (`.t-page-title`, `.t-caption`…).
 - `style.css` est la concaténation de ces tokens, de `data/style/*.css` puis des CSS des widgets (`src/**/*.css`).
 
@@ -102,5 +142,5 @@ Conventions de style :
 
 ## À définir
 
-- **État de l'app** : comment `services/` prévient les widgets d'un changement (session, tickets chargés, synchronisation).
-- **Tests** : ce qui est testé, et comment vérifier les règles de dépendance entre dossiers.
+- **État des données** : comment `services/` prévient les widgets d'un changement (session, tickets chargés, synchronisation). L'état de la coque, lui, est réglé : actions et préférences.
+- **Tests** : seules les routes ont des tests unitaires (`cargo test`). Reste à décider ce qui est testé côté widgets, et comment vérifier les règles de dépendance entre dossiers.

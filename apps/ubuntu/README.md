@@ -13,25 +13,32 @@ Interface native principale (dashboard + Kanban) sur poste Ubuntu.
 
 ## Lancer l'app
 
-Prérequis (Ubuntu 26.04) : `rustup`, `build-essential`, `libgtk-4-dev`, `libadwaita-1-dev`, `blueprint-compiler`.
+Prérequis (Ubuntu 26.04) : `rustup`, `build-essential`, `libgtk-4-dev`, `libadwaita-1-dev`, `blueprint-compiler` (`glib-compile-schemas` vient avec GTK).
 
 ```bash
 cargo run
 ```
 
-En build de debug, trois variables d'environnement aident à vérifier le rendu ([src/dev.rs](src/dev.rs)) :
+Raccourcis : `F9` replie la barre latérale, `Ctrl ,` ouvre les paramètres, `Ctrl Q` quitte.
 
-| Variable                          | Effet                                                                  |
-| --------------------------------- | ---------------------------------------------------------------------- |
-| `OVERKILL_THEME=nuit`             | Thème au démarrage (`clair`, `nuit`, `systeme`)                        |
-| `OVERKILL_NO_BLUR=1`              | Retire tous les flous, pour comparer le coût du rendu                  |
-| `OVERKILL_SCREENSHOT=/chemin.png` | Rend la fenêtre dans un PNG, affiche le temps moyen d'un rendu, quitte |
+En build de debug, quatre variables d'environnement aident à vérifier le rendu ([src/dev.rs](src/dev.rs)) :
 
-Avant de rendre la main : `cargo fmt`, `cargo clippy` et `blueprint-compiler format src`.
+| Variable                                                             | Effet                                                                                                             |
+| -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `OVERKILL_THEME=nuit`                                                | Thème de cette session (`clair`, `nuit`, `systeme`), sans toucher à la préférence                                 |
+| `OVERKILL_ACTIVATE=win.navigate::settings,win.sidebar-collapsed@900` | Actions déclenchées au démarrage. `@900` retarde une action de 900 ms, pour capturer une animation en cours       |
+| `OVERKILL_NO_BLUR=1`                                                 | Retire tous les flous, pour comparer le coût du rendu                                                             |
+| `OVERKILL_SCREENSHOT=/chemin.png`                                    | Rend la fenêtre dans un PNG, affiche le temps moyen d'un rendu, quitte. Ne réveille pas une instance déjà ouverte |
+
+Pour essayer sans modifier ses propres préférences : `GSETTINGS_BACKEND=memory cargo run`.
+
+Avant de rendre la main : `cargo fmt`, `cargo clippy`, `cargo test` et `blueprint-compiler format src`.
 
 ## État
 
-La coque est en place, avec un contenu statique : rien n'est encore branché à l'API et aucun bouton n'agit.
+La coque fonctionne : navigation entre les pages, barre latérale repliable, page Paramètres, préférences retenues d'un lancement à l'autre.
+
+Rien n'est encore branché à l'API. Les projets et le nom du compte viennent de [src/demo.rs](src/demo.rs), le tableau de la page Tickets est statique, et les autres pages sont des pages d'attente. Les boutons dont la fonction n'existe pas encore (nouveau ticket, recherche, notifications) sont inactifs.
 
 ## Documentation
 
@@ -45,4 +52,4 @@ La coque est en place, avec un contenu statique : rien n'est encore branché à 
 
 ## À définir
 
-État de l'app, génération du client API, stockage du jeton, écran Diagrammes, tests, packaging et distribution : voir [stack.md](docs/stack.md#à-définir).
+État des données, génération du client API, stockage du jeton, écran Diagrammes, tests, packaging et distribution : voir [stack.md](docs/stack.md#à-définir).
