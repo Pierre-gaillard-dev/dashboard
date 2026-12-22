@@ -1,0 +1,107 @@
+/* Boutons. Les règles repartent de zéro par-dessus le style de libadwaita. */
+button.btn {
+  min-height: calc(var(--control-height) - 2px);
+  min-width: 0;
+  padding: 0 var(--space-16);
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  background: none;
+  box-shadow: none;
+  color: var(--fg);
+  font-weight: 600;
+  transition:
+    background-color var(--duration-hover) ease-out,
+    transform var(--duration-hover) ease-out,
+    box-shadow var(--duration-hover) ease-out;
+}
+
+button.btn > box {
+  border-spacing: var(--space-6);
+}
+
+button.btn image {
+  -gtk-icon-size: var(--icon-ui);
+}
+
+button.btn:disabled {
+  opacity: 0.45;
+  box-shadow: none;
+}
+
+button.btn-primary {
+  background-color: var(--accent);
+  color: var(--on-accent);
+  box-shadow: var(--shadow-accent);
+}
+
+button.btn-primary:hover {
+  background-color: var(--accent-hover);
+}
+
+button.btn-primary:active {
+  background-color: var(--accent-press);
+  box-shadow: none;
+  transform: scale(0.97);
+}
+
+button.btn-secondary {
+  border-color: var(--glass-border);
+  background-image: linear-gradient(160deg, var(--glass-pill-top), var(--glass-pill-bottom));
+  backdrop-filter: var(--blur-panel);
+  box-shadow: var(--shadow-control);
+}
+
+button.btn-secondary:hover {
+  background-image:
+    linear-gradient(var(--accent-hover-bg), var(--accent-hover-bg)),
+    linear-gradient(160deg, var(--glass-pill-top), var(--glass-pill-bottom));
+}
+
+button.btn-secondary:active {
+  background-image:
+    linear-gradient(var(--accent-soft), var(--accent-soft)),
+    linear-gradient(160deg, var(--glass-pill-top), var(--glass-pill-bottom));
+  transform: scale(0.97);
+}
+
+button.btn-ghost {
+  color: var(--accent-text);
+}
+
+button.btn-ghost:hover {
+  background-color: var(--accent-soft);
+}
+
+button.btn-ghost:active {
+  background-color: var(--accent-press-bg);
+  transform: scale(0.97);
+}
+
+button.btn-round {
+  min-width: 30px;
+  min-height: 30px;
+  padding: 0;
+  border-color: var(--line);
+  border-radius: 50%;
+  background-color: var(--control-bg);
+  color: var(--accent-text);
+}
+
+button.btn-round:hover {
+  background-color: var(--accent-soft);
+}
+
+button.btn-icon {
+  min-width: calc(var(--control-height) - 2px);
+  padding: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button.btn {
+    transition: none;
+  }
+
+  button.btn:active {
+    transform: none;
+  }
+}
