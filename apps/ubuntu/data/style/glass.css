@@ -1,0 +1,24 @@
+/* Les surfaces en verre du design system. */
+.glass-panel {
+  background-image: linear-gradient(160deg, var(--glass-panel-top), var(--glass-panel-bottom));
+  backdrop-filter: var(--blur-panel);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-panel);
+}
+
+.glass-card {
+  background-image: linear-gradient(160deg, var(--glass-card-top), var(--glass-card-bottom));
+  backdrop-filter: var(--blur-panel);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-inner);
+  box-shadow: var(--shadow-card);
+}
+
+.glass-pill {
+  background-image: linear-gradient(160deg, var(--glass-pill-top), var(--glass-pill-bottom));
+  backdrop-filter: var(--blur-panel);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-control);
+}
