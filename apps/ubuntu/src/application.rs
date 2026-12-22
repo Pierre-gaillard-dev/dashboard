@@ -60,8 +60,17 @@ glib::wrapper! {
 
 impl Application {
     pub fn new() -> Self {
+        #[allow(unused_mut)]
+        let mut flags = gio::ApplicationFlags::empty();
+        // Une capture de développement ne doit pas réveiller l'instance déjà ouverte.
+        #[cfg(debug_assertions)]
+        if crate::dev::wants_own_instance() {
+            flags |= gio::ApplicationFlags::NON_UNIQUE;
+        }
+
         glib::Object::builder()
             .property("application-id", APP_ID)
+            .property("flags", flags)
             .build()
     }
 

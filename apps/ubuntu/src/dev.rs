@@ -1,22 +1,49 @@
 //! Outils de développement, absents des builds release.
 //!
 //! - `OVERKILL_THEME=clair|nuit|systeme` : thème de cette session, sans toucher à la préférence.
+//! - `OVERKILL_ACTIVATE=win.navigate::settings,win.sidebar-collapsed` : actions
+//!   à déclencher au démarrage. Avec `@900`, une action attend 900 ms : de quoi
+//!   capturer une animation en cours (la capture part à 1200 ms).
 //! - `OVERKILL_NO_BLUR=1` : retire tous les flous, pour comparer le coût du rendu.
 //! - `OVERKILL_SCREENSHOT=/chemin/capture.png` : rend la fenêtre dans un PNG,
-//!   affiche le temps moyen d'un rendu, puis quitte.
+//!   affiche le temps moyen d'un rendu, puis quitte. L'app tourne alors à côté
+//!   d'une instance déjà ouverte au lieu de la réveiller.
 
 use std::time::{Duration, Instant};
 
 use gtk::prelude::*;
-use gtk::{gdk, glib};
+use gtk::{gdk, gio, glib};
 
 use crate::application::Application;
 
 const RENDERS: u32 = 30;
 
+pub fn wants_own_instance() -> bool {
+    std::env::var_os("OVERKILL_SCREENSHOT").is_some()
+}
+
 pub fn install(app: &Application, window: &gtk::Window) {
     if let Ok(theme) = std::env::var("OVERKILL_THEME") {
         app.apply_color_scheme(&theme);
+    }
+
+    if let Ok(actions) = std::env::var("OVERKILL_ACTIVATE") {
+        for entry in actions.split(',') {
+            let entry = entry.trim();
+            let delayed = entry
+                .rsplit_once('@')
+                .and_then(|(detailed, delay)| Some((detailed, delay.parse::<u64>().ok()?)));
+            match delayed {
+                Some((detailed, delay)) => {
+                    let (app, window, detailed) =
+                        (app.clone(), window.clone(), detailed.to_owned());
+                    glib::timeout_add_local_once(Duration::from_millis(delay), move || {
+                        activate(&app, &window, &detailed);
+                    });
+                }
+                None => activate(app, window, entry),
+            }
+        }
     }
 
     if std::env::var_os("OVERKILL_NO_BLUR").is_some() {
@@ -32,11 +59,27 @@ pub fn install(app: &Application, window: &gtk::Window) {
     let Some(path) = std::env::var_os("OVERKILL_SCREENSHOT") else {
         return;
     };
-    let (app, window) = (app.clone(), window.clone());
+    let window = window.clone();
     glib::timeout_add_local_once(Duration::from_millis(1200), move || {
         capture(&window, std::path::Path::new(&path));
-        app.quit();
+        // Même chemin qu'une vraie fermeture : la fenêtre enregistre sa taille.
+        window.close();
     });
+}
+
+/// Déclenche une action écrite sous sa forme détaillée (`win.navigate::tickets`).
+fn activate(app: &Application, window: &gtk::Window, detailed: &str) {
+    let Some((scope, rest)) = detailed.split_once('.') else {
+        eprintln!("action sans préfixe app. ou win. : {detailed}");
+        return;
+    };
+    match gio::Action::parse_detailed_name(rest) {
+        Ok((name, target)) if scope == "win" => {
+            WidgetExt::activate_action(window, &format!("win.{name}"), target.as_ref()).ok();
+        }
+        Ok((name, target)) => app.activate_action(&name, target.as_ref()),
+        Err(error) => eprintln!("action illisible « {detailed} » : {error}"),
+    }
 }
 
 fn capture(window: &gtk::Window, path: &std::path::Path) {
