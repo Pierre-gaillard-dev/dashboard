@@ -1,0 +1,89 @@
+app-header {
+  min-height: var(--header-height);
+}
+
+app-header .header-row {
+  padding: var(--space-10) var(--space-12) 0 22px;
+}
+
+app-header .breadcrumb {
+  border-spacing: var(--space-6);
+  font-size: 13px;
+  color: var(--fg-muted);
+}
+
+app-header .breadcrumb .current {
+  color: var(--fg);
+  font-weight: 600;
+}
+
+/* Pilule de recherche : un bouton qui ouvrira la palette Ctrl K. */
+app-header button.search {
+  min-width: 304px;
+  min-height: calc(var(--field-height) - 2px);
+  padding: 0 var(--space-8) 0 var(--space-12);
+  color: var(--fg-muted);
+  font-weight: 400;
+}
+
+app-header button.search > box {
+  border-spacing: var(--space-10);
+}
+
+app-header button.search image {
+  -gtk-icon-size: var(--icon-ui);
+}
+
+app-header .header-actions {
+  border-spacing: var(--space-6);
+}
+
+app-header button.bell {
+  min-width: 34px;
+  min-height: 34px;
+  border-color: transparent;
+  color: var(--fg-nav);
+}
+
+app-header button.bell image {
+  -gtk-icon-size: var(--icon-nav);
+}
+
+app-header .bell-dot {
+  min-width: 7px;
+  min-height: 7px;
+  margin: var(--space-8) 9px 0 0;
+}
+
+app-header .divider {
+  min-width: 1px;
+  min-height: 20px;
+  margin: 0 var(--space-6);
+  background-color: var(--line);
+}
+
+/* Contrôles de fenêtre : boutons ronds discrets. */
+app-header windowcontrols {
+  border-spacing: var(--space-2);
+}
+
+app-header windowcontrols button {
+  min-width: 24px;
+  min-height: 24px;
+  margin: 0;
+  padding: 0;
+  border-radius: 50%;
+  background: none;
+  box-shadow: none;
+  color: var(--fg-nav);
+}
+
+app-header windowcontrols button image {
+  padding: 0;
+  background: none;
+  -gtk-icon-size: 16px;
+}
+
+app-header windowcontrols button:hover {
+  background-color: var(--accent-soft);
+}

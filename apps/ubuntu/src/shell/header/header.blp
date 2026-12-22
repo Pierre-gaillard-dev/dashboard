@@ -1,0 +1,141 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $OverkillHeader: Adw.Bin {
+  child: WindowHandle {
+    child: CenterBox {
+      styles [
+        "header-row",
+      ]
+
+      start-widget: Box {
+        hexpand: true;
+
+        styles [
+          "breadcrumb",
+        ]
+
+        Label {
+          label: "Overkill";
+        }
+
+        Label {
+          label: "/";
+          accessible-role: presentation;
+        }
+
+        Label {
+          label: "Tickets";
+
+          styles [
+            "current",
+          ]
+        }
+      };
+
+      center-widget: Button {
+        tooltip-text: "Ouvrir la palette de commandes";
+        valign: center;
+        // Sans ça, le libellé extensible ferait s'élargir la pilule.
+        hexpand: false;
+
+        styles [
+          "glass-pill",
+          "search",
+        ]
+
+        child: Box {
+          Image {
+            icon-name: "ph-magnifying-glass-symbolic";
+          }
+
+          Label {
+            label: "Rechercher ou lancer une commande";
+            hexpand: true;
+            xalign: 0;
+            ellipsize: end;
+            // Largeur naturelle minimale : c'est la pilule qui fixe la largeur.
+            max-width-chars: 1;
+          }
+
+          Label {
+            label: "Ctrl K";
+
+            styles [
+              "key-pill",
+              "t-badge",
+            ]
+          }
+        };
+      };
+
+      end-widget: Box {
+        hexpand: true;
+        halign: end;
+
+        styles [
+          "header-actions",
+        ]
+
+        Overlay {
+          valign: center;
+
+          child: Button {
+            icon-name: "ph-bell-symbolic";
+            tooltip-text: "Notifications";
+
+            styles [
+              "btn",
+              "btn-round",
+              "bell",
+            ]
+          };
+
+          [overlay]
+          Box {
+            halign: end;
+            valign: start;
+            can-target: false;
+
+            styles [
+              "dot",
+              "bell-dot",
+            ]
+          }
+        }
+
+        Button {
+          valign: center;
+
+          styles [
+            "btn",
+            "btn-primary",
+          ]
+
+          child: Box {
+            Image {
+              icon-name: "ph-plus-symbolic";
+            }
+
+            Label {
+              label: "Ticket";
+            }
+          };
+        }
+
+        Box {
+          valign: center;
+
+          styles [
+            "divider",
+          ]
+        }
+
+        WindowControls {
+          side: end;
+          valign: center;
+        }
+      };
+    };
+  };
+}

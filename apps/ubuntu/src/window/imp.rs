@@ -2,6 +2,7 @@ use adw::subclass::prelude::*;
 use gtk::glib;
 use gtk::prelude::*;
 
+use crate::shell::header::Header;
 use crate::shell::sidebar::Sidebar;
 
 #[derive(Default, gtk::CompositeTemplate)]
@@ -17,6 +18,7 @@ impl ObjectSubclass for Window {
     fn class_init(klass: &mut Self::Class) {
         // Les widgets cités par le gabarit doivent être enregistrés avant lui.
         Sidebar::ensure_type();
+        Header::ensure_type();
         klass.bind_template();
     }
 

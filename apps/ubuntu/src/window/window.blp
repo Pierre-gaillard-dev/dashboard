@@ -18,5 +18,12 @@ template $OverkillWindow: Adw.ApplicationWindow {
       // Sans ça, les libellés extensibles de la barre la feraient s'élargir.
       hexpand: false;
     }
+
+    Box {
+      orientation: vertical;
+      hexpand: true;
+
+      $OverkillHeader {}
+    }
   };
 }
