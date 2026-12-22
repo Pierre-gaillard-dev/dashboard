@@ -14,7 +14,9 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "generate": "pnpm --filter @dashboard/shared generate",
-    "check": "pnpm format:check && pnpm typecheck && pnpm lint && pnpm --filter @dashboard/shared generate:check"
+    "check": "pnpm format:check && pnpm typecheck && pnpm lint && pnpm --filter @dashboard/shared generate:check",
+    "dev:api": "pnpm --filter @dashboard/api dev",
+    "dev:ubuntu": "cd apps/ubuntu && cargo run"
   },
   "packageManager": "pnpm@12.29.0",
   "devEngines": {
