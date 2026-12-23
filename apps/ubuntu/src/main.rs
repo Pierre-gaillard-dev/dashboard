@@ -1,3 +1,8 @@
+// Client de l'API, généré depuis le contrat OpenAPI : ne pas modifier à la main
+// (voir openapi-to-rust.toml). L'app n'appelle qu'une partie de ses méthodes.
+#[allow(dead_code, clippy::all)]
+#[rustfmt::skip]
+mod api;
 mod application;
 mod config;
 mod demo;

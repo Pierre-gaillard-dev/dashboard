@@ -1,0 +1,19 @@
+# Génération du client de l'API : `openapi-to-rust generate` depuis ce dossier.
+# Voir docs/decisions/0005-client-api-openapi-to-rust.md.
+
+[generator]
+# Chemins relatifs à ce fichier.
+spec_path = "../../packages/shared/openapi.yaml"
+output_dir = "src/api"
+module_name = "api"
+
+[features]
+enable_async_client = true
+
+[http_client.auth]
+# Les apps natives s'authentifient par jeton d'accès (schéma bearerAuth du contrat).
+type = "Bearer"
+header_name = "Authorization"
+
+[http_client.tracing]
+enabled = false
