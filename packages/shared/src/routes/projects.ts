@@ -21,6 +21,7 @@ import { errors, jsonBody, jsonContent, noContent } from './helpers.ts';
 /* ───────────── Stacks ───────────── */
 
 export const listStacksRoute = createRoute({
+  operationId: 'listStacks',
   method: 'get',
   path: `${API_PREFIX}/stacks`,
   tags: ['projects'],
@@ -29,6 +30,7 @@ export const listStacksRoute = createRoute({
 });
 
 export const createStackRoute = createRoute({
+  operationId: 'createStack',
   method: 'post',
   path: `${API_PREFIX}/stacks`,
   tags: ['projects'],
@@ -38,6 +40,7 @@ export const createStackRoute = createRoute({
 });
 
 export const updateStackRoute = createRoute({
+  operationId: 'updateStack',
   method: 'patch',
   path: `${API_PREFIX}/stacks/{id}`,
   tags: ['projects'],
@@ -52,6 +55,7 @@ export const updateStackRoute = createRoute({
 });
 
 export const deleteStackRoute = createRoute({
+  operationId: 'deleteStack',
   method: 'delete',
   path: `${API_PREFIX}/stacks/{id}`,
   tags: ['projects'],
@@ -63,6 +67,7 @@ export const deleteStackRoute = createRoute({
 /* ───────────── Projects ───────────── */
 
 export const listProjectsRoute = createRoute({
+  operationId: 'listProjects',
   method: 'get',
   path: `${API_PREFIX}/projects`,
   tags: ['projects'],
@@ -71,6 +76,7 @@ export const listProjectsRoute = createRoute({
 });
 
 export const getProjectRoute = createRoute({
+  operationId: 'getProject',
   method: 'get',
   path: `${API_PREFIX}/projects/{id}`,
   tags: ['projects'],
@@ -80,6 +86,7 @@ export const getProjectRoute = createRoute({
 });
 
 export const createProjectRoute = createRoute({
+  operationId: 'createProject',
   method: 'post',
   path: `${API_PREFIX}/projects`,
   tags: ['projects'],
@@ -96,6 +103,7 @@ export const createProjectRoute = createRoute({
 });
 
 export const updateProjectRoute = createRoute({
+  operationId: 'updateProject',
   method: 'patch',
   path: `${API_PREFIX}/projects/{id}`,
   tags: ['projects'],
@@ -112,6 +120,7 @@ export const updateProjectRoute = createRoute({
 });
 
 export const deleteProjectRoute = createRoute({
+  operationId: 'deleteProject',
   method: 'delete',
   path: `${API_PREFIX}/projects/{id}`,
   tags: ['projects'],
@@ -122,6 +131,7 @@ export const deleteProjectRoute = createRoute({
 });
 
 export const upsertProjectTranslationRoute = createRoute({
+  operationId: 'upsertProjectTranslation',
   method: 'put',
   path: `${API_PREFIX}/projects/{id}/translations/{languageCode}`,
   tags: ['projects'],
@@ -137,6 +147,7 @@ export const upsertProjectTranslationRoute = createRoute({
 });
 
 export const moveProjectRoute = createRoute({
+  operationId: 'moveProject',
   method: 'post',
   path: `${API_PREFIX}/projects/{id}/move`,
   tags: ['projects'],
@@ -147,6 +158,7 @@ export const moveProjectRoute = createRoute({
 });
 
 export const deleteProjectTranslationRoute = createRoute({
+  operationId: 'deleteProjectTranslation',
   method: 'delete',
   path: `${API_PREFIX}/projects/{id}/translations/{languageCode}`,
   tags: ['projects'],
@@ -164,6 +176,7 @@ export const deleteProjectTranslationRoute = createRoute({
 /* ───────────── Blocs ───────────── */
 
 export const listProjectBlocsRoute = createRoute({
+  operationId: 'listProjectBlocs',
   method: 'get',
   path: `${API_PREFIX}/projects/{id}/blocs`,
   tags: ['projects'],
@@ -173,6 +186,7 @@ export const listProjectBlocsRoute = createRoute({
 });
 
 export const createProjectBlocRoute = createRoute({
+  operationId: 'createProjectBloc',
   method: 'post',
   path: `${API_PREFIX}/projects/{id}/blocs`,
   tags: ['projects'],
@@ -190,6 +204,7 @@ export const createProjectBlocRoute = createRoute({
 });
 
 export const updateProjectBlocRoute = createRoute({
+  operationId: 'updateProjectBloc',
   method: 'patch',
   path: `${API_PREFIX}/blocs/{id}`,
   tags: ['projects'],
@@ -205,6 +220,7 @@ export const updateProjectBlocRoute = createRoute({
 });
 
 export const upsertProjectBlocTranslationRoute = createRoute({
+  operationId: 'upsertProjectBlocTranslation',
   method: 'put',
   path: `${API_PREFIX}/blocs/{id}/translations/{languageCode}`,
   tags: ['projects'],
@@ -214,6 +230,7 @@ export const upsertProjectBlocTranslationRoute = createRoute({
 });
 
 export const deleteProjectBlocTranslationRoute = createRoute({
+  operationId: 'deleteProjectBlocTranslation',
   method: 'delete',
   path: `${API_PREFIX}/blocs/{id}/translations/{languageCode}`,
   tags: ['projects'],
@@ -224,6 +241,7 @@ export const deleteProjectBlocTranslationRoute = createRoute({
 });
 
 export const moveProjectBlocRoute = createRoute({
+  operationId: 'moveProjectBloc',
   method: 'post',
   path: `${API_PREFIX}/blocs/{id}/move`,
   tags: ['projects'],
@@ -233,6 +251,7 @@ export const moveProjectBlocRoute = createRoute({
 });
 
 export const deleteProjectBlocRoute = createRoute({
+  operationId: 'deleteProjectBloc',
   method: 'delete',
   path: `${API_PREFIX}/blocs/{id}`,
   tags: ['projects'],

@@ -1109,6 +1109,7 @@ components:
 paths:
   /health:
     get:
+      operationId: getHealth
       tags:
         - core
       summary: État de l’API
@@ -1122,6 +1123,7 @@ paths:
                 $ref: "#/components/schemas/Health"
   /v1/languages:
     get:
+      operationId: listLanguages
       tags:
         - core
       summary: Lister les langues disponibles
@@ -1136,6 +1138,7 @@ paths:
                   $ref: "#/components/schemas/Language"
   /v1/auth/google/callback:
     get:
+      operationId: googleCallback
       tags:
         - auth
       summary: "Web : retour de Google"
@@ -1171,6 +1174,7 @@ paths:
                 $ref: "#/components/schemas/Error"
   /v1/auth/google/login:
     get:
+      operationId: googleLogin
       tags:
         - auth
       summary: "Web : démarrer la connexion Google"
@@ -1181,6 +1185,7 @@ paths:
           description: Redirection vers Google
   /v1/auth/google/token:
     post:
+      operationId: googleToken
       tags:
         - auth
       summary: "Natif : échanger un ID token Google contre une session"
@@ -1218,6 +1223,7 @@ paths:
                 $ref: "#/components/schemas/Error"
   /v1/auth/sessions:
     get:
+      operationId: listSessions
       tags:
         - auth
       summary: Lister les sessions actives (appareils connectés)
@@ -1238,6 +1244,7 @@ paths:
                 $ref: "#/components/schemas/Error"
   /v1/auth/logout:
     post:
+      operationId: logout
       tags:
         - auth
       summary: Se déconnecter (révoque la session courante)
@@ -1252,6 +1259,7 @@ paths:
                 $ref: "#/components/schemas/Error"
   /v1/auth/me:
     get:
+      operationId: getMe
       tags:
         - auth
       summary: Utilisateur et session courants
@@ -1270,6 +1278,7 @@ paths:
                 $ref: "#/components/schemas/Error"
   /v1/auth/refresh:
     post:
+      operationId: refresh
       tags:
         - auth
       summary: Renouveler l’access token (rotation du refresh token)
@@ -1296,6 +1305,7 @@ paths:
                 $ref: "#/components/schemas/Error"
   /v1/auth/sessions/{id}:
     delete:
+      operationId: revokeSession
       tags:
         - auth
       summary: Révoquer une session (ex. appareil perdu)
@@ -1323,6 +1333,7 @@ paths:
                 $ref: "#/components/schemas/Error"
   /v1/projects/{id}/blocs:
     post:
+      operationId: createProjectBloc
       tags:
         - projects
       summary: Créer un bloc
@@ -1366,6 +1377,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
     get:
+      operationId: listProjectBlocs
       tags:
         - projects
       summary: Lister les blocs d’un projet (triés par position)
@@ -1393,6 +1405,7 @@ paths:
                 $ref: "#/components/schemas/Error"
   /v1/projects:
     post:
+      operationId: createProject
       tags:
         - projects
       summary: Créer un projet
@@ -1429,6 +1442,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
     get:
+      operationId: listProjects
       tags:
         - projects
       summary: Lister les projets (triés par position)
@@ -1443,6 +1457,7 @@ paths:
                   $ref: "#/components/schemas/Project"
   /v1/stacks:
     post:
+      operationId: createStack
       tags:
         - projects
       summary: Créer une stack
@@ -1472,6 +1487,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
     get:
+      operationId: listStacks
       tags:
         - projects
       summary: Lister les stacks
@@ -1486,6 +1502,7 @@ paths:
                   $ref: "#/components/schemas/Stack"
   /v1/blocs/{id}:
     delete:
+      operationId: deleteProjectBloc
       tags:
         - projects
       summary: Supprimer un bloc (les positions suivantes sont resserrées)
@@ -1506,6 +1523,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
     patch:
+      operationId: updateProjectBloc
       tags:
         - projects
       summary: Modifier un bloc
@@ -1550,6 +1568,7 @@ paths:
                 $ref: "#/components/schemas/Error"
   /v1/blocs/{id}/translations/{languageCode}:
     delete:
+      operationId: deleteProjectBlocTranslation
       tags:
         - projects
       summary: Supprimer la traduction d’un bloc
@@ -1590,6 +1609,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
     put:
+      operationId: upsertProjectBlocTranslation
       tags:
         - projects
       summary: Créer ou remplacer la traduction d’un bloc
@@ -1636,6 +1656,7 @@ paths:
                 $ref: "#/components/schemas/Error"
   /v1/projects/{id}:
     delete:
+      operationId: deleteProject
       tags:
         - projects
       summary: Supprimer un projet
@@ -1663,6 +1684,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
     get:
+      operationId: getProject
       tags:
         - projects
       summary: Lire un projet, avec ses blocs
@@ -1687,6 +1709,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
     patch:
+      operationId: updateProject
       tags:
         - projects
       summary: Modifier un projet
@@ -1731,6 +1754,7 @@ paths:
                 $ref: "#/components/schemas/Error"
   /v1/projects/{id}/translations/{languageCode}:
     delete:
+      operationId: deleteProjectTranslation
       tags:
         - projects
       summary: Supprimer la traduction d’un projet
@@ -1771,6 +1795,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
     put:
+      operationId: upsertProjectTranslation
       tags:
         - projects
       summary: Créer ou remplacer la traduction d’un projet
@@ -1829,6 +1854,7 @@ paths:
                 $ref: "#/components/schemas/Error"
   /v1/stacks/{id}:
     delete:
+      operationId: deleteStack
       tags:
         - projects
       summary: Supprimer une stack (la retire des projets)
@@ -1849,6 +1875,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
     patch:
+      operationId: updateStack
       tags:
         - projects
       summary: Modifier une stack
@@ -1892,6 +1919,7 @@ paths:
                 $ref: "#/components/schemas/Error"
   /v1/blocs/{id}/move:
     post:
+      operationId: moveProjectBloc
       tags:
         - projects
       summary: Déplacer un bloc dans son projet
@@ -1929,6 +1957,7 @@ paths:
                 $ref: "#/components/schemas/Error"
   /v1/projects/{id}/move:
     post:
+      operationId: moveProject
       tags:
         - projects
       summary: Déplacer un projet dans l’ordre d’affichage
@@ -1967,6 +1996,7 @@ paths:
                 $ref: "#/components/schemas/Error"
   /v1/projects/{projectId}/labels:
     post:
+      operationId: createLabel
       tags:
         - tickets
       summary: Créer un label dans un projet
@@ -2009,6 +2039,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
     get:
+      operationId: listLabels
       tags:
         - tickets
       summary: Lister les labels d’un projet
@@ -2036,6 +2067,7 @@ paths:
                 $ref: "#/components/schemas/Error"
   /v1/statuses:
     post:
+      operationId: createStatus
       tags:
         - tickets
       summary: Créer un statut
@@ -2065,6 +2097,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
     get:
+      operationId: listStatuses
       tags:
         - tickets
       summary: Lister les statuts (colonnes), triés par position
@@ -2079,6 +2112,7 @@ paths:
                   $ref: "#/components/schemas/Status"
   /v1/projects/{projectId}/tickets:
     post:
+      operationId: createTicket
       tags:
         - tickets
       summary: Créer un ticket
@@ -2121,6 +2155,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
     get:
+      operationId: listTickets
       tags:
         - tickets
       summary: Lister les tickets d’un projet (liste à plat, arborescence via parentId)
@@ -2158,6 +2193,7 @@ paths:
                 $ref: "#/components/schemas/Error"
   /v1/labels/{id}:
     delete:
+      operationId: deleteLabel
       tags:
         - tickets
       summary: Supprimer un label (le retire des tickets)
@@ -2178,6 +2214,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
     patch:
+      operationId: updateLabel
       tags:
         - tickets
       summary: Modifier un label
@@ -2221,6 +2258,7 @@ paths:
                 $ref: "#/components/schemas/Error"
   /v1/statuses/{id}:
     delete:
+      operationId: deleteStatus
       tags:
         - tickets
       summary: Supprimer un statut
@@ -2248,6 +2286,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
     patch:
+      operationId: updateStatus
       tags:
         - tickets
       summary: Modifier un statut
@@ -2291,6 +2330,7 @@ paths:
                 $ref: "#/components/schemas/Error"
   /v1/tickets/{id}:
     delete:
+      operationId: deleteTicket
       tags:
         - tickets
       summary: Supprimer un ticket et tous ses sous-tickets
@@ -2311,6 +2351,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
     get:
+      operationId: getTicket
       tags:
         - tickets
       summary: Lire un ticket
@@ -2335,6 +2376,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
     patch:
+      operationId: updateTicket
       tags:
         - tickets
       summary: "Modifier un ticket (hors statut, parent et position : voir /move)"
@@ -2378,6 +2420,7 @@ paths:
                 $ref: "#/components/schemas/Error"
   /v1/tickets/{id}/move:
     post:
+      operationId: moveTicket
       tags:
         - tickets
       summary: Déplacer un ticket (statut, parent, position)
@@ -2422,6 +2465,7 @@ paths:
                 $ref: "#/components/schemas/Error"
   /v1/external/portfolio/projects/{slug}:
     get:
+      operationId: getPortfolioProject
       tags:
         - portfolio
       summary: Page d’un projet publié
@@ -2482,6 +2526,7 @@ paths:
                 $ref: "#/components/schemas/Error"
   /v1/external/portfolio/projects:
     get:
+      operationId: listPortfolioProjects
       tags:
         - portfolio
       summary: Projets publiés dans une langue

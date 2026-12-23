@@ -18,6 +18,7 @@ const keyErrors = {
 };
 
 export const listPortfolioProjectsRoute = createRoute({
+  operationId: 'listPortfolioProjects',
   method: 'get',
   path: `${PORTFOLIO_PREFIX}/projects`,
   tags: ['portfolio'],
@@ -35,6 +36,7 @@ export const listPortfolioProjectsRoute = createRoute({
 });
 
 export const getPortfolioProjectRoute = createRoute({
+  operationId: 'getPortfolioProject',
   method: 'get',
   path: `${PORTFOLIO_PREFIX}/projects/{slug}`,
   tags: ['portfolio'],

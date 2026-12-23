@@ -29,6 +29,7 @@ packages/shared/
 - `openapi.yaml` est **généré** depuis les schémas Zod. Toute modification passe par `src/`, puis `pnpm generate`.
 - Les schémas sont des **DTO d'API** en camelCase, indépendants des tables Drizzle (voir [api-contract](../../docs/architecture/api-contract.md#contrat-dapi-et-modèle-de-données-sont-séparés)).
 - Toujours importer `z` depuis `@hono/zod-openapi` (Zod étendu avec `.openapi()`).
+- Chaque route déclare un `operationId` unique (`listProjects`, `updateTicket`) : il nomme les méthodes des clients générés. La génération échoue s'il manque ou existe en double.
 - Un schéma exposé dans le contrat est nommé avec `.openapi('Nom')` pour apparaître dans `components.schemas`.
 - Les listes de valeurs partagées avec la base (`STATUS_CATEGORIES`, `TICKET_PRIORITIES`…) sont exportées ici et réutilisées par le schéma Drizzle.
 - Pas de logique métier, pas de dépendance vers une app (`apps/*`).

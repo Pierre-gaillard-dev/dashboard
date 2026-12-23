@@ -17,6 +17,7 @@ const forbidden = jsonContent(ErrorSchema, 'Compte Google non autorisé');
 /* ───────────── Routes publiques (security: []) ───────────── */
 
 export const googleLoginRoute = createRoute({
+  operationId: 'googleLogin',
   method: 'get',
   path: `${API_PREFIX}/auth/google/login`,
   tags: ['auth'],
@@ -27,6 +28,7 @@ export const googleLoginRoute = createRoute({
 });
 
 export const googleCallbackRoute = createRoute({
+  operationId: 'googleCallback',
   method: 'get',
   path: `${API_PREFIX}/auth/google/callback`,
   tags: ['auth'],
@@ -44,6 +46,7 @@ export const googleCallbackRoute = createRoute({
 });
 
 export const googleTokenRoute = createRoute({
+  operationId: 'googleToken',
   method: 'post',
   path: `${API_PREFIX}/auth/google/token`,
   tags: ['auth'],
@@ -59,6 +62,7 @@ export const googleTokenRoute = createRoute({
 });
 
 export const refreshRoute = createRoute({
+  operationId: 'refresh',
   method: 'post',
   path: `${API_PREFIX}/auth/refresh`,
   tags: ['auth'],
@@ -74,6 +78,7 @@ export const refreshRoute = createRoute({
 /* ───────────── Routes protégées ───────────── */
 
 export const logoutRoute = createRoute({
+  operationId: 'logout',
   method: 'post',
   path: `${API_PREFIX}/auth/logout`,
   tags: ['auth'],
@@ -82,6 +87,7 @@ export const logoutRoute = createRoute({
 });
 
 export const meRoute = createRoute({
+  operationId: 'getMe',
   method: 'get',
   path: `${API_PREFIX}/auth/me`,
   tags: ['auth'],
@@ -90,6 +96,7 @@ export const meRoute = createRoute({
 });
 
 export const listSessionsRoute = createRoute({
+  operationId: 'listSessions',
   method: 'get',
   path: `${API_PREFIX}/auth/sessions`,
   tags: ['auth'],
@@ -98,6 +105,7 @@ export const listSessionsRoute = createRoute({
 });
 
 export const revokeSessionRoute = createRoute({
+  operationId: 'revokeSession',
   method: 'delete',
   path: `${API_PREFIX}/auth/sessions/{id}`,
   tags: ['auth'],

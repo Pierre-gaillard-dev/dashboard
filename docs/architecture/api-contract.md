@@ -23,6 +23,12 @@ packages/shared/src/routes/*    ─┴─► script de génération ─► packa
 3. Un script génère `packages/shared/openapi.yaml`. Ce fichier est **commité** pour que les apps natives puissent l'utiliser sans Node.
 4. Une vérification (CI ou pre-commit) échoue si `openapi.yaml` n'est plus à jour par rapport aux schémas.
 
+## Chaque route a un `operationId`
+
+Chaque contrat de route déclare un `operationId` unique, en camelCase : un verbe puis la ressource (`listProjects`, `updateTicket`, `moveProjectBloc`). Les clients générés des apps natives s'en servent pour nommer leurs méthodes. Sans lui, le nom serait dérivé du chemin (`patch_v1_tickets_id`).
+
+Le script de génération échoue si un `operationId` manque ou existe en double. Renommer un `operationId` renomme une méthode dans chaque client généré.
+
 ## Contrat d'API et modèle de données sont séparés
 
 Les schémas du contrat (`packages/shared`) sont des **DTO écrits à la main**. Ils ne sont **pas** dérivés des tables Drizzle. Une évolution de la base ne doit pas modifier l'API sans qu'on le décide. Si besoin, `drizzle-zod` ne s'utilise qu'à l'intérieur de `apps/api`.

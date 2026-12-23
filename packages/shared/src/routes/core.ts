@@ -4,6 +4,7 @@ import { HealthSchema, LanguageSchema } from '../schemas/core.ts';
 import { jsonContent } from './helpers.ts';
 
 export const healthRoute = createRoute({
+  operationId: 'getHealth',
   method: 'get',
   path: '/health',
   tags: ['core'],
@@ -13,6 +14,7 @@ export const healthRoute = createRoute({
 });
 
 export const listLanguagesRoute = createRoute({
+  operationId: 'listLanguages',
   method: 'get',
   path: `${API_PREFIX}/languages`,
   tags: ['core'],

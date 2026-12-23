@@ -17,6 +17,26 @@ for (const route of allRoutes) {
 }
 
 const document = app.getOpenAPI31Document(openApiDocument);
+
+// Les clients générés (apps natives) nomment leurs méthodes d'après l'operationId.
+const operationIds = new Map<string, string>();
+for (const [path, item] of Object.entries(document.paths ?? {})) {
+  for (const method of ['get', 'put', 'post', 'delete', 'patch'] as const) {
+    const operation = item[method];
+    if (!operation) continue;
+    const where = `${method.toUpperCase()} ${path}`;
+    if (!operation.operationId) {
+      console.error(`operationId manquant : ${where}`);
+      process.exit(1);
+    }
+    const other = operationIds.get(operation.operationId);
+    if (other) {
+      console.error(`operationId « ${operation.operationId} » en double : ${other} et ${where}`);
+      process.exit(1);
+    }
+    operationIds.set(operation.operationId, where);
+  }
+}
 const header = '# FICHIER GÉNÉRÉ : ne pas modifier à la main. Source : packages/shared/src (pnpm generate)\n';
 const content = header + stringify(document, { lineWidth: 0 });
 

@@ -18,6 +18,7 @@ import { errors, jsonBody, jsonContent, noContent } from './helpers.ts';
 /* ───────────── Statuses ───────────── */
 
 export const listStatusesRoute = createRoute({
+  operationId: 'listStatuses',
   method: 'get',
   path: `${API_PREFIX}/statuses`,
   tags: ['tickets'],
@@ -26,6 +27,7 @@ export const listStatusesRoute = createRoute({
 });
 
 export const createStatusRoute = createRoute({
+  operationId: 'createStatus',
   method: 'post',
   path: `${API_PREFIX}/statuses`,
   tags: ['tickets'],
@@ -35,6 +37,7 @@ export const createStatusRoute = createRoute({
 });
 
 export const updateStatusRoute = createRoute({
+  operationId: 'updateStatus',
   method: 'patch',
   path: `${API_PREFIX}/statuses/{id}`,
   tags: ['tickets'],
@@ -49,6 +52,7 @@ export const updateStatusRoute = createRoute({
 });
 
 export const deleteStatusRoute = createRoute({
+  operationId: 'deleteStatus',
   method: 'delete',
   path: `${API_PREFIX}/statuses/{id}`,
   tags: ['tickets'],
@@ -61,6 +65,7 @@ export const deleteStatusRoute = createRoute({
 /* ───────────── Labels ───────────── */
 
 export const listLabelsRoute = createRoute({
+  operationId: 'listLabels',
   method: 'get',
   path: `${API_PREFIX}/projects/{projectId}/labels`,
   tags: ['tickets'],
@@ -70,6 +75,7 @@ export const listLabelsRoute = createRoute({
 });
 
 export const createLabelRoute = createRoute({
+  operationId: 'createLabel',
   method: 'post',
   path: `${API_PREFIX}/projects/{projectId}/labels`,
   tags: ['tickets'],
@@ -84,6 +90,7 @@ export const createLabelRoute = createRoute({
 });
 
 export const updateLabelRoute = createRoute({
+  operationId: 'updateLabel',
   method: 'patch',
   path: `${API_PREFIX}/labels/{id}`,
   tags: ['tickets'],
@@ -98,6 +105,7 @@ export const updateLabelRoute = createRoute({
 });
 
 export const deleteLabelRoute = createRoute({
+  operationId: 'deleteLabel',
   method: 'delete',
   path: `${API_PREFIX}/labels/{id}`,
   tags: ['tickets'],
@@ -109,6 +117,7 @@ export const deleteLabelRoute = createRoute({
 /* ───────────── Tickets ───────────── */
 
 export const listTicketsRoute = createRoute({
+  operationId: 'listTickets',
   method: 'get',
   path: `${API_PREFIX}/projects/{projectId}/tickets`,
   tags: ['tickets'],
@@ -118,6 +127,7 @@ export const listTicketsRoute = createRoute({
 });
 
 export const createTicketRoute = createRoute({
+  operationId: 'createTicket',
   method: 'post',
   path: `${API_PREFIX}/projects/{projectId}/tickets`,
   tags: ['tickets'],
@@ -132,6 +142,7 @@ export const createTicketRoute = createRoute({
 });
 
 export const getTicketRoute = createRoute({
+  operationId: 'getTicket',
   method: 'get',
   path: `${API_PREFIX}/tickets/{id}`,
   tags: ['tickets'],
@@ -141,6 +152,7 @@ export const getTicketRoute = createRoute({
 });
 
 export const updateTicketRoute = createRoute({
+  operationId: 'updateTicket',
   method: 'patch',
   path: `${API_PREFIX}/tickets/{id}`,
   tags: ['tickets'],
@@ -155,6 +167,7 @@ export const updateTicketRoute = createRoute({
 });
 
 export const deleteTicketRoute = createRoute({
+  operationId: 'deleteTicket',
   method: 'delete',
   path: `${API_PREFIX}/tickets/{id}`,
   tags: ['tickets'],
@@ -164,6 +177,7 @@ export const deleteTicketRoute = createRoute({
 });
 
 export const moveTicketRoute = createRoute({
+  operationId: 'moveTicket',
   method: 'post',
   path: `${API_PREFIX}/tickets/{id}/move`,
   tags: ['tickets'],
