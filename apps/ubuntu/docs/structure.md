@@ -1,12 +1,13 @@
 # Organisation du code
 
-> La coque (fenêtre, barre latérale, en-tête, navigation, préférences) fonctionne. Les pages sont statiques ou en attente. Les dossiers `services/` et `api/` sont prévus mais pas encore créés.
+> La coque (fenêtre, barre latérale, en-tête, navigation, préférences) fonctionne. Les pages sont statiques ou en attente. Le client de l'API est généré dans `api/`, mais rien ne l'appelle encore : `services/` reste à créer.
 
 ## Arborescence
 
 ```
 apps/ubuntu/
 ├── Cargo.toml
+├── openapi-to-rust.toml          # Configuration de la génération du client de l'API
 ├── build.rs                      # Génère la CSS depuis les tokens, compile gabarits et ressources
 ├── data/                         # Tout ce qui n'est pas du code
 │   ├── resources.gresource.xml   # Liste de ce qui est embarqué dans le binaire
@@ -31,7 +32,7 @@ apps/ubuntu/
 │   ├── pages/                    # Un dossier par écran : tickets, settings, placeholder (page d'attente)
 │   ├── models/                   # Objets de données affichés : Project, plus tard Ticket
 │   ├── services/                 # (à venir) Session, synchronisation, stockage du jeton
-│   └── api/                      # (à venir) Client HTTP généré depuis le contrat OpenAPI
+│   └── api/                      # Client HTTP généré depuis le contrat OpenAPI : ne pas modifier
 └── docs/
 ```
 
@@ -127,6 +128,26 @@ Règles (pas encore vérifiées par un outil) :
 - `ui/` ne connaît ni le métier ni l'API : un composant du design system reçoit des valeurs, pas un ticket.
 - Un widget n'appelle jamais `api/` directement : il passe par `services/`.
 - Les types générés de l'API ne sortent pas de `services/` : les widgets ne voient que `models/`.
+
+## Client de l'API
+
+`src/api/` est généré par openapi-to-rust depuis `packages/shared/openapi.yaml` ([décision 0005](decisions/0005-client-api-openapi-to-rust.md)). Il est commité, et jamais modifié à la main.
+
+| Fichier              | Contenu                                                                      |
+| -------------------- | ---------------------------------------------------------------------------- |
+| `types.rs`           | Les schémas du contrat : `Ticket`, `TicketUpdate`, `Project`…                |
+| `client.rs`          | `HttpClient`, une méthode par route (`list_projects`), et les types d'erreur |
+| `REQUIRED_DEPS.toml` | Les dépendances dont ce code a besoin, à reporter dans `Cargo.toml`          |
+
+Après une modification du contrat (`pnpm generate` à la racine), depuis `apps/ubuntu` :
+
+```bash
+openapi-to-rust generate
+```
+
+Si `REQUIRED_DEPS.toml` a changé, reporter ses lignes dans `Cargo.toml`.
+
+Dans un corps de mise à jour, un champ `Option<Option<T>>` a trois états : `None` ne touche pas au champ, `Some(None)` le vide, `Some(Some(v))` le remplace.
 
 ## Gabarits et style
 

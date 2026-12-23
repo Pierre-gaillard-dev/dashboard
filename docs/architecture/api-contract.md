@@ -54,4 +54,4 @@ L'API expose `/docs` (Scalar) et `/openapi.json`, **activés par défaut hors pr
 
 ## À définir
 
-- L'outil de génération des clients Kotlin et Ubuntu.
+- L'outil de génération du client Kotlin. Celui de l'app Ubuntu est choisi : [décision 0005 de l'app](../../apps/ubuntu/docs/decisions/0005-client-api-openapi-to-rust.md).

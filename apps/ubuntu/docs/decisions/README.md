@@ -8,3 +8,4 @@ Les décisions propres à `apps/ubuntu`. Les décisions transverses sont dans [d
 | [0002](0002-gtk4-libadwaita-rust.md)                         | GTK 4, libadwaita et Rust                          | Accepté |
 | [0003](0003-widgets-gobject-sans-relm4.md)                   | Widgets en sous-classes GObject, sans Relm4        | Accepté |
 | [0004](0004-navigation-par-actions-preferences-gsettings.md) | Navigation par actions, préférences dans GSettings | Accepté |
+| [0005](0005-client-api-openapi-to-rust.md)                   | Client de l'API généré par openapi-to-rust         | Accepté |

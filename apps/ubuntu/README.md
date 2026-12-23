@@ -34,11 +34,27 @@ Pour essayer sans modifier ses propres préférences : `GSETTINGS_BACKEND=memory
 
 Avant de rendre la main : `cargo fmt`, `cargo clippy`, `cargo test` et `blueprint-compiler format src`.
 
+### Client de l'API
+
+`src/api/` est généré depuis le contrat OpenAPI, et commité : compiler l'app ne demande rien de plus. Pour le régénérer après une modification du contrat, installer l'outil une fois :
+
+```bash
+cargo install --locked openapi-to-rust@0.26.0
+```
+
+Puis, depuis `apps/ubuntu` :
+
+```bash
+openapi-to-rust generate
+```
+
+`openapi-to-rust generate --check` échoue si `src/api/` n'est plus à jour. Détails : [structure.md](docs/structure.md#client-de-lapi).
+
 ## État
 
 La coque fonctionne : navigation entre les pages, barre latérale repliable, page Paramètres, préférences retenues d'un lancement à l'autre.
 
-Rien n'est encore branché à l'API. Les projets et le nom du compte viennent de [src/demo.rs](src/demo.rs), le tableau de la page Tickets est statique, et les autres pages sont des pages d'attente. Les boutons dont la fonction n'existe pas encore (nouveau ticket, recherche, notifications) sont inactifs.
+Rien n'est encore branché à l'API : son client est généré dans `src/api/`, mais aucun écran ne l'appelle. Les projets et le nom du compte viennent de [src/demo.rs](src/demo.rs), le tableau de la page Tickets est statique, et les autres pages sont des pages d'attente. La barre latérale suit encore l'ancienne navigation, à remplacer par celle de la [décision 0006](docs/decisions/0006-navigation-par-projet.md). Les boutons dont la fonction n'existe pas encore (nouveau ticket, recherche, notifications) sont inactifs.
 
 ## Documentation
 
@@ -52,4 +68,4 @@ Rien n'est encore branché à l'API. Les projets et le nom du compte viennent de
 
 ## À définir
 
-État des données, génération du client API, stockage du jeton, écran Diagrammes, tests, packaging et distribution : voir [stack.md](docs/stack.md#à-définir).
+État des données, appels à l'API depuis GTK, stockage du jeton, écran Diagrammes, tests, packaging et distribution : voir [stack.md](docs/stack.md#à-définir).
