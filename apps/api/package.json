@@ -37,6 +37,7 @@
     "test:watch": "vitest",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node --env-file-if-exists=../../.env.dev --import tsx scripts/migrate.ts",
-    "db:dbml": "tsx scripts/generate-dbml.ts"
+    "db:dbml": "tsx scripts/generate-dbml.ts",
+    "db:seed": "node --env-file-if-exists=../../.env.dev --import tsx scripts/seed-dev.ts"
   }
 }

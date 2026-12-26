@@ -24,6 +24,14 @@ pnpm --filter @dashboard/api dev                               # API en watch (t
 | `db:generate`         | Génère une migration depuis le schéma Drizzle                |
 | `db:migrate`          | Applique les migrations sans démarrer l'API                  |
 | `db:dbml`             | Régénère `docs/database/schema.dbml`                         |
+| `db:seed`             | Remplit une base **locale** de données de démonstration      |
+
+## Données de démonstration
+
+`db:seed` crée trois projets (« Dashboard Overkill », « Portfolio », « Éditeur de diagrammes ») avec leurs labels, leurs tickets, des sous-tickets, des tickets terminés et archivés. Le script ([scripts/seed-dev.ts](../scripts/seed-dev.ts)) passe par les fonctions d'accès aux données de l'API.
+
+- Il refuse un hôte autre que `localhost`, et refuse de recréer des projets déjà présents.
+- `db:seed --reset` supprime ces trois projets (tickets et labels compris) puis les recrée. Les autres projets ne sont pas touchés.
 
 ## Tests
 
