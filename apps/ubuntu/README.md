@@ -63,6 +63,7 @@ Rien n'est encore branché à l'API : son client est généré dans `src/api/`, 
 | [stack.md](docs/stack.md)                     | Toolkit, langage, style, build, et ce qui reste à définir                                          |
 | [structure.md](docs/structure.md)             | Arborescence, découpage d'un widget, couches, style et repères GTK                                 |
 | [design-system.md](docs/design-system.md)     | Direction artistique « verre spatial » : fenêtre, thèmes, tokens, états et composants              |
+| [connexion.md](docs/connexion.md)             | Écrans de bienvenue et de connexion : parcours, textes, erreurs                                    |
 | [design-tokens.json](docs/design-tokens.json) | Les tokens (couleurs clair et nuit, typographie, espacements, rayons, ombres, flous), qui font foi |
 | [decisions/](docs/decisions/README.md)        | Décisions propres à l'app                                                                          |
 

@@ -6,7 +6,7 @@ Référence visuelle (artefacts privés) : le [design system](https://claude.ai/
 
 ## Écrans
 
-La fenêtre assemblée avec les tokens et composants ci-dessous. Le tableau Kanban sert d'exemple de contenu : sa mise en page détaillée reste à concevoir.
+La fenêtre assemblée avec les tokens et composants ci-dessous. Le tableau Kanban sert d'exemple de contenu : sa mise en page détaillée reste à concevoir. Les écrans de bienvenue et de connexion sont décrits dans [connexion.md](connexion.md).
 
 ![Écran Tickets en thème clair : barre latérale en verre, en-tête avec recherche et bouton « + Ticket », tableau Kanban en trois colonnes](images/ecran-tickets-clair.png)
 
@@ -214,7 +214,7 @@ Le détail de chaque composant (anatomie, états, règles d'usage) est dans l'ar
 
 ## Ton
 
-Français, casse de phrase, pas de point d'exclamation ni d'emoji. Boutons à l'infinitif ou en nom court (« Exporter », « Réessayer »). Les erreurs disent quoi faire (« Le projet ne peut pas être publié sans meta title. »).
+Français, casse de phrase, pas de point d'exclamation ni d'emoji. Jamais de « tu » ni de « vous » : les textes se passent de pronom (« Projets, tickets et diagrammes, réunis au même endroit »). Boutons à l'infinitif ou en nom court (« Exporter », « Réessayer »). Les erreurs disent quoi faire (« Le projet ne peut pas être publié sans meta title. »).
 
 ## Icônes et décor
 
