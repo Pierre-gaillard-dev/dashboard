@@ -5,6 +5,9 @@
 //! 3. les gabarits Blueprint (`src/**/*.blp`), compilés en XML GTK ;
 //! 4. le tout, empaqueté selon `data/resources.gresource.xml` ;
 //! 5. le schéma des préférences (`data/*.gschema.xml`), compilé pour GSettings.
+//!
+//! Il transmet aussi au compilateur les réglages de `.env` (adresse de l'API,
+//! client Google).
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -20,6 +23,8 @@ fn main() {
     println!("cargo:rerun-if-changed=src");
 
     let out = PathBuf::from(env::var("OUT_DIR").expect("OUT_DIR est défini par Cargo"));
+
+    embed_configuration();
 
     let tokens: Value =
         serde_json::from_str(&read(Path::new(TOKENS))).expect("tokens JSON valides");
@@ -147,6 +152,37 @@ fn compile_blueprints(target: &Path) {
             String::from_utf8_lossy(&output.stdout),
             String::from_utf8_lossy(&output.stderr),
         );
+    }
+}
+
+/// Les réglages lus à la compilation par `src/config.rs`.
+const CONFIGURATION: [&str; 3] = [
+    "OVERKILL_API_URL",
+    "OVERKILL_GOOGLE_CLIENT_ID",
+    "OVERKILL_GOOGLE_CLIENT_SECRET",
+];
+
+/// Passe au compilateur les réglages de `.env` (ignoré par git). Une variable
+/// d'environnement déjà définie l'emporte sur le fichier.
+fn embed_configuration() {
+    for key in CONFIGURATION {
+        println!("cargo:rerun-if-env-changed={key}");
+    }
+    let file = Path::new(".env");
+    // Un fichier absent ne se surveille pas : Cargo relancerait ce script à chaque build.
+    if !file.exists() {
+        return;
+    }
+    println!("cargo:rerun-if-changed=.env");
+
+    for line in read(file).lines() {
+        let Some((key, value)) = line.split_once('=') else {
+            continue;
+        };
+        let (key, value) = (key.trim(), value.trim().trim_matches('"'));
+        if CONFIGURATION.contains(&key) && !value.is_empty() && env::var_os(key).is_none() {
+            println!("cargo:rustc-env={key}={value}");
+        }
     }
 }
 
