@@ -229,6 +229,8 @@ Conventions de style :
 - **`hexpand` remonte aux parents.** Un libellé extensible rend extensibles tous ses conteneurs. Pour garder une largeur fixe (barre latérale, pilule de recherche), poser `hexpand: false` sur le conteneur.
 - **Un libellé tronqué garde sa largeur naturelle.** Avec `ellipsize`, ajouter `max-width-chars: 1` quand c'est le parent qui doit fixer la largeur.
 - **`:focus-visible` remonte aux parents.** Après une touche du clavier, GTK pose cet état sur l'élément actif et sur tous ses conteneurs. Un style de focus s'écrit donc `:focus:focus-visible`, sinon chaque conteneur a son anneau. Un champ fait exception : le focus est sur son texte, et l'anneau se dessine sur le champ avec `:focus-within` (`data/style/base.css`).
+- **Un menu (`Popover`) est une autre surface.** Il ne peut pas flouter la fenêtre derrière lui (`backdrop-filter` ne voit que sa propre surface) et ne reprend pas la police de la fenêtre. `data/style/menu.css` lui donne un fond opaque et la police de l'app. Une surface flottante en vrai verre doit être dessinée dans la fenêtre, comme le toast ou une `Adw.Dialog`.
+- **L'accent de libadwaita est celui du système.** Il colore la sélection de texte, le curseur et le contour des champs : `data/style/base.css` le remplace par l'accent de l'app.
 - **Le nom CSS d'un widget GTK n'est pas toujours son nom de classe.** `GtkCenterBox` s'appelle `box` en CSS : en cas de doute, lui donner une classe.
 
 ## À définir

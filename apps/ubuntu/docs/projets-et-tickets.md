@@ -46,6 +46,15 @@ Les « features » sont les labels du projet ([données](../../../docs/database/
 - Statut, priorité, feature et date de début, puis la description et les sous-tickets.
 - Le ticket choisi garde son fond de sélection dans la liste.
 
+Un ticket se modifie **sur place**, là où chaque valeur est affichée (proposition U1 du canevas, retenue contre un mode édition et une modale) :
+
+| Valeur            | Geste                                                                                          |
+| ----------------- | ---------------------------------------------------------------------------------------------- |
+| Titre             | Un clic le remplace par un champ. Entrée valide, Échap annule                                  |
+| Description       | Un clic la remplace par une zone de texte. « Enregistrer » ou Ctrl Entrée valide, Échap annule |
+| Priorité, feature | Un menu sous la valeur, avec une coche sur la valeur du ticket. « Aucune » retire la feature   |
+| Statut            | Un clic passe de « À faire » à « En cours », ou l'inverse                                      |
+
 ## Terminés et archivés
 
 ![Modale « Terminés et archivés » au-dessus de l'onglet Tickets : onglets Terminés et Archivés, recherche, tickets groupés par mois](images/ecran-tickets-termines.png)
@@ -75,7 +84,7 @@ _Modale ouverte depuis le bouton « Terminés »._
 | `models/`                   | `Project`, `Ticket` : ce que les widgets affichent, sans type de l'API                   |
 | `pages/projects/`           | La liste des projets                                                                     |
 | `pages/project/`            | La page d'un projet : titre, onglets, bouton « Terminés »                                |
-| `pages/project/tickets/`    | L'onglet Tickets : liste, détail, glisser-déposer, toast                                 |
+| `pages/project/tickets/`    | L'onglet Tickets : liste, détail modifiable sur place, glisser-déposer, toast            |
 | `pages/project/ticket_row/` | Une ligne de la liste, et la ligne d'un sous-ticket                                      |
 | `pages/project/history/`    | La fenêtre « Terminés et archivés »                                                      |
 | `pages/project/infos/`      | L'onglet Infos                                                                           |
@@ -92,8 +101,10 @@ Ce que le code fait autrement que les maquettes, ou ne fait pas encore :
 
 - **Couleur d'un projet** : elle n'est pas dans le contrat. L'app la déduit du rang du projet dans la liste (bleu, cuivre, sarcelle).
 - **Nouveau ticket** : le bouton « + » ouvre un champ de titre dans la section. Entrée crée le ticket, Échap ou un champ vide annule. Il en va de même pour un sous-ticket.
-- **Détail en lecture seule** : le titre, la description, la priorité et la feature ne se modifient pas encore, leur édition n'est pas dessinée. Seuls le statut, l'archivage et les sous-tickets changent.
-- **Description** : affichée en texte brut, le Markdown n'est pas rendu.
+- **Titre quitté sans valider** : le champ se referme si le titre n'a pas changé, et reste ouvert sinon. Rien n'est perdu ni enregistré en silence. Changer de ticket abandonne une modification en cours.
+- **Feature d'un ticket à plusieurs étiquettes** : le menu remplace l'étiquette affichée et garde les autres.
+- **Menus** : un menu GTK a sa propre surface et ne peut pas flouter la fenêtre derrière lui. Les menus (priorité, feature, changement de projet) posent donc le verre sur un fond opaque, au lieu du verre limpide du [design system](design-system.md).
+- **Description** : affichée et saisie en texte brut, le Markdown n'est pas rendu.
 - **Sous-tickets** : un seul niveau est affiché.
 - **Date d'un ticket archivé** : celle de sa dernière modification, l'API ne date pas l'archivage.
 - **Infos** : rien ne se modifie. « Modifier » n'existe pas et « Visible en ligne » est inactif.
@@ -104,7 +115,8 @@ Captures avec les données de démonstration de l'API ([development.md](../../ap
 ## À définir
 
 - **Infos, Diagrammes et liste des projets** : comparer plusieurs propositions.
-- **Édition d'un ticket** : titre, description, priorité, feature.
+- **Menus en verre** : garder le fond opaque, ou dessiner les menus dans la fenêtre pour retrouver le flou.
+- **Description en Markdown** : rendu, et aide à la saisie.
 - **Rafraîchissement** : quand relire les tickets d'un projet resté ouvert.
 - **Onglet ouvert par défaut** : les maquettes ouvrent un projet sur Tickets.
 - **Ticket avec plusieurs labels** : la ligne n'en montre qu'un.
