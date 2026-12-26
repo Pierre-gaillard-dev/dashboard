@@ -17,6 +17,47 @@ app-header .breadcrumb .current {
   font-weight: 600;
 }
 
+/* Maillons cliquables : « Projets », puis le projet ouvert et son menu. */
+app-header .breadcrumb .crumb,
+app-header .breadcrumb .crumb > button {
+  min-height: 28px;
+  min-width: 0;
+  padding: 0 var(--space-6);
+  border: none;
+  border-radius: var(--radius-item);
+  background: none;
+  box-shadow: none;
+  font-size: 13px;
+}
+
+app-header .breadcrumb menubutton.crumb {
+  padding: 0;
+}
+
+app-header .breadcrumb button.crumb {
+  color: var(--fg-muted);
+  font-weight: 400;
+}
+
+app-header .breadcrumb menubutton.crumb > button {
+  color: var(--fg);
+  font-weight: 600;
+}
+
+app-header .breadcrumb button.crumb:hover,
+app-header .breadcrumb menubutton.crumb > button:hover,
+app-header .breadcrumb menubutton.crumb > button:checked {
+  background-color: var(--accent-hover-bg);
+}
+
+app-header .breadcrumb menubutton.crumb box {
+  border-spacing: var(--space-4);
+}
+
+app-header .breadcrumb menubutton.crumb image {
+  -gtk-icon-size: 12px;
+}
+
 /* Pilule de recherche : un bouton qui ouvrira la palette Ctrl K. */
 app-header button.search {
   min-width: 304px;

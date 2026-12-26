@@ -29,26 +29,68 @@ template $OverkillHeader: Adw.Bin {
           ]
         }
 
+        // Fil d'Ariane : le titre de la page, ou « Projets / nom du projet ».
         Box {
           styles [
             "breadcrumb",
           ]
 
-          Label {
-            label: "Overkill";
-          }
-
-          Label {
-            label: "/";
-            accessible-role: presentation;
-          }
-
-          Label {
+          Label page_label {
             label: bind template.page-title;
 
             styles [
               "current",
             ]
+          }
+
+          Button projects_link {
+            label: "Projets";
+            visible: false;
+            action-name: "win.navigate";
+            action-target: "'projects'";
+
+            styles [
+              "crumb",
+            ]
+          }
+
+          Label slash {
+            label: "/";
+            visible: false;
+            accessible-role: presentation;
+          }
+
+          MenuButton switch {
+            visible: false;
+            tooltip-text: "Changer de projet";
+
+            styles [
+              "crumb",
+              "current",
+            ]
+
+            child: Box {
+              Label {
+                label: bind template.project-name;
+              }
+
+              Image {
+                icon-name: "ph-caret-down-symbolic";
+              }
+            };
+
+            popover: Popover {
+              has-arrow: false;
+              halign: start;
+
+              styles [
+                "menu",
+              ]
+
+              child: Box switch_list {
+                orientation: vertical;
+              };
+            };
           }
         }
       };
@@ -142,7 +184,7 @@ template $OverkillHeader: Adw.Bin {
             }
 
             Label {
-              label: "Ticket";
+              label: bind template.new-label;
             }
           };
         }
