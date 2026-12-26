@@ -6,11 +6,15 @@ use gtk::{gdk, gio, glib, graphene};
 
 use crate::application::Application;
 use crate::demo;
-use crate::models::Project;
 use crate::navigation::Route;
 use crate::pages::onboarding::Onboarding;
 use crate::pages::placeholder::PlaceholderPage;
+use crate::pages::project::ProjectPage;
+use crate::pages::projects::ProjectsPage;
 use crate::pages::settings::SettingsPage;
+use crate::services::board::Board;
+use crate::services::projects::Projects;
+use crate::services::session::SessionState;
 use crate::shell::header::Header;
 use crate::shell::sidebar::Sidebar;
 use crate::tokens;
@@ -33,9 +37,10 @@ pub struct Window {
     theme_fade: OnceCell<adw::TimedAnimation>,
 
     settings: OnceCell<gio::Settings>,
-    projects: OnceCell<gio::ListStore>,
+    projects: OnceCell<Projects>,
     /// La page partagée par tous les projets.
-    project_page: OnceCell<PlaceholderPage>,
+    project_page: OnceCell<ProjectPage>,
+    new_ticket: OnceCell<gio::SimpleAction>,
 }
 
 #[glib::object_subclass]
@@ -94,13 +99,46 @@ impl Window {
         ));
         self.show_root(false);
 
-        self.add_pages();
-
-        let projects = gio::ListStore::new::<Project>();
-        projects.extend_from_slice(&demo::projects());
+        let session = app.session();
+        let projects = Projects::new(session);
+        self.add_pages(&projects, &Board::new(session));
+        self.header.bind_projects(projects.list());
         self.sidebar.set_account_name(demo::ACCOUNT_NAME);
-        self.projects
-            .set(projects)
+
+        // Les projets sont lus dès que la session est ouverte, et oubliés
+        // quand elle se ferme.
+        let follow_session = glib::clone!(
+            #[weak]
+            projects,
+            move |session: &crate::services::session::Session| {
+                if session.state() == SessionState::SignedIn {
+                    glib::spawn_future_local(async move { projects.load().await });
+                } else {
+                    projects.clear();
+                }
+            }
+        );
+        follow_session(session);
+        session.connect_state_notify(follow_session);
+        if self.projects.set(projects).is_err() {
+            unreachable!("la fenêtre n'est configurée qu'une fois");
+        }
+
+        // Le bouton primaire de l'en-tête : un ticket, dans l'onglet Tickets
+        // d'un projet seulement.
+        let new_ticket = gio::SimpleAction::new("new-ticket", None);
+        new_ticket.connect_activate(glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
+            move |_, _| {
+                if let Some(page) = imp.project_page.get() {
+                    page.start_new_ticket();
+                }
+            }
+        ));
+        obj.add_action(&new_ticket);
+        self.new_ticket
+            .set(new_ticket)
             .expect("la fenêtre n'est configurée qu'une fois");
 
         // La préférence pilote la propriété de la barre latérale et s'expose
@@ -133,7 +171,7 @@ impl Window {
 
     /// Une page par route. Tant qu'un écran n'est pas construit, une page
     /// d'attente tient sa place : la remplacer ici suffira.
-    fn add_pages(&self) {
+    fn add_pages(&self, projects: &Projects, board: &Board) {
         let waiting = |route: Route, description: &str| {
             let page = PlaceholderPage::new("Overkill", route.title(), description);
             self.stack.add_named(&page, Some(route.page()));
@@ -143,17 +181,22 @@ impl Window {
             Route::Home,
             "Vue d'ensemble des projets et des tickets en cours.",
         );
-        waiting(Route::Projects, "Tous les projets, et leurs tickets.");
         waiting(Route::Activity, "Ce qui a changé récemment.");
+        self.stack
+            .add_named(&ProjectsPage::new(projects), Some(Route::Projects.page()));
         self.stack
             .add_named(&SettingsPage::default(), Some(Route::Settings.page()));
 
-        let project_page =
-            PlaceholderPage::new("Projet", "", "Infos, tickets et diagrammes du projet.");
+        let project_page = ProjectPage::new(projects, board);
+        project_page.connect_tab_notify(glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
+            move |_| imp.update_new_button()
+        ));
         self.stack.add_named(&project_page, Some("project"));
-        self.project_page
-            .set(project_page)
-            .expect("les pages ne sont ajoutées qu'une fois");
+        if self.project_page.set(project_page).is_err() {
+            unreachable!("les pages ne sont ajoutées qu'une fois");
+        }
     }
 
     /// Montre l'app si la session est ouverte, sinon la bienvenue et la connexion.
@@ -179,23 +222,47 @@ impl Window {
 
     /// Affiche une route. Renvoie `false` si elle désigne un projet inconnu.
     fn show(&self, route: &Route) -> bool {
-        let title = match route {
+        let project = match route {
             Route::Project(id) => {
-                let Some(project) = self.project(id) else {
+                let Some(project) = self.projects.get().and_then(|all| all.find(id)) else {
                     return false;
                 };
                 if let Some(page) = self.project_page.get() {
-                    page.set_title(project.name());
+                    page.open(&project);
                 }
-                project.name()
+                Some(project)
             }
-            fixed => fixed.title().to_owned(),
+            Route::Projects => {
+                // La liste relit ses compteurs : des tickets ont pu changer.
+                if let Some(projects) = self.projects.get().cloned() {
+                    glib::spawn_future_local(async move { projects.load().await });
+                }
+                None
+            }
+            _ => None,
         };
 
         self.stack.set_visible_child_name(route.page());
-        self.header.set_page_title(title);
+        self.header.set_page_title(route.title());
+        self.header.show_project(project.as_ref());
         self.sidebar.set_route(route.path());
+        self.update_new_button();
         true
+    }
+
+    /// Le bouton primaire de l'en-tête crée ce que la page affichée contient.
+    fn update_new_button(&self) {
+        let page = self.stack.visible_child_name();
+        let tab = self.project_page.get().map(ProjectPage::tab);
+        let (label, tickets) = match (page.as_deref(), tab.as_deref()) {
+            (Some("project"), Some("diagrams")) => ("Diagramme", false),
+            (Some("project"), tab) => ("Ticket", tab == Some("tickets")),
+            _ => ("Projet", false),
+        };
+        self.header.set_new_label(label);
+        if let Some(action) = self.new_ticket.get() {
+            action.set_enabled(tickets);
+        }
     }
 
     /// Rend la fenêtre telle qu'elle est dans une image, pose cette image
@@ -254,14 +321,6 @@ impl Window {
             }
         ));
         fade
-    }
-
-    fn project(&self, id: &str) -> Option<Project> {
-        self.projects
-            .get()?
-            .iter::<Project>()
-            .flatten()
-            .find(|project| project.id() == id)
     }
 
     fn save_size(&self) {
