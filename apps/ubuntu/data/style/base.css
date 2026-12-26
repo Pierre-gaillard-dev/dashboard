@@ -24,6 +24,14 @@ window.overkill {
 
 /* GTK pose :focus-visible sur l'élément actif et sur tous ses conteneurs :
    sans :focus, chacun d'eux aurait son anneau. */
+/* L'accent de libadwaita suit celui de l'app et non celui du système : il
+   colore la sélection de texte, le curseur et les contours des champs. */
+:root {
+  --accent-bg-color: var(--accent);
+  --accent-fg-color: var(--on-accent);
+  --accent-color: var(--accent-text);
+}
+
 *:focus:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
