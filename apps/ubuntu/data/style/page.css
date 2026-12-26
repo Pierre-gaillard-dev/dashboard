@@ -24,3 +24,8 @@
   border-spacing: var(--space-16);
   background-color: var(--neutral-soft);
 }
+
+/* Message centré d'une page : rien à montrer, ou un chargement qui a échoué. */
+.page-message {
+  border-spacing: var(--space-16);
+}

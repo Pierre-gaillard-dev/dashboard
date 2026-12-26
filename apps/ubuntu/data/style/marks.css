@@ -71,3 +71,31 @@
   background-color: var(--success-soft);
   color: var(--success);
 }
+
+/* Fond de la couverture d'un projet, derrière sa planète. Comme pour les
+   planètes, ces dégradés ne sont pas encore des tokens. */
+.cover-blue {
+  background-image: linear-gradient(150deg, #e3eafb, #c9d5f4);
+}
+
+.cover-copper {
+  background-image: linear-gradient(150deg, #fbeae2, #f3d2c4);
+}
+
+.cover-teal {
+  background-image: linear-gradient(150deg, #dff4ec, #c4e8da);
+}
+
+@media (prefers-color-scheme: dark) {
+  .cover-blue {
+    background-image: linear-gradient(150deg, #18224a, #0e1430);
+  }
+
+  .cover-copper {
+    background-image: linear-gradient(150deg, #3a2130, #1a1026);
+  }
+
+  .cover-teal {
+    background-image: linear-gradient(150deg, #12363a, #0b1a28);
+  }
+}
