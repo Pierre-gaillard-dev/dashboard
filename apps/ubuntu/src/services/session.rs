@@ -71,7 +71,7 @@ impl From<&GoogleError> for SessionFailure {
 }
 
 /// Ouvre une adresse dans le navigateur.
-type Browser = Box<dyn Fn(&str)>;
+pub(crate) type Browser = Box<dyn Fn(&str)>;
 
 /// Ce dont la session a besoin pour parler à l'extérieur.
 struct Backend {
@@ -380,7 +380,7 @@ where
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use std::time::Duration;
 
     use serde_json::json;
@@ -389,7 +389,7 @@ mod tests {
 
     use super::*;
     use crate::services::token_store::TokenStore;
-    use crate::services::token_store::tests::MemoryStore;
+    pub use crate::services::token_store::tests::MemoryStore;
 
     const CLIENT: GoogleClient = GoogleClient {
         id: "client-de-test",
@@ -405,8 +405,25 @@ mod tests {
             .expect("la boucle est libre")
     }
 
+    /// Prépare un test de widget : attend `future` sur un autre fil. Un faux
+    /// serveur ne démarre pas, et ne s'arrête pas, depuis une boucle GLib.
+    pub fn prepare<F>(future: F) -> F::Output
+    where
+        F: Future + Send,
+        F::Output: Send,
+    {
+        std::thread::scope(|scope| scope.spawn(|| runtime::block_on(future)).join())
+            .expect("la préparation du test aboutit")
+    }
+
+    /// Fait tourner un test de widget sur la boucle GLib par défaut, celle de GTK.
+    pub fn on_gtk_loop<F: Future>(test: F) -> F::Output {
+        let _tokio = runtime::enter();
+        glib::MainContext::default().block_on(test)
+    }
+
     /// Un faux serveur qui tient les rôles de l'API et de Google.
-    async fn server() -> MockServer {
+    pub async fn server() -> MockServer {
         let server = MockServer::start().await;
         let now = chrono::Utc::now();
         let tokens = json!({
@@ -443,7 +460,7 @@ mod tests {
         server
     }
 
-    fn session(api_url: String, store: MemoryStore, browser: Option<Browser>) -> Session {
+    pub fn session(api_url: String, store: MemoryStore, browser: Option<Browser>) -> Session {
         Session::with_backend(Backend {
             endpoints: Endpoints {
                 authorization: format!("{api_url}/auth"),
@@ -457,7 +474,7 @@ mod tests {
 
     /// Un navigateur où l'utilisateur accepte aussitôt : il appelle l'adresse
     /// de retour avec le `state` de la demande.
-    fn consenting_browser() -> Option<Browser> {
+    pub fn consenting_browser() -> Option<Browser> {
         Some(Box::new(|authorization_url| {
             let url = url::Url::parse(authorization_url).unwrap();
             let param = |name: &str| {
@@ -674,19 +691,22 @@ mod tests {
         });
     }
 
+    /// Un faux serveur où la session enregistrée n'est plus acceptée.
+    pub async fn refusing_server() -> MockServer {
+        let api = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/v1/auth/refresh"))
+            .respond_with(ResponseTemplate::new(401).set_body_json(
+                json!({ "error": { "code": "unauthorized", "message": "Non connecté" } }),
+            ))
+            .mount(&api)
+            .await;
+        api
+    }
+
     #[test]
     fn a_stored_session_the_api_refuses_is_reported_as_expired() {
-        let api = runtime::block_on(async {
-            let api = MockServer::start().await;
-            Mock::given(method("POST"))
-                .and(path("/v1/auth/refresh"))
-                .respond_with(ResponseTemplate::new(401).set_body_json(
-                    json!({ "error": { "code": "unauthorized", "message": "Non connecté" } }),
-                ))
-                .mount(&api)
-                .await;
-            api
-        });
+        let api = runtime::block_on(refusing_server());
         on_main_loop(|| async {
             let session = session(api.uri(), MemoryStore::holding("renouv-1"), None);
 

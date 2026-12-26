@@ -400,3 +400,145 @@ impl Onboarding {
 fn svg(path: &str) -> gtk::Svg {
     gtk::Svg::from_resource(&format!("{RESOURCES}/{path}"))
 }
+
+/// L'écran piloté par une vraie session, branchée sur un faux serveur. Ces
+/// tests créent des widgets : il leur faut un écran.
+#[cfg(test)]
+mod tests {
+    use std::rc::Rc;
+    use std::sync::Once;
+    use std::time::Instant;
+
+    use super::*;
+    use crate::services::session::SessionFailure;
+    use crate::services::session::tests::{
+        MemoryStore, consenting_browser, on_gtk_loop, prepare, refusing_server, server, session,
+    };
+    use crate::settings;
+
+    fn screen(session: &Session, settings: &gio::Settings) -> super::super::Onboarding {
+        static RESOURCES: Once = Once::new();
+        adw::init().expect("un écran est disponible");
+        RESOURCES.call_once(|| {
+            gio::resources_register_include!("overkill.gresource")
+                .expect("les ressources sont lisibles");
+        });
+        let screen: super::super::Onboarding = glib::Object::new();
+        screen.setup(session, settings);
+        screen
+    }
+
+    fn step(screen: &super::super::Onboarding) -> Step {
+        screen.imp().step.get().expect("une étape est affichée")
+    }
+
+    #[gtk::test]
+    fn a_first_sign_in_goes_from_the_welcome_to_the_app() {
+        let api = prepare(server());
+        on_gtk_loop(async {
+            let session = session(api.uri(), MemoryStore::default(), consenting_browser());
+            let settings = settings::in_memory();
+            let screen = screen(&session, &settings);
+            let imp = screen.imp();
+            assert_eq!(step(&screen), Step::Starting);
+
+            session.restore().await;
+            assert_eq!(step(&screen), Step::Welcome);
+            assert_eq!(imp.title.label(), "Bienvenue dans Overkill");
+            assert!(imp.steps.is_visible());
+            assert!(!imp.google.is_visible());
+
+            // « Commencer » et le second point passent par cette action.
+            WidgetExt::activate_action(&screen, "onboarding.page", Some(&"sign-in".to_variant()))
+                .expect("l'action de page existe");
+            assert_eq!(step(&screen), Step::SignIn);
+            assert!(settings.boolean("welcome-seen"));
+            assert!(imp.google.is_visible());
+            assert_eq!(imp.google.action_name().as_deref(), Some("app.sign-in"));
+
+            let seen = Rc::new(RefCell::new(Vec::new()));
+            session.connect_signing_in_notify(glib::clone!(
+                #[weak]
+                screen,
+                #[strong]
+                seen,
+                move |_| seen.borrow_mut().push(step(&screen))
+            ));
+            let started = Instant::now();
+            session.sign_in().await;
+            assert_eq!(seen.borrow().first(), Some(&Step::Waiting));
+            assert_eq!(step(&screen), Step::Succeeded);
+            assert_eq!(imp.title.label(), "Connexion réussie");
+            assert!(!screen.done());
+
+            while !screen.done() {
+                assert!(
+                    started.elapsed() < Duration::from_secs(6),
+                    "l'app ne s'ouvre pas"
+                );
+                glib::timeout_future(Duration::from_millis(50)).await;
+            }
+            assert_eq!(step(&screen), Step::Done);
+            assert!(started.elapsed() >= Duration::from_millis(SUCCESS_HOLD_MS));
+        });
+    }
+
+    #[gtk::test]
+    fn a_restored_session_opens_the_app_at_once() {
+        let api = prepare(server());
+        on_gtk_loop(async {
+            let session = session(api.uri(), MemoryStore::holding("renouv-1"), None);
+            let screen = screen(&session, &settings::in_memory());
+
+            session.restore().await;
+            assert_eq!(step(&screen), Step::Done);
+            assert!(screen.done());
+        });
+    }
+
+    #[gtk::test]
+    fn an_expired_session_asks_to_sign_in_again_without_the_welcome() {
+        let api = prepare(refusing_server());
+        on_gtk_loop(async {
+            let session = session(api.uri(), MemoryStore::holding("renouv-1"), None);
+            let screen = screen(&session, &settings::in_memory());
+            let imp = screen.imp();
+
+            session.restore().await;
+            assert_eq!(step(&screen), Step::Failed(SessionFailure::Expired));
+            assert_eq!(imp.title.label(), "Session expirée");
+            assert!(imp.google.is_visible());
+            assert!(!imp.steps.is_visible());
+            assert_eq!(screen.page(), "sign-in");
+        });
+    }
+
+    #[gtk::test]
+    fn an_unreachable_api_at_startup_offers_to_check_again() {
+        on_gtk_loop(async {
+            let session = session(
+                "http://127.0.0.1:9".to_owned(),
+                MemoryStore::holding("renouv-1"),
+                None,
+            );
+            let screen = screen(&session, &settings::in_memory());
+            let imp = screen.imp();
+
+            session.restore().await;
+            assert_eq!(step(&screen), Step::Failed(SessionFailure::Unreachable));
+            assert_eq!(
+                imp.primary.action_name().as_deref(),
+                Some("app.restore-session")
+            );
+            assert_eq!(
+                imp.ghost.action_name().as_deref(),
+                Some("app.dismiss-session-failure")
+            );
+
+            // « Annuler » renonce à la session enregistrée : place à la connexion.
+            session.dismiss_failure();
+            assert_eq!(step(&screen), Step::SignIn);
+            assert_eq!(imp.google.action_name().as_deref(), Some("app.sign-in"));
+        });
+    }
+}

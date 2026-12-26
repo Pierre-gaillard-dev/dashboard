@@ -40,3 +40,18 @@ fn embedded_schema() -> gio::SettingsSchema {
     .lookup(APP_ID, false)
     .expect("le schéma embarqué décrit l'app")
 }
+
+/// Des préférences à leurs valeurs par défaut, qui ne touchent pas à celles
+/// de l'utilisateur.
+#[cfg(test)]
+pub fn in_memory() -> gio::Settings {
+    let schema = gio::SettingsSchemaSource::from_directory(
+        concat!(env!("OUT_DIR"), "/schemas"),
+        None,
+        false,
+    )
+    .expect("le schéma compilé est lisible")
+    .lookup(APP_ID, false)
+    .expect("le schéma compilé décrit l'app");
+    gio::Settings::new_full(&schema, Some(&gio::memory_settings_backend_new()), None)
+}
