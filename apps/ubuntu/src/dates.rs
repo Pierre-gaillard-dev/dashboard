@@ -1,0 +1,108 @@
+//! Les dates telles que l'interface les écrit, en français.
+
+use chrono::{DateTime, Datelike, Local, NaiveDate, Utc};
+
+const MONTHS: [&str; 12] = [
+    "janvier",
+    "février",
+    "mars",
+    "avril",
+    "mai",
+    "juin",
+    "juillet",
+    "août",
+    "septembre",
+    "octobre",
+    "novembre",
+    "décembre",
+];
+
+const SHORT_MONTHS: [&str; 12] = [
+    "janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.",
+    "déc.",
+];
+
+/// Le jour d'un instant, dans le fuseau de l'ordinateur.
+pub fn local_day(instant: DateTime<Utc>) -> NaiveDate {
+    instant.with_timezone(&Local).date_naive()
+}
+
+pub fn today() -> NaiveDate {
+    Local::now().date_naive()
+}
+
+fn month_index(day: NaiveDate) -> usize {
+    day.month0() as usize
+}
+
+/// L'année n'est écrite que si ce n'est pas celle en cours.
+fn year_suffix(day: NaiveDate, today: NaiveDate) -> String {
+    if day.year() == today.year() {
+        String::new()
+    } else {
+        format!(" {}", day.year())
+    }
+}
+
+fn day_number(day: NaiveDate) -> String {
+    match day.day() {
+        1 => "1er".to_owned(),
+        number => number.to_string(),
+    }
+}
+
+/// « 17 décembre », ou « 17 décembre 2025 » pour une autre année.
+pub fn long(day: NaiveDate, today: NaiveDate) -> String {
+    format!(
+        "{} {}{}",
+        day_number(day),
+        MONTHS[month_index(day)],
+        year_suffix(day, today)
+    )
+}
+
+/// « 22 déc. », ou « 22 déc. 2025 » pour une autre année.
+pub fn short(day: NaiveDate, today: NaiveDate) -> String {
+    format!(
+        "{} {}{}",
+        day_number(day),
+        SHORT_MONTHS[month_index(day)],
+        year_suffix(day, today)
+    )
+}
+
+/// Le titre d'un mois : « Décembre », ou « Décembre 2025 » pour une autre année.
+pub fn month(day: NaiveDate, today: NaiveDate) -> String {
+    let name = MONTHS[month_index(day)];
+    let mut letters = name.chars();
+    let capitalised = match letters.next() {
+        Some(first) => first.to_uppercase().chain(letters).collect::<String>(),
+        None => String::new(),
+    };
+    format!("{capitalised}{}", year_suffix(day, today))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn day(year: i32, month: u32, day: u32) -> NaiveDate {
+        NaiveDate::from_ymd_opt(year, month, day).unwrap()
+    }
+
+    #[test]
+    fn dates_of_the_current_year_have_no_year() {
+        let today = day(2026, 12, 26);
+        assert_eq!(long(day(2026, 12, 17), today), "17 décembre");
+        assert_eq!(short(day(2026, 12, 22), today), "22 déc.");
+        assert_eq!(month(day(2026, 11, 3), today), "Novembre");
+    }
+
+    #[test]
+    fn dates_of_another_year_show_it() {
+        let today = day(2027, 1, 4);
+        assert_eq!(long(day(2026, 12, 1), today), "1er décembre 2026");
+        assert_eq!(short(day(2026, 8, 9), today), "9 août 2026");
+        assert_eq!(month(day(2026, 2, 3), today), "Février 2026");
+    }
+}

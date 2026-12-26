@@ -1,0 +1,862 @@
+//! Les tickets d'un projet, rangés comme l'interface les montre. Chaque
+//! modification part à l'API, puis les tickets sont relus : l'API reste la
+//! seule à connaître les positions et les dates.
+
+use std::cell::{Cell, OnceCell, RefCell};
+use std::collections::HashMap;
+use std::sync::OnceLock;
+
+use gtk::glib::subclass::Signal;
+use gtk::prelude::*;
+use gtk::subclass::prelude::*;
+use gtk::{gio, glib};
+
+use super::auth::CallError;
+#[cfg(test)]
+use super::runtime;
+use super::session::Session;
+use crate::api;
+use crate::dates;
+use crate::models::{Category, Feature, Priority, Ticket, TicketData};
+
+/// Où en est le chargement d'un service de données.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, glib::Enum)]
+#[enum_type(name = "OverkillLoadState")]
+pub enum LoadState {
+    #[default]
+    Idle,
+    Loading,
+    Ready,
+    Failed,
+}
+
+/// Les tickets d'un projet, par section.
+#[derive(Debug, Default, PartialEq)]
+pub struct Arranged {
+    pub doing: Vec<TicketData>,
+    pub todo: Vec<TicketData>,
+    /// Terminés et non archivés, du plus récent au plus ancien.
+    pub done: Vec<TicketData>,
+    /// Archivés, quel que soit leur statut, du plus récent au plus ancien.
+    pub archived: Vec<TicketData>,
+}
+
+fn category(value: &api::StatusCategory) -> Category {
+    match value {
+        api::StatusCategory::Todo => Category::Todo,
+        api::StatusCategory::InProgress => Category::InProgress,
+        api::StatusCategory::Done => Category::Done,
+    }
+}
+
+fn priority(value: Option<&api::TicketPriority>) -> Priority {
+    match value {
+        None => Priority::None,
+        Some(api::TicketPriority::Low) => Priority::Low,
+        Some(api::TicketPriority::Medium) => Priority::Medium,
+        Some(api::TicketPriority::High) => Priority::High,
+        Some(api::TicketPriority::Urgent) => Priority::Urgent,
+    }
+}
+
+/// Range les tickets d'un projet. Seuls ceux de premier niveau sont des
+/// lignes ; leurs enfants directs sont leurs sous-tickets.
+pub fn arrange(
+    tickets: &[api::Ticket],
+    statuses: &[api::Status],
+    labels: &[api::Label],
+) -> Arranged {
+    let statuses: HashMap<_, _> = statuses
+        .iter()
+        .map(|status| (status.id, (category(&status.category), status.position)))
+        .collect();
+    let features: HashMap<_, _> = labels
+        .iter()
+        .map(|label| {
+            let feature = Feature {
+                name: label.name.clone(),
+                color: label.color.clone(),
+            };
+            (label.id.to_string(), feature)
+        })
+        .collect();
+
+    let convert = |ticket: &api::Ticket| TicketData {
+        id: ticket.id.to_string(),
+        name: ticket.name.clone(),
+        body: ticket.body.clone().filter(|body| !body.trim().is_empty()),
+        priority: priority(ticket.priority.as_ref()),
+        category: statuses
+            .get(&ticket.status_id)
+            .map(|(category, _)| *category)
+            .unwrap_or_default(),
+        archived: ticket.is_archived,
+        // Un ticket n'affiche qu'une feature : la première de ses étiquettes.
+        feature: ticket
+            .label_ids
+            .iter()
+            .find_map(|id| features.get(id).cloned()),
+        started: ticket.start_date.map(dates::local_day),
+        ended: ticket.end_date.map(dates::local_day),
+        changed: dates::local_day(ticket.updated_at),
+        subs: Vec::new(),
+    };
+    // L'ordre d'une liste : la colonne du statut, puis la place dans la colonne.
+    let rank = |ticket: &api::Ticket| {
+        let column = statuses.get(&ticket.status_id).map_or(0, |(_, at)| *at);
+        (column, ticket.position)
+    };
+
+    let mut sorted: Vec<&api::Ticket> = tickets.iter().collect();
+    sorted.sort_by_key(|ticket| rank(ticket));
+
+    let mut arranged = Arranged::default();
+    for ticket in sorted.iter().filter(|ticket| ticket.parent_id.is_none()) {
+        let mut data = convert(ticket);
+        let mut subs: Vec<_> = tickets
+            .iter()
+            .filter(|sub| sub.parent_id == Some(ticket.id) && !sub.is_archived)
+            .collect();
+        subs.sort_by_key(|sub| sub.position);
+        data.subs = subs.into_iter().map(convert).collect();
+
+        let section = match (data.archived, data.category) {
+            (true, _) => &mut arranged.archived,
+            (false, Category::InProgress) => &mut arranged.doing,
+            (false, Category::Todo) => &mut arranged.todo,
+            (false, Category::Done) => &mut arranged.done,
+        };
+        section.push(data);
+    }
+    arranged.done.sort_by(|a, b| b.ended.cmp(&a.ended));
+    arranged.archived.sort_by(|a, b| b.changed.cmp(&a.changed));
+    arranged
+}
+
+/// Ce qu'il faut pour défaire la dernière action annulable.
+#[derive(Debug, Clone)]
+enum Undo {
+    /// Remettre le ticket dans son statut, à sa place.
+    Move {
+        id: String,
+        status_id: uuid::Uuid,
+        position: i64,
+    },
+    Unarchive {
+        id: String,
+    },
+}
+
+mod imp {
+    use super::*;
+
+    #[derive(Default, glib::Properties)]
+    #[properties(wrapper_type = super::Board)]
+    pub struct Board {
+        #[property(get, builder(LoadState::default()))]
+        pub state: Cell<LoadState>,
+        pub session: OnceCell<Session>,
+        pub project: RefCell<Option<String>>,
+        /// Ignore la réponse d'un chargement dépassé par un autre.
+        pub generation: Cell<u64>,
+        pub statuses: RefCell<Vec<api::Status>>,
+        pub labels: RefCell<Vec<api::Label>>,
+        pub tickets: RefCell<Vec<api::Ticket>>,
+        pub lists: OnceCell<[gio::ListStore; 4]>,
+        pub(super) undo: RefCell<Option<Undo>>,
+    }
+
+    #[glib::object_subclass]
+    impl ObjectSubclass for Board {
+        const NAME: &'static str = "OverkillBoard";
+        type Type = super::Board;
+    }
+
+    #[glib::derived_properties]
+    impl ObjectImpl for Board {
+        fn signals() -> &'static [Signal] {
+            static SIGNALS: OnceLock<Vec<Signal>> = OnceLock::new();
+            SIGNALS.get_or_init(|| {
+                vec![
+                    Signal::builder("changed").build(),
+                    Signal::builder("failed").build(),
+                ]
+            })
+        }
+    }
+}
+
+glib::wrapper! {
+    /// Les tickets du projet ouvert. Les widgets lisent ses quatre listes et
+    /// agissent par ses méthodes.
+    pub struct Board(ObjectSubclass<imp::Board>);
+}
+
+impl Board {
+    pub fn new(session: &Session) -> Self {
+        let board: Self = glib::Object::new();
+        let imp = board.imp();
+        imp.session.set(session.clone()).ok();
+        imp.lists
+            .set(std::array::from_fn(|_| gio::ListStore::new::<Ticket>()))
+            .ok();
+        board
+    }
+
+    fn session(&self) -> &Session {
+        self.imp()
+            .session
+            .get()
+            .expect("le tableau est créé avec la session")
+    }
+
+    fn lists(&self) -> &[gio::ListStore; 4] {
+        self.imp()
+            .lists
+            .get()
+            .expect("le tableau est créé avec ses listes")
+    }
+
+    pub fn doing(&self) -> &gio::ListStore {
+        &self.lists()[0]
+    }
+
+    pub fn todo(&self) -> &gio::ListStore {
+        &self.lists()[1]
+    }
+
+    pub fn done(&self) -> &gio::ListStore {
+        &self.lists()[2]
+    }
+
+    pub fn archived(&self) -> &gio::ListStore {
+        &self.lists()[3]
+    }
+
+    /// La liste d'une section ouverte. Les tickets terminés n'en ont pas.
+    pub fn section(&self, category: Category) -> &gio::ListStore {
+        match category {
+            Category::InProgress => self.doing(),
+            Category::Todo => self.todo(),
+            Category::Done => self.done(),
+        }
+    }
+
+    /// Les listes ont été refaites.
+    pub fn connect_changed<F: Fn(&Self) + 'static>(&self, callback: F) -> glib::SignalHandlerId {
+        self.connect_local("changed", false, move |values| {
+            let board = values[0].get::<Self>().expect("l'émetteur est le tableau");
+            callback(&board);
+            None
+        })
+    }
+
+    /// Une action n'a pas abouti : l'API n'a pas répondu, ou l'a refusée.
+    pub fn connect_failed<F: Fn(&Self) + 'static>(&self, callback: F) -> glib::SignalHandlerId {
+        self.connect_local("failed", false, move |values| {
+            let board = values[0].get::<Self>().expect("l'émetteur est le tableau");
+            callback(&board);
+            None
+        })
+    }
+
+    /// Un ticket de premier niveau, où qu'il soit rangé.
+    pub fn find(&self, id: &str) -> Option<TicketData> {
+        self.lists().iter().find_map(|list| {
+            list.iter::<Ticket>()
+                .flatten()
+                .find(|ticket| ticket.id() == id)
+                .map(|ticket| ticket.data().clone())
+        })
+    }
+
+    /// Vrai si la dernière action peut être défaite.
+    pub fn can_undo(&self) -> bool {
+        self.imp().undo.borrow().is_some()
+    }
+
+    fn set_state(&self, state: LoadState) {
+        if self.imp().state.replace(state) != state {
+            self.notify_state();
+        }
+    }
+
+    /// Ouvre un projet : vide les listes, puis charge ses tickets.
+    pub async fn open(&self, project_id: &str) {
+        let imp = self.imp();
+        let generation = imp.generation.get() + 1;
+        imp.generation.set(generation);
+        imp.project.replace(Some(project_id.to_owned()));
+        imp.tickets.replace(Vec::new());
+        imp.undo.replace(None);
+        self.rebuild();
+        self.set_state(LoadState::Loading);
+
+        let session = self.session();
+        let statuses = session
+            .call(|client| async move { client.list_statuses().await })
+            .await;
+        let id = project_id.to_owned();
+        let labels = session
+            .call(move |client| {
+                let id = id.clone();
+                async move { client.list_labels(&id).await }
+            })
+            .await;
+        let tickets = self.fetch_tickets(project_id).await;
+        if imp.generation.get() != generation {
+            return;
+        }
+
+        match (heard(statuses), heard(labels), tickets) {
+            (Some(statuses), Some(labels), Some(tickets)) => {
+                imp.statuses.replace(statuses);
+                imp.labels.replace(labels);
+                imp.tickets.replace(tickets);
+                self.rebuild();
+                self.set_state(LoadState::Ready);
+            }
+            _ => self.set_state(LoadState::Failed),
+        }
+    }
+
+    async fn fetch_tickets(&self, project_id: &str) -> Option<Vec<api::Ticket>> {
+        let id = project_id.to_owned();
+        let tickets = self
+            .session()
+            .call(move |client| {
+                let id = id.clone();
+                let archived = Some(api::ListTicketsIncludeArchived::TrueValue);
+                async move { client.list_tickets(&id, archived).await }
+            })
+            .await;
+        heard(tickets)
+    }
+
+    /// Relit les tickets après une modification.
+    async fn reload(&self) {
+        let imp = self.imp();
+        let generation = imp.generation.get();
+        let Some(project) = imp.project.borrow().clone() else {
+            return;
+        };
+        let tickets = self.fetch_tickets(&project).await;
+        if imp.generation.get() != generation {
+            return;
+        }
+        match tickets {
+            Some(tickets) => {
+                imp.tickets.replace(tickets);
+                self.rebuild();
+            }
+            None => self.emit_by_name::<()>("failed", &[]),
+        }
+    }
+
+    fn rebuild(&self) {
+        let imp = self.imp();
+        let arranged = arrange(
+            &imp.tickets.borrow(),
+            &imp.statuses.borrow(),
+            &imp.labels.borrow(),
+        );
+        let sections = [
+            arranged.doing,
+            arranged.todo,
+            arranged.done,
+            arranged.archived,
+        ];
+        for (list, tickets) in self.lists().iter().zip(sections) {
+            fill(list, tickets);
+        }
+        self.emit_by_name::<()>("changed", &[]);
+    }
+
+    /// Envoie une modification, puis relit les tickets. Renvoie `None` si
+    /// l'API ne l'a pas acceptée.
+    async fn change<T, E, F, Fut>(&self, request: F) -> Option<T>
+    where
+        T: Send + 'static,
+        E: std::fmt::Debug + Send + 'static,
+        F: Fn(api::HttpClient) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = Result<T, api::ApiOpError<E>>> + Send,
+    {
+        match heard(self.session().call(request).await) {
+            Some(answer) => {
+                self.reload().await;
+                Some(answer)
+            }
+            None => {
+                self.emit_by_name::<()>("failed", &[]);
+                None
+            }
+        }
+    }
+
+    fn raw(&self, id: &str) -> Option<api::Ticket> {
+        let tickets = self.imp().tickets.borrow();
+        tickets
+            .iter()
+            .find(|ticket| ticket.id.to_string() == id)
+            .cloned()
+    }
+
+    /// Le statut où va un ticket qui change de catégorie : la première
+    /// colonne de cette catégorie.
+    fn status_of(&self, wanted: Category) -> Option<uuid::Uuid> {
+        let statuses = self.imp().statuses.borrow();
+        statuses
+            .iter()
+            .filter(|status| category(&status.category) == wanted)
+            .min_by_key(|status| status.position)
+            .map(|status| status.id)
+    }
+
+    fn category_of(&self, ticket: &api::Ticket) -> Category {
+        let statuses = self.imp().statuses.borrow();
+        statuses
+            .iter()
+            .find(|status| status.id == ticket.status_id)
+            .map(|status| category(&status.category))
+            .unwrap_or_default()
+    }
+
+    async fn send_move(&self, id: &str, status_id: uuid::Uuid, position: Option<i64>) -> bool {
+        let id = id.to_owned();
+        let moved = self
+            .change(move |client| {
+                let id = id.clone();
+                let request = api::TicketMove {
+                    status_id: Some(status_id),
+                    position,
+                    ..Default::default()
+                };
+                async move { client.move_ticket(&id, request).await }
+            })
+            .await;
+        moved.is_some()
+    }
+
+    /// Change un ticket de section, à la place `index` (à la fin sans index).
+    /// Un ticket déjà dans la section y change seulement de place.
+    pub async fn move_to(&self, id: &str, wanted: Category, index: Option<u32>) -> bool {
+        let Some(ticket) = self.raw(id) else {
+            return false;
+        };
+        let status_id = if self.category_of(&ticket) == wanted {
+            Some(ticket.status_id)
+        } else {
+            self.status_of(wanted)
+        };
+        let Some(status_id) = status_id else {
+            return false;
+        };
+        self.imp().undo.replace(None);
+        self.send_move(id, status_id, index.map(i64::from)).await
+    }
+
+    /// Termine un ticket. L'action peut être défaite par [`Self::undo`].
+    pub async fn finish(&self, id: &str) -> bool {
+        let (Some(ticket), Some(done)) = (self.raw(id), self.status_of(Category::Done)) else {
+            return false;
+        };
+        let undo = Undo::Move {
+            id: id.to_owned(),
+            status_id: ticket.status_id,
+            position: ticket.position,
+        };
+        let finished = self.send_move(id, done, None).await;
+        self.imp().undo.replace(finished.then_some(undo));
+        finished
+    }
+
+    /// Archive un ticket, ou le restaure. L'archivage peut être défait.
+    pub async fn set_archived(&self, id: &str, archived: bool) -> bool {
+        let ticket = id.to_owned();
+        let updated = self
+            .change(move |client| {
+                let id = ticket.clone();
+                let request = api::TicketUpdate {
+                    is_archived: Some(archived),
+                    ..Default::default()
+                };
+                async move { client.update_ticket(&id, request).await }
+            })
+            .await
+            .is_some();
+        let undo = (updated && archived).then(|| Undo::Unarchive { id: id.to_owned() });
+        self.imp().undo.replace(undo);
+        updated
+    }
+
+    /// Défait la dernière action annulable, s'il y en a une.
+    pub async fn undo(&self) -> bool {
+        let Some(undo) = self.imp().undo.take() else {
+            return false;
+        };
+        match undo {
+            Undo::Move {
+                id,
+                status_id,
+                position,
+            } => self.send_move(&id, status_id, Some(position)).await,
+            Undo::Unarchive { id } => {
+                let done = self.set_archived(&id, false).await;
+                self.imp().undo.replace(None);
+                done
+            }
+        }
+    }
+
+    /// Coche ou décoche un sous-ticket.
+    pub async fn toggle_sub(&self, id: &str) -> bool {
+        let Some(sub) = self.raw(id) else {
+            return false;
+        };
+        let wanted = match self.category_of(&sub) {
+            Category::Done => Category::Todo,
+            _ => Category::Done,
+        };
+        let Some(status_id) = self.status_of(wanted) else {
+            return false;
+        };
+        self.send_move(id, status_id, None).await
+    }
+
+    /// Crée un ticket à la fin d'une section. Renvoie son identifiant.
+    pub async fn create(&self, name: &str, section: Category) -> Option<String> {
+        self.create_in(name, self.status_of(section), None).await
+    }
+
+    /// Ajoute un sous-ticket à un ticket.
+    pub async fn create_sub(&self, parent_id: &str, name: &str) -> Option<String> {
+        let parent = uuid::Uuid::parse_str(parent_id).ok()?;
+        self.create_in(name, self.status_of(Category::Todo), Some(parent))
+            .await
+    }
+
+    async fn create_in(
+        &self,
+        name: &str,
+        status_id: Option<uuid::Uuid>,
+        parent_id: Option<uuid::Uuid>,
+    ) -> Option<String> {
+        let project = self.imp().project.borrow().clone()?;
+        let name = name.trim().to_owned();
+        if name.is_empty() {
+            return None;
+        }
+        let created = self
+            .change(move |client| {
+                let project = project.clone();
+                let mut request = api::TicketCreate::new(name.clone());
+                request.status_id = status_id;
+                request.parent_id = parent_id.map(Some);
+                async move { client.create_ticket(&project, request).await }
+            })
+            .await?;
+        Some(created.id.to_string())
+    }
+}
+
+/// Journalise un appel qui n'a pas abouti et rend sa réponse sinon.
+pub(super) fn heard<T, E: std::fmt::Debug>(answer: Result<T, CallError<E>>) -> Option<T> {
+    answer
+        .inspect_err(|error| glib::g_warning!("overkill", "données : {error:?}"))
+        .ok()
+}
+
+/// Remplace le contenu d'une liste, sauf s'il n'a pas changé : les lignes
+/// affichées ne sont alors pas refaites.
+fn fill(list: &gio::ListStore, tickets: Vec<TicketData>) {
+    let unchanged = list.n_items() as usize == tickets.len()
+        && list
+            .iter::<Ticket>()
+            .flatten()
+            .zip(&tickets)
+            .all(|(shown, fresh)| shown.data() == fresh);
+    if unchanged {
+        return;
+    }
+    let fresh: Vec<Ticket> = tickets.into_iter().map(Ticket::new).collect();
+    list.splice(0, list.n_items(), &fresh);
+}
+
+#[cfg(test)]
+pub mod tests {
+    use serde_json::{Value, json};
+    use wiremock::matchers::{body_json, method, path};
+    use wiremock::{Mock, MockServer, ResponseTemplate};
+
+    use super::*;
+    use crate::services::session::SessionState;
+    use crate::services::session::tests::{MemoryStore, on_main_loop, server, session};
+
+    pub const PROJECT: &str = "78844650-e452-4b06-8d9b-e66828be14aa";
+    const TODO: &str = "00000000-0000-4000-8000-000000000001";
+    const DOING: &str = "00000000-0000-4000-8000-000000000002";
+    const DONE: &str = "00000000-0000-4000-8000-000000000003";
+    const KANBAN: &str = "00000000-0000-4000-8000-0000000000a1";
+
+    /// L'identifiant du ticket numéro `n` de ces tests.
+    pub fn id(n: u32) -> String {
+        format!("00000000-0000-4000-8000-0000000001{n:02}")
+    }
+
+    pub fn statuses() -> Value {
+        json!([
+            { "id": TODO, "slug": "todo", "name": "À faire", "category": "todo", "position": 0, "color": "#94a3b8" },
+            { "id": DOING, "slug": "in-progress", "name": "En cours", "category": "in_progress", "position": 1, "color": "#3b82f6" },
+            { "id": DONE, "slug": "done", "name": "Terminé", "category": "done", "position": 2, "color": "#22c55e" },
+        ])
+    }
+
+    pub fn labels() -> Value {
+        json!([{ "id": KANBAN, "projectId": PROJECT, "slug": "kanban", "name": "Kanban", "color": "#5A78C8" }])
+    }
+
+    /// Un ticket tel que l'API l'écrit. `more` remplace des champs.
+    pub fn ticket(n: u32, name: &str, status: &str, position: u32, more: Value) -> Value {
+        let mut ticket = json!({
+            "id": id(n),
+            "projectId": PROJECT,
+            "parentId": null,
+            "statusId": status,
+            "name": name,
+            "body": null,
+            "priority": null,
+            "position": position,
+            "startDate": null,
+            "endDate": null,
+            "isArchived": false,
+            "labelIds": [],
+            "createdAt": "2026-12-26T15:06:19.022Z",
+            "updatedAt": "2026-12-26T15:06:19.022Z",
+        });
+        for (key, value) in more.as_object().into_iter().flatten() {
+            ticket[key] = value.clone();
+        }
+        ticket
+    }
+
+    /// Deux tickets à faire (le second a deux sous-tickets, dont un coché), un
+    /// en cours, deux terminés et un archivé.
+    pub fn tickets() -> Value {
+        json!([
+            ticket(
+                1,
+                "Pièces jointes",
+                TODO,
+                0,
+                json!({ "labelIds": [KANBAN], "priority": "urgent" })
+            ),
+            ticket(2, "Version 1.0", TODO, 1, json!({})),
+            ticket(
+                3,
+                "Sauvegardes",
+                DONE,
+                1,
+                json!({ "parentId": id(2), "endDate": "2026-12-20T11:00:00.000Z" })
+            ),
+            ticket(4, "Installation", TODO, 0, json!({ "parentId": id(2) })),
+            ticket(
+                5,
+                "Palette Ctrl K",
+                DOING,
+                0,
+                json!({ "startDate": "2026-12-17T11:00:00.000Z", "body": "La palette." })
+            ),
+            ticket(
+                6,
+                "Schéma de la base",
+                DONE,
+                0,
+                json!({ "endDate": "2026-11-12T11:00:00.000Z" })
+            ),
+            ticket(
+                7,
+                "Barre latérale",
+                DONE,
+                1,
+                json!({ "endDate": "2026-12-22T11:00:00.000Z" })
+            ),
+            ticket(
+                8,
+                "Statuts par projet",
+                TODO,
+                2,
+                json!({ "isArchived": true })
+            ),
+        ])
+    }
+
+    fn decode<T: serde::de::DeserializeOwned>(value: Value) -> T {
+        serde_json::from_value(value).expect("la réponse suit le contrat")
+    }
+
+    fn names(tickets: &[TicketData]) -> Vec<&str> {
+        tickets.iter().map(|ticket| ticket.name.as_str()).collect()
+    }
+
+    fn shown(list: &gio::ListStore) -> Vec<String> {
+        list.iter::<Ticket>()
+            .flatten()
+            .map(|ticket| ticket.data().name.clone())
+            .collect()
+    }
+
+    /// Ajoute au faux serveur les lectures d'un projet.
+    pub async fn mount_project(api: &MockServer) {
+        for (route, body) in [
+            ("/v1/statuses".to_owned(), statuses()),
+            (format!("/v1/projects/{PROJECT}/labels"), labels()),
+            (format!("/v1/projects/{PROJECT}/tickets"), tickets()),
+        ] {
+            Mock::given(method("GET"))
+                .and(path(route))
+                .respond_with(ResponseTemplate::new(200).set_body_json(body))
+                .mount(api)
+                .await;
+        }
+    }
+
+    #[test]
+    fn tickets_are_arranged_by_section() {
+        let arranged = arrange(
+            &decode::<Vec<api::Ticket>>(tickets()),
+            &decode::<Vec<api::Status>>(statuses()),
+            &decode::<Vec<api::Label>>(labels()),
+        );
+
+        assert_eq!(names(&arranged.doing), ["Palette Ctrl K"]);
+        assert_eq!(names(&arranged.todo), ["Pièces jointes", "Version 1.0"]);
+        // Le plus récemment terminé d'abord.
+        assert_eq!(
+            names(&arranged.done),
+            ["Barre latérale", "Schéma de la base"]
+        );
+        assert_eq!(names(&arranged.archived), ["Statuts par projet"]);
+
+        let first = &arranged.todo[0];
+        assert_eq!(first.priority, Priority::Urgent);
+        assert_eq!(first.feature.as_ref().unwrap().name, "Kanban");
+        assert_eq!(first.feature.as_ref().unwrap().color, "#5A78C8");
+
+        // Les sous-tickets suivent leur position, pas leur statut.
+        let version = &arranged.todo[1];
+        assert_eq!(names(&version.subs), ["Installation", "Sauvegardes"]);
+        assert_eq!(version.subs_done(), 1);
+
+        let doing = &arranged.doing[0];
+        assert_eq!(doing.body.as_deref(), Some("La palette."));
+        assert!(doing.started.is_some());
+    }
+
+    #[test]
+    fn opening_a_project_fills_the_lists() {
+        let api = runtime::block_on(async {
+            let api = server().await;
+            mount_project(&api).await;
+            api
+        });
+        on_main_loop(|| async {
+            let session = session(api.uri(), MemoryStore::holding("renouv-1"), None);
+            session.restore().await;
+            assert_eq!(session.state(), SessionState::SignedIn);
+
+            let board = Board::new(&session);
+            assert_eq!(board.state(), LoadState::Idle);
+            board.open(PROJECT).await;
+
+            assert_eq!(board.state(), LoadState::Ready);
+            assert_eq!(shown(board.doing()), ["Palette Ctrl K"]);
+            assert_eq!(shown(board.todo()), ["Pièces jointes", "Version 1.0"]);
+            assert_eq!(shown(board.done()).len(), 2);
+            assert_eq!(shown(board.archived()), ["Statuts par projet"]);
+            assert_eq!(board.find(&id(5)).unwrap().name, "Palette Ctrl K");
+        });
+    }
+
+    #[test]
+    fn finishing_a_ticket_moves_it_to_done_and_can_be_undone() {
+        let api = runtime::block_on(async {
+            let api = server().await;
+            mount_project(&api).await;
+            let moved = || {
+                ResponseTemplate::new(200).set_body_json(ticket(
+                    5,
+                    "Palette Ctrl K",
+                    DONE,
+                    2,
+                    json!({}),
+                ))
+            };
+            Mock::given(method("POST"))
+                .and(path(format!("/v1/tickets/{}/move", id(5))))
+                .and(body_json(json!({ "statusId": DONE })))
+                .respond_with(moved())
+                .expect(1)
+                .mount(&api)
+                .await;
+            // Annuler remet le ticket dans son statut, à sa place.
+            Mock::given(method("POST"))
+                .and(path(format!("/v1/tickets/{}/move", id(5))))
+                .and(body_json(json!({ "statusId": DOING, "position": 0 })))
+                .respond_with(moved())
+                .expect(1)
+                .mount(&api)
+                .await;
+            api
+        });
+        on_main_loop(|| async {
+            let session = session(api.uri(), MemoryStore::holding("renouv-1"), None);
+            session.restore().await;
+            let board = Board::new(&session);
+            board.open(PROJECT).await;
+            assert!(!board.can_undo());
+
+            assert!(board.finish(&id(5)).await);
+            assert!(board.can_undo());
+
+            assert!(board.undo().await);
+            assert!(!board.can_undo());
+        });
+    }
+
+    #[test]
+    fn a_refused_action_is_reported() {
+        let api = runtime::block_on(async {
+            let api = server().await;
+            mount_project(&api).await;
+            api
+        });
+        on_main_loop(|| async {
+            let session = session(api.uri(), MemoryStore::holding("renouv-1"), None);
+            session.restore().await;
+            let board = Board::new(&session);
+            board.open(PROJECT).await;
+            let failures = std::rc::Rc::new(Cell::new(0));
+            board.connect_failed({
+                let failures = failures.clone();
+                move |_| failures.set(failures.get() + 1)
+            });
+
+            // Le faux serveur ne connaît pas la route : il répond 404.
+            assert!(!board.set_archived(&id(1), true).await);
+            assert_eq!(failures.get(), 1);
+            assert!(!board.can_undo());
+        });
+    }
+
+    #[test]
+    fn an_unreachable_api_leaves_the_board_failed() {
+        let api = runtime::block_on(server());
+        on_main_loop(|| async {
+            let session = session(api.uri(), MemoryStore::holding("renouv-1"), None);
+            session.restore().await;
+            let board = Board::new(&session);
+            board.open(PROJECT).await;
+            assert_eq!(board.state(), LoadState::Failed);
+        });
+    }
+}

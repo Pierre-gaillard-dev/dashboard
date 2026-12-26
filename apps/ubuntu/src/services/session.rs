@@ -417,7 +417,7 @@ pub mod tests {
     };
 
     /// Fait tourner un test sur une boucle GLib, comme le fil de l'interface.
-    fn on_main_loop<F: Future>(test: impl FnOnce() -> F) -> F::Output {
+    pub fn on_main_loop<F: Future>(test: impl FnOnce() -> F) -> F::Output {
         let context = glib::MainContext::new();
         let _tokio = runtime::enter();
         context

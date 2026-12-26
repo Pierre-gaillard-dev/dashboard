@@ -18,6 +18,9 @@ mod imp {
         /// Couleur de la planète du projet : `blue`, `copper` ou `teal`.
         #[property(get, set)]
         color: RefCell<String>,
+        /// Résumé de ses tickets ouverts : « 6 à faire · 2 en cours ».
+        #[property(get, set)]
+        counts: RefCell<String>,
     }
 
     #[glib::object_subclass]
@@ -42,4 +45,34 @@ impl Project {
             .property("color", color)
             .build()
     }
+}
+
+/// Les planètes des projets, dans l'ordre où elles sont attribuées.
+const COLORS: [&str; 3] = ["blue", "copper", "teal"];
+
+/// La couleur d'un projet d'après son rang : l'API n'en garde pas.
+pub fn color_at(position: usize) -> &'static str {
+    COLORS[position % COLORS.len()]
+}
+
+/// Un bloc de la page de portfolio du projet.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ProjectBloc {
+    pub title: String,
+    /// `text`, `video`, `demo` ou `carousel`.
+    pub kind: String,
+}
+
+/// La fiche d'un projet, pour son onglet Infos.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ProjectInfo {
+    /// La description de la page de portfolio, par code de langue.
+    pub descriptions: Vec<(String, Option<String>)>,
+    pub public: bool,
+    pub github_url: Option<String>,
+    pub site_url: Option<String>,
+    pub stacks: Vec<String>,
+    pub started: Option<chrono::NaiveDate>,
+    pub ended: Option<chrono::NaiveDate>,
+    pub blocs: Vec<ProjectBloc>,
 }

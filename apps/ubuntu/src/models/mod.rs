@@ -1,6 +1,8 @@
-//! Objets de données affichés par l'interface. Ce sont des GObject : les
-//! listes de GTK n'acceptent que cela, et leurs propriétés se lient aux widgets.
+//! Objets de données affichés par l'interface. Ceux qui vont dans une liste
+//! sont des GObject : les listes de GTK n'acceptent que cela.
 
 mod project;
+mod ticket;
 
-pub use project::Project;
+pub use project::{Project, ProjectBloc, ProjectInfo, color_at};
+pub use ticket::{Category, Feature, Priority, Ticket, TicketData};

@@ -5,6 +5,7 @@
 mod api;
 mod application;
 mod config;
+mod dates;
 mod demo;
 #[cfg(debug_assertions)]
 mod dev;
