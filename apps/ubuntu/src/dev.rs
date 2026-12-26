@@ -4,6 +4,11 @@
 //! - `OVERKILL_ACTIVATE=win.navigate::settings,win.sidebar-collapsed` : actions
 //!   à déclencher au démarrage. Avec `@900`, une action attend 900 ms : de quoi
 //!   capturer une animation en cours (la capture part à 1200 ms).
+//! - `OVERKILL_ONBOARDING=connexion` : fige la bienvenue et la connexion sur une
+//!   étape (`demarrage`, `bienvenue`, `connexion`, `attente`, `reussi`, `expiree`,
+//!   `refus`, `interrompue`, `serveur`, `trousseau`, `sans-client`,
+//!   `sans-navigateur`, `rejet`), ou les passe avec `app`. La session n'est
+//!   alors plus suivie et les boutons de l'écran n'agissent pas.
 //! - `OVERKILL_TRACE_SESSION=1` : écrit chaque changement de la session sur la sortie d'erreur.
 //! - `OVERKILL_NO_BLUR=1` : retire tous les flous, pour comparer le coût du rendu.
 //! - `OVERKILL_SCREENSHOT=/chemin/capture.png` : rend la fenêtre dans un PNG,
@@ -44,6 +49,15 @@ pub fn install(app: &Application, window: &gtk::Window) {
                 }
                 None => activate(app, window, entry),
             }
+        }
+    }
+
+    if let Ok(step) = std::env::var("OVERKILL_ONBOARDING") {
+        let known = window
+            .downcast_ref::<crate::window::Window>()
+            .is_some_and(|window| window.preview_onboarding(&step));
+        if !known {
+            eprintln!("étape inconnue pour OVERKILL_ONBOARDING : {step}");
         }
     }
 

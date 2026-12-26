@@ -4,9 +4,11 @@ use adw::prelude::*;
 use adw::subclass::prelude::*;
 use gtk::{gdk, gio, glib, graphene};
 
+use crate::application::Application;
 use crate::demo;
 use crate::models::Project;
 use crate::navigation::Route;
+use crate::pages::onboarding::Onboarding;
 use crate::pages::placeholder::PlaceholderPage;
 use crate::pages::settings::SettingsPage;
 use crate::pages::tickets::TicketsPage;
@@ -17,6 +19,10 @@ use crate::tokens;
 #[derive(Default, gtk::CompositeTemplate)]
 #[template(resource = "/dev/overkill/Dashboard/ui/window.ui")]
 pub struct Window {
+    #[template_child]
+    root: TemplateChild<gtk::Stack>,
+    #[template_child]
+    onboarding: TemplateChild<Onboarding>,
     #[template_child]
     sidebar: TemplateChild<Sidebar>,
     #[template_child]
@@ -41,6 +47,7 @@ impl ObjectSubclass for Window {
 
     fn class_init(klass: &mut Self::Class) {
         // Les widgets cités par le gabarit doivent être enregistrés avant lui.
+        Onboarding::ensure_type();
         Sidebar::ensure_type();
         Header::ensure_type();
         klass.bind_template();
@@ -65,10 +72,11 @@ impl ApplicationWindowImpl for Window {}
 impl AdwApplicationWindowImpl for Window {}
 
 impl Window {
-    /// Branche la fenêtre sur les préférences, les données et la navigation.
-    /// Appelé une fois, juste après la création.
-    pub(super) fn setup(&self, settings: &gio::Settings) {
+    /// Branche la fenêtre sur les préférences, la session, les données et la
+    /// navigation. Appelé une fois, juste après la création.
+    pub(super) fn setup(&self, app: &Application) {
         let obj = self.obj();
+        let settings = app.settings();
         self.settings
             .set(settings.clone())
             .expect("la fenêtre n'est configurée qu'une fois");
@@ -77,6 +85,15 @@ impl Window {
         if settings.boolean("window-maximized") {
             obj.maximize();
         }
+
+        // L'app ne se montre qu'une fois la session ouverte.
+        self.onboarding.setup(app.session(), settings);
+        self.onboarding.connect_done_notify(glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
+            move |_| imp.show_root(true)
+        ));
+        self.show_root(false);
 
         self.add_pages();
 
@@ -150,6 +167,27 @@ impl Window {
         self.project_page
             .set(project_page)
             .expect("les pages ne sont ajoutées qu'une fois");
+    }
+
+    /// Montre l'app si la session est ouverte, sinon la bienvenue et la connexion.
+    fn show_root(&self, animated: bool) {
+        let name = if self.onboarding.done() {
+            "app"
+        } else {
+            "onboarding"
+        };
+        let transition = if animated {
+            gtk::StackTransitionType::Crossfade
+        } else {
+            gtk::StackTransitionType::None
+        };
+        self.root.set_visible_child_full(name, transition);
+    }
+
+    /// Fige la bienvenue et la connexion sur une étape (`OVERKILL_ONBOARDING`).
+    #[cfg(debug_assertions)]
+    pub(super) fn preview_onboarding(&self, step: &str) -> bool {
+        self.onboarding.preview(step)
     }
 
     /// Affiche une route. Renvoie `false` si elle désigne un projet inconnu.

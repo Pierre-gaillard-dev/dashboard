@@ -1,4 +1,5 @@
-//! La fenêtre : la coque (barre latérale, en-tête) et la pile des pages.
+//! La fenêtre : la bienvenue et la connexion tant que personne n'est connecté,
+//! puis la coque (barre latérale, en-tête) et la pile des pages.
 //!
 //! Elle porte les actions de la coque :
 //! - `win.navigate('<route>')` affiche une page ([`crate::navigation::Route`]) ;
@@ -24,8 +25,15 @@ glib::wrapper! {
 impl Window {
     pub fn new(app: &Application) -> Self {
         let window: Self = glib::Object::builder().property("application", app).build();
-        window.imp().setup(app.settings());
+        window.imp().setup(app);
         window
+    }
+
+    /// Fige la bienvenue et la connexion sur une étape, pour la vérifier.
+    /// `false` si l'étape est inconnue.
+    #[cfg(debug_assertions)]
+    pub fn preview_onboarding(&self, step: &str) -> bool {
+        self.imp().preview_onboarding(step)
     }
 
     /// Fige l'image actuelle de la fenêtre et la fait fondre. À appeler juste

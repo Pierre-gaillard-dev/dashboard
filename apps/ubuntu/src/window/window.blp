@@ -12,22 +12,38 @@ template $OverkillWindow: Adw.ApplicationWindow {
   ]
 
   content: Overlay {
-    Box {
-      $OverkillSidebar sidebar {
-        // Sans ça, les libellés extensibles de la barre la feraient s'élargir.
-        hexpand: false;
+    // Bienvenue et connexion tant que personne n'est connecté, puis l'app.
+    Stack root {
+      transition-type: crossfade;
+      transition-duration: 360;
+
+      StackPage {
+        name: "onboarding";
+
+        child: $OverkillOnboarding onboarding {};
       }
 
-      Box {
-        orientation: vertical;
-        hexpand: true;
+      StackPage {
+        name: "app";
 
-        $OverkillHeader header {}
+        child: Box {
+          $OverkillSidebar sidebar {
+            // Sans ça, les libellés extensibles de la barre la feraient s'élargir.
+            hexpand: false;
+          }
 
-        // Une page par route. Elles sont ajoutées par le code de la fenêtre.
-        Stack stack {
-          vexpand: true;
-        }
+          Box {
+            orientation: vertical;
+            hexpand: true;
+
+            $OverkillHeader header {}
+
+            // Une page par route. Elles sont ajoutées par le code de la fenêtre.
+            Stack stack {
+              vexpand: true;
+            }
+          }
+        };
       }
     }
 
