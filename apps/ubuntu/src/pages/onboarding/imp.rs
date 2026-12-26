@@ -406,7 +406,6 @@ fn svg(path: &str) -> gtk::Svg {
 #[cfg(test)]
 mod tests {
     use std::rc::Rc;
-    use std::sync::Once;
     use std::time::Instant;
 
     use super::*;
@@ -417,12 +416,7 @@ mod tests {
     use crate::settings;
 
     fn screen(session: &Session, settings: &gio::Settings) -> super::super::Onboarding {
-        static RESOURCES: Once = Once::new();
-        adw::init().expect("un écran est disponible");
-        RESOURCES.call_once(|| {
-            gio::resources_register_include!("overkill.gresource")
-                .expect("les ressources sont lisibles");
-        });
+        crate::testing::init_widgets();
         let screen: super::super::Onboarding = glib::Object::new();
         screen.setup(session, settings);
         screen

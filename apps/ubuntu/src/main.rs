@@ -16,6 +16,8 @@ mod pages;
 mod services;
 mod settings;
 mod shell;
+#[cfg(test)]
+mod testing;
 mod tokens;
 mod ui;
 mod window;
