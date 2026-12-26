@@ -49,6 +49,24 @@ fn category(value: &api::StatusCategory) -> Category {
     }
 }
 
+fn feature(label: &api::Label) -> Feature {
+    Feature {
+        id: label.id.to_string(),
+        name: label.name.clone(),
+        color: label.color.clone(),
+    }
+}
+
+fn api_priority(value: Priority) -> Option<api::TicketPriority> {
+    match value {
+        Priority::None => None,
+        Priority::Low => Some(api::TicketPriority::Low),
+        Priority::Medium => Some(api::TicketPriority::Medium),
+        Priority::High => Some(api::TicketPriority::High),
+        Priority::Urgent => Some(api::TicketPriority::Urgent),
+    }
+}
+
 fn priority(value: Option<&api::TicketPriority>) -> Priority {
     match value {
         None => Priority::None,
@@ -72,13 +90,7 @@ pub fn arrange(
         .collect();
     let features: HashMap<_, _> = labels
         .iter()
-        .map(|label| {
-            let feature = Feature {
-                name: label.name.clone(),
-                color: label.color.clone(),
-            };
-            (label.id.to_string(), feature)
-        })
+        .map(|label| (label.id.to_string(), feature(label)))
         .collect();
 
     let convert = |ticket: &api::Ticket| TicketData {
@@ -479,20 +491,89 @@ impl Board {
         finished
     }
 
+    /// Les features du projet ouvert : ce qu'un ticket peut recevoir.
+    pub fn features(&self) -> Vec<Feature> {
+        self.imp().labels.borrow().iter().map(feature).collect()
+    }
+
+    async fn update(&self, id: &str, request: api::TicketUpdate) -> bool {
+        let id = id.to_owned();
+        self.change(move |client| {
+            let (id, request) = (id.clone(), request.clone());
+            async move { client.update_ticket(&id, request).await }
+        })
+        .await
+        .is_some()
+    }
+
+    /// Change le titre d'un ticket. Un titre vide n'est pas envoyé.
+    pub async fn rename(&self, id: &str, name: &str) -> bool {
+        let name = name.trim();
+        if name.is_empty() {
+            return false;
+        }
+        let request = api::TicketUpdate {
+            name: Some(name.to_owned()),
+            ..Default::default()
+        };
+        self.update(id, request).await
+    }
+
+    /// Change la description d'un ticket. Vide, elle est retirée.
+    pub async fn set_body(&self, id: &str, body: &str) -> bool {
+        let body = Some(body.trim()).filter(|body| !body.is_empty());
+        let request = api::TicketUpdate {
+            body: Some(body.map(str::to_owned)),
+            ..Default::default()
+        };
+        self.update(id, request).await
+    }
+
+    pub async fn set_priority(&self, id: &str, priority: Priority) -> bool {
+        let request = api::TicketUpdate {
+            priority: Some(api_priority(priority)),
+            ..Default::default()
+        };
+        self.update(id, request).await
+    }
+
+    /// Change la feature d'un ticket, ou la retire. Seule l'étiquette
+    /// affichée est remplacée : les autres étiquettes du ticket restent.
+    pub async fn set_feature(&self, id: &str, feature: Option<&str>) -> bool {
+        let Some(ticket) = self.raw(id) else {
+            return false;
+        };
+        let shown = {
+            let labels = self.imp().labels.borrow();
+            ticket
+                .label_ids
+                .iter()
+                .find(|id| labels.iter().any(|label| &label.id.to_string() == *id))
+                .cloned()
+        };
+        let kept = ticket
+            .label_ids
+            .iter()
+            .filter(|id| Some(*id) != shown.as_ref() && Some(id.as_str()) != feature);
+        let label_ids = feature
+            .map(str::to_owned)
+            .into_iter()
+            .chain(kept.cloned())
+            .collect();
+        let request = api::TicketUpdate {
+            label_ids: Some(label_ids),
+            ..Default::default()
+        };
+        self.update(id, request).await
+    }
+
     /// Archive un ticket, ou le restaure. L'archivage peut être défait.
     pub async fn set_archived(&self, id: &str, archived: bool) -> bool {
-        let ticket = id.to_owned();
-        let updated = self
-            .change(move |client| {
-                let id = ticket.clone();
-                let request = api::TicketUpdate {
-                    is_archived: Some(archived),
-                    ..Default::default()
-                };
-                async move { client.update_ticket(&id, request).await }
-            })
-            .await
-            .is_some();
+        let request = api::TicketUpdate {
+            is_archived: Some(archived),
+            ..Default::default()
+        };
+        let updated = self.update(id, request).await;
         let undo = (updated && archived).then(|| Undo::Unarchive { id: id.to_owned() });
         self.imp().undo.replace(undo);
         updated
@@ -606,6 +687,7 @@ pub mod tests {
     const DOING: &str = "00000000-0000-4000-8000-000000000002";
     const DONE: &str = "00000000-0000-4000-8000-000000000003";
     const KANBAN: &str = "00000000-0000-4000-8000-0000000000a1";
+    const SERVER: &str = "00000000-0000-4000-8000-0000000000a2";
 
     /// L'identifiant du ticket numéro `n` de ces tests.
     pub fn id(n: u32) -> String {
@@ -621,7 +703,10 @@ pub mod tests {
     }
 
     pub fn labels() -> Value {
-        json!([{ "id": KANBAN, "projectId": PROJECT, "slug": "kanban", "name": "Kanban", "color": "#5A78C8" }])
+        json!([
+            { "id": KANBAN, "projectId": PROJECT, "slug": "kanban", "name": "Kanban", "color": "#5A78C8" },
+            { "id": SERVER, "projectId": PROJECT, "slug": "serveur", "name": "Serveur", "color": "#E8A04A" },
+        ])
     }
 
     /// Un ticket tel que l'API l'écrit. `more` remplace des champs.
@@ -829,6 +914,79 @@ pub mod tests {
 
             assert!(board.undo().await);
             assert!(!board.can_undo());
+        });
+    }
+
+    /// Attend une modification du ticket `n`, avec exactement ce corps.
+    async fn expect_update(api: &MockServer, n: u32, body: Value) {
+        Mock::given(method("PATCH"))
+            .and(path(format!("/v1/tickets/{}", id(n))))
+            .and(body_json(body))
+            .respond_with(ResponseTemplate::new(200).set_body_json(ticket(
+                n,
+                "Modifié",
+                TODO,
+                0,
+                json!({}),
+            )))
+            .expect(1)
+            .mount(api)
+            .await;
+    }
+
+    #[test]
+    fn editing_a_ticket_sends_only_the_changed_field() {
+        let api = runtime::block_on(async {
+            let api = server().await;
+            mount_project(&api).await;
+            expect_update(&api, 2, json!({ "name": "Version 1.1" })).await;
+            expect_update(&api, 2, json!({ "body": "Ce qui reste." })).await;
+            expect_update(&api, 5, json!({ "body": null })).await;
+            expect_update(&api, 2, json!({ "priority": "high" })).await;
+            expect_update(&api, 1, json!({ "priority": null })).await;
+            api
+        });
+        on_main_loop(|| async {
+            let session = session(api.uri(), MemoryStore::holding("renouv-1"), None);
+            session.restore().await;
+            let board = Board::new(&session);
+            board.open(PROJECT).await;
+
+            assert!(board.rename(&id(2), "  Version 1.1 ").await);
+            // Un titre vide ne part pas : le faux serveur le refuserait.
+            assert!(!board.rename(&id(2), "   ").await);
+            assert!(board.set_body(&id(2), "Ce qui reste.\n").await);
+            assert!(board.set_body(&id(5), "  ").await);
+            assert!(board.set_priority(&id(2), Priority::High).await);
+            assert!(board.set_priority(&id(1), Priority::None).await);
+        });
+    }
+
+    #[test]
+    fn changing_the_feature_replaces_the_shown_label() {
+        let api = runtime::block_on(async {
+            let api = server().await;
+            mount_project(&api).await;
+            expect_update(&api, 1, json!({ "labelIds": [SERVER] })).await;
+            expect_update(&api, 2, json!({ "labelIds": [KANBAN] })).await;
+            expect_update(&api, 5, json!({ "labelIds": [] })).await;
+            api
+        });
+        on_main_loop(|| async {
+            let session = session(api.uri(), MemoryStore::holding("renouv-1"), None);
+            session.restore().await;
+            let board = Board::new(&session);
+            board.open(PROJECT).await;
+            let features: Vec<String> = board
+                .features()
+                .into_iter()
+                .map(|feature| feature.name)
+                .collect();
+            assert_eq!(features, ["Kanban", "Serveur"]);
+
+            assert!(board.set_feature(&id(1), Some(SERVER)).await);
+            assert!(board.set_feature(&id(2), Some(KANBAN)).await);
+            assert!(board.set_feature(&id(5), None).await);
         });
     }
 

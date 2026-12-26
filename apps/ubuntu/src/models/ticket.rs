@@ -34,6 +34,14 @@ pub enum Priority {
 }
 
 impl Priority {
+    pub const ALL: [Self; 5] = [
+        Self::None,
+        Self::Low,
+        Self::Medium,
+        Self::High,
+        Self::Urgent,
+    ];
+
     pub fn label(self) -> &'static str {
         match self {
             Self::None => "Aucune",
@@ -48,6 +56,7 @@ impl Priority {
 /// La feature d'un ticket : un label de son projet.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Feature {
+    pub id: String,
     pub name: String,
     /// `#RRGGBB`.
     pub color: String,
