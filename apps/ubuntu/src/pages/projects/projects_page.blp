@@ -1,0 +1,85 @@
+using Gtk 4.0;
+
+template $OverkillProjectsPage: Box {
+  orientation: vertical;
+
+  styles [
+    "glass-panel",
+    "page",
+  ]
+
+  Label {
+    label: "Projets";
+    xalign: 0;
+
+    styles [
+      "t-page-title",
+    ]
+  }
+
+  Stack stack {
+    vexpand: true;
+
+    StackPage {
+      name: "loading";
+
+      child: Box {
+        halign: center;
+        valign: center;
+        accessible-role: presentation;
+
+        styles [
+          "spinner",
+        ]
+      };
+    }
+
+    StackPage {
+      name: "message";
+
+      child: Box {
+        orientation: vertical;
+        halign: center;
+        valign: center;
+
+        styles [
+          "page-message",
+        ]
+
+        Label message {
+          styles [
+            "muted",
+          ]
+        }
+
+        Button retry {
+          label: "Réessayer";
+          halign: center;
+
+          styles [
+            "btn",
+            "btn-secondary",
+          ]
+        }
+      };
+    }
+
+    StackPage {
+      name: "list";
+
+      child: ScrolledWindow {
+        hscrollbar-policy: never;
+
+        child: FlowBox grid {
+          valign: start;
+          homogeneous: true;
+          selection-mode: none;
+          min-children-per-line: 2;
+          max-children-per-line: 2;
+          column-spacing: 18;
+          row-spacing: 18;
+        };
+      };
+    }
+  }
+}

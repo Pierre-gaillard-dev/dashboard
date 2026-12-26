@@ -1,0 +1,68 @@
+/* Liste des projets : deux cartes par ligne. Première version, à comparer
+   ([projets-et-tickets.md](../../../docs/projets-et-tickets.md)). */
+/* La zone défilante déborde de la page, pour ne pas couper l'ombre des cartes. */
+projects-page scrolledwindow {
+  margin: 0 calc(-1 * var(--space-12));
+}
+
+projects-page flowbox {
+  padding: 0 var(--space-12) var(--space-24);
+}
+
+projects-page flowboxchild {
+  padding: 0;
+  border-radius: var(--radius-inner);
+  background: none;
+}
+
+projects-page button.project-card {
+  padding: 0;
+  font-weight: 400;
+  transition: transform var(--duration-hover) ease-out;
+}
+
+projects-page button.project-card:hover {
+  transform: translateY(-2px);
+}
+
+projects-page .project-cover {
+  min-height: 190px;
+  border-radius: var(--radius-inner) var(--radius-inner) 0 0;
+}
+
+projects-page .project-cover .planet {
+  min-width: 190px;
+  min-height: 190px;
+  margin: 34px 36px 0 0;
+}
+
+projects-page .project-foot {
+  padding: 14px 18px var(--space-16);
+  border-spacing: var(--space-12);
+}
+
+projects-page .project-foot .project-name {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+projects-page .project-foot .counts {
+  font-size: 13px;
+  color: var(--fg-muted);
+}
+
+projects-page .project-foot image {
+  color: var(--fg-muted);
+  -gtk-icon-size: var(--icon-ui);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  projects-page button.project-card {
+    transition: none;
+  }
+
+  projects-page button.project-card:hover {
+    transform: none;
+  }
+}
