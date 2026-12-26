@@ -1,9 +1,24 @@
-/* Fenêtre : le sol et ses deux lueurs. */
+/* Fenêtre : le sol, ses deux lueurs et, par-dessus, un champ d'étoiles qui se
+   répète. Le token `star` est transparent en thème clair. */
 window.overkill {
   background-color: var(--ground);
   background-image:
+    radial-gradient(1px 1px at 40px 60px, var(--star), transparent),
+    radial-gradient(1.5px 1.5px at 210px 150px, var(--star), transparent),
+    radial-gradient(1px 1px at 320px 280px, var(--star), transparent),
+    radial-gradient(1px 1px at 130px 330px, var(--star), transparent),
+    radial-gradient(1.5px 1.5px at 400px 40px, var(--star), transparent),
     radial-gradient(900px 620px at 6% -6%, var(--glow-violet), transparent 62%),
     radial-gradient(820px 620px at 104% 108%, var(--glow-teal), transparent 60%);
+  background-size:
+    440px 380px,
+    440px 380px,
+    440px 380px,
+    440px 380px,
+    440px 380px,
+    auto,
+    auto;
+  background-repeat: repeat, repeat, repeat, repeat, repeat, no-repeat, no-repeat;
   color: var(--fg);
 }
 
