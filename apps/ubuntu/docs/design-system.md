@@ -6,9 +6,9 @@ Référence visuelle (artefacts privés) : le [design system](https://claude.ai/
 
 ## Écrans
 
-La fenêtre assemblée avec les tokens et composants ci-dessous. Le tableau Kanban sert d'exemple de contenu : sa mise en page détaillée reste à concevoir. Les écrans de bienvenue et de connexion sont décrits dans [connexion.md](connexion.md).
+La fenêtre assemblée avec les tokens et composants ci-dessous. Le contenu des écrans de projet est décrit dans [projets-et-tickets.md](projets-et-tickets.md), celui de la bienvenue et de la connexion dans [connexion.md](connexion.md).
 
-![Écran Tickets en thème clair : barre latérale en verre, en-tête avec recherche et bouton « + Ticket », tableau Kanban en trois colonnes](images/ecran-tickets-clair.png)
+![Onglet Tickets d'un projet en thème clair : barre latérale en verre, en-tête avec recherche et bouton « + Ticket », liste des tickets et détail](images/ecran-tickets-clair.png)
 
 _Tickets, thème clair._
 
@@ -18,11 +18,11 @@ _Tickets, nuit spatiale._
 
 ![Palette Ctrl K ouverte au-dessus de l'écran Tickets, avec des résultats groupés en Tickets, Aller à et Actions](images/ecran-palette.png)
 
-_Palette Ctrl K ouverte, saisie en cours._
+_Palette Ctrl K ouverte, saisie en cours. L'arrière-plan montre l'ancienne navigation._
 
 ![Menu du compte ouvert au-dessus du bloc compte et toast de succès en bas à droite, en nuit spatiale](images/ecran-compte-nuit.png)
 
-_Menu du compte et toast, nuit spatiale._
+_Menu du compte et toast, nuit spatiale. L'arrière-plan montre l'ancienne navigation._
 
 ## Principes
 
@@ -34,8 +34,8 @@ _Menu du compte et toast, nuit spatiale._
 ## Fenêtre
 
 - Fond : `ground` + lueur `glow-violet` en haut à gauche (ellipse 900×620 px centrée à 6 % / −6 %, transparente à 62 %) + lueur `glow-teal` en bas à droite (820×620 px à 104 % / 108 %, 60 %). En nuit spatiale, un champ d'étoiles discret.
-- Barre latérale en verre (`sidebar-width`) : logo et nom « Overkill », bouton « + », Accueil, Tickets, Activité, section « Projets » repliable (planètes), section « Outils » (Diagrammes, Contenu portfolio, Assistant « Bientôt »), Paramètres, bloc compte avec l'état de synchronisation.
-- En-tête (`header-height`, sans fond) : fil d'Ariane, pilule de recherche qui ouvre la palette, notifications, bouton primaire « + Ticket », contrôles de fenêtre.
+- Barre latérale en verre (`sidebar-width`) : logo et nom « Overkill », Accueil, Projets, Activité, Assistant (« Bientôt »), Paramètres, bloc compte avec l'état de synchronisation. Tickets et diagrammes sont dans chaque projet ([décision 0006](decisions/0006-navigation-par-projet.md)).
+- En-tête (`header-height`, sans fond) : fil d'Ariane, pilule de recherche qui ouvre la palette, notifications, bouton primaire selon la page (« + Ticket », « + Diagramme »), contrôles de fenêtre.
 - Contenu : une grande carte en verre (eyebrow, titre de page, description). Marge `space-10` autour des panneaux.
 - Raccourcis : Ctrl K (palette), N (nouveau ticket), G puis T (tickets), Ctrl ? (raccourcis), Échap (fermer).
 
@@ -195,20 +195,21 @@ Montserrat (`display`) pour le nom de l'app, les titres et les libellés de sect
 
 ## Composants
 
-| Composant      | Rôle                                                                                                 |
-| -------------- | ---------------------------------------------------------------------------------------------------- |
-| GlassPanel     | Les quatre surfaces en verre.                                                                        |
-| Button         | Primaire (un par vue), secondaire en verre, discret, danger, rond ; 5 états.                         |
-| NavItem        | Entrée de la barre latérale : repos, survol, actif, focus, nouveauté, « Bientôt ».                   |
-| CommandPalette | Palette Ctrl K : groupes « Aller à » et « Actions », raccourcis.                                     |
-| AccountMenu    | Bloc compte et son menu flottant (Profil, Sessions et appareils, Thème, Raccourcis, Se déconnecter). |
-| TextField      | Champ (repos, focus, erreur, désactivé) et pilule de recherche.                                      |
-| Checkbox       | Sous-tickets : cochée = barrée et atténuée.                                                          |
-| Switch         | Réglage appliqué immédiatement.                                                                      |
-| Badge          | Statuts du Kanban (forme + couleur), priorités, labels de projet, compteurs.                         |
-| SyncStatus     | Synchronisé, synchronisation, hors ligne, échec + « Réessayer ».                                     |
-| Toast          | Succès avec « Annuler », information, erreur persistante.                                            |
-| Tooltip        | Infobulle pleine et touches de raccourci.                                                            |
+| Composant      | Rôle                                                                                                                                                        |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GlassPanel     | Les quatre surfaces en verre.                                                                                                                               |
+| Button         | Primaire (un par vue), secondaire en verre, discret, danger, rond ; 5 états.                                                                                |
+| NavItem        | Entrée de la barre latérale : repos, survol, actif, focus, nouveauté, « Bientôt ».                                                                          |
+| CommandPalette | Palette Ctrl K : groupes « Aller à » et « Actions », raccourcis.                                                                                            |
+| AccountMenu    | Bloc compte et son menu flottant (Profil, Sessions et appareils, Thème, Raccourcis, Se déconnecter).                                                        |
+| Tabs           | Onglets soulignés : texte `fg-muted`, actif en `fg` graisse 600 avec un trait `accent` de 2 px. Sert aussi aux petits choix (FR / EN, Terminés / Archivés). |
+| TextField      | Champ (repos, focus, erreur, désactivé) et pilule de recherche.                                                                                             |
+| Checkbox       | Sous-tickets : cochée = barrée et atténuée.                                                                                                                 |
+| Switch         | Réglage appliqué immédiatement.                                                                                                                             |
+| Badge          | Statuts du Kanban (forme + couleur), priorités, labels de projet, compteurs.                                                                                |
+| SyncStatus     | Synchronisé, synchronisation, hors ligne, échec + « Réessayer ».                                                                                            |
+| Toast          | Succès avec « Annuler », information, erreur persistante.                                                                                                   |
+| Tooltip        | Infobulle pleine et touches de raccourci.                                                                                                                   |
 
 Le détail de chaque composant (anatomie, états, règles d'usage) est dans l'artefact design system.
 

@@ -43,7 +43,7 @@ Commentaires, historique des changements, temps estimé, statuts par projet, tic
 ## Apps concernées
 
 - `apps/api` : CRUD, réordonnancement, dates automatiques, pièces jointes, archivage.
-- `apps/ubuntu`, `apps/kotlin` : interfaces principales.
+- `apps/ubuntu`, `apps/kotlin` : interfaces principales. Sur Ubuntu, les tickets s'affichent en liste avec leur détail, et seuls ceux à faire et en cours sont visibles ([écrans](../../apps/ubuntu/docs/projets-et-tickets.md)).
 
 ## Données
 
