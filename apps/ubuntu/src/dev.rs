@@ -3,7 +3,8 @@
 //! - `OVERKILL_THEME=clair|nuit|systeme` : thème de cette session, sans toucher à la préférence.
 //! - `OVERKILL_ACTIVATE=win.navigate::settings,win.sidebar-collapsed` : actions
 //!   à déclencher au démarrage. Avec `@900`, une action attend 900 ms : de quoi
-//!   capturer une animation en cours (la capture part à 1200 ms).
+//!   capturer une animation en cours (la capture part à 1200 ms). L'action
+//!   d'un écran s'écrit avec son préfixe : `tickets.finish::<id>`.
 //! - `OVERKILL_ONBOARDING=connexion` : fige la bienvenue et la connexion sur une
 //!   étape (`demarrage`, `bienvenue`, `connexion`, `attente`, `reussi`, `expiree`,
 //!   `refus`, `interrompue`, `serveur`, `trousseau`, `sans-client`,
@@ -17,6 +18,9 @@
 //!   affiche le temps moyen d'un rendu, puis quitte. L'app tourne alors à côté
 //!   d'une instance déjà ouverte au lieu de la réveiller, et sa session vit en
 //!   mémoire : elle ne touche pas au trousseau.
+//! - `OVERKILL_SIZE=960x600` : taille de la fenêtre pour cette session.
+//! - `OVERKILL_SCREENSHOT_AT=3000` : le moment de la capture, en millisecondes
+//!   (1200 par défaut). À repousser quand l'écran attend une réponse de l'API.
 
 use std::time::{Duration, Instant};
 
@@ -94,11 +98,22 @@ pub fn install(app: &Application, window: &gtk::Window) {
         );
     }
 
+    if let Some((width, height)) = std::env::var("OVERKILL_SIZE").ok().and_then(|size| {
+        let (width, height) = size.split_once('x')?;
+        Some((width.parse().ok()?, height.parse().ok()?))
+    }) {
+        window.set_default_size(width, height);
+    }
+
     let Some(path) = std::env::var_os("OVERKILL_SCREENSHOT") else {
         return;
     };
     let window = window.clone();
-    glib::timeout_add_local_once(Duration::from_millis(1200), move || {
+    let delay = std::env::var("OVERKILL_SCREENSHOT_AT")
+        .ok()
+        .and_then(|delay| delay.parse().ok())
+        .unwrap_or(1200);
+    glib::timeout_add_local_once(Duration::from_millis(delay), move || {
         capture(&window, std::path::Path::new(&path));
         // Même chemin qu'une vraie fermeture : la fenêtre enregistre sa taille.
         window.close();
@@ -115,9 +130,32 @@ fn activate(app: &Application, window: &gtk::Window, detailed: &str) {
         Ok((name, target)) if scope == "win" => {
             WidgetExt::activate_action(window, &format!("win.{name}"), target.as_ref()).ok();
         }
-        Ok((name, target)) => app.activate_action(&name, target.as_ref()),
+        Ok((name, target)) if scope == "app" => app.activate_action(&name, target.as_ref()),
+        // L'action d'un écran (`tickets.finish::<id>`) : elle n'est connue que
+        // de ses widgets.
+        Ok((name, target)) => {
+            let name = format!("{scope}.{name}");
+            if !activate_in_tree(window.upcast_ref(), &name, target.as_ref()) {
+                eprintln!("aucun widget affiché ne connaît l'action {name}");
+            }
+        }
         Err(error) => eprintln!("action illisible « {detailed} » : {error}"),
     }
+}
+
+/// Déclenche l'action sur le premier widget de l'arbre qui la connaît.
+fn activate_in_tree(root: &gtk::Widget, name: &str, target: Option<&glib::Variant>) -> bool {
+    if root.activate_action(name, target).is_ok() {
+        return true;
+    }
+    let mut child = root.first_child();
+    while let Some(widget) = child {
+        if activate_in_tree(&widget, name, target) {
+            return true;
+        }
+        child = widget.next_sibling();
+    }
+    false
 }
 
 fn capture(window: &gtk::Window, path: &std::path::Path) {

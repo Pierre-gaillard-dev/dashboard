@@ -29,17 +29,19 @@ Sans eux, l'app se lance mais ne peut pas se connecter. Au lancement, la variabl
 
 Raccourcis : `F9` replie la barre latérale, `Ctrl ,` ouvre les paramètres, `Ctrl Q` quitte.
 
-En build de debug, sept variables d'environnement aident à vérifier l'app ([src/dev.rs](src/dev.rs)) :
+En build de debug, neuf variables d'environnement aident à vérifier l'app ([src/dev.rs](src/dev.rs)) :
 
 | Variable                                                             | Effet                                                                                                                                                              |
 | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `OVERKILL_THEME=nuit`                                                | Thème de cette session (`clair`, `nuit`, `systeme`), sans toucher à la préférence                                                                                  |
-| `OVERKILL_ACTIVATE=win.navigate::settings,win.sidebar-collapsed@900` | Actions déclenchées au démarrage. `@900` retarde une action de 900 ms, pour capturer une animation en cours                                                        |
+| `OVERKILL_ACTIVATE=win.navigate::settings,win.sidebar-collapsed@900` | Actions déclenchées au démarrage. `@900` retarde une action de 900 ms. L'action d'un écran s'écrit avec son préfixe (`project.tab::infos`, `tickets.finish::<id>`) |
 | `OVERKILL_ONBOARDING=app`                                            | Ouvre l'app sans compte Google. Avec le nom d'une étape (`attente`, `refus`…), fige l'écran de connexion sur elle ([connexion.md](docs/connexion.md#dans-le-code)) |
 | `OVERKILL_REFRESH_TOKEN=<jeton>`                                     | La session part de ce jeton de renouvellement et vit en mémoire, sans lire ni écrire le trousseau                                                                  |
 | `OVERKILL_TRACE_SESSION=1`                                           | Écrit chaque changement de la session (état, échec) sur la sortie d'erreur                                                                                         |
 | `OVERKILL_NO_BLUR=1`                                                 | Retire tous les flous, pour comparer le coût du rendu                                                                                                              |
 | `OVERKILL_SCREENSHOT=/chemin.png`                                    | Rend la fenêtre dans un PNG, affiche le temps moyen d'un rendu, quitte. Ne réveille pas une instance déjà ouverte, et ne touche pas au trousseau                   |
+| `OVERKILL_SCREENSHOT_AT=3000`                                        | Moment de la capture, en millisecondes (1200 par défaut). À repousser quand l'écran attend une réponse de l'API                                                    |
+| `OVERKILL_SIZE=960x600`                                              | Taille de la fenêtre pour cette session                                                                                                                            |
 
 Pour essayer sans modifier ses propres préférences : `GSETTINGS_BACKEND=memory cargo run`.
 
