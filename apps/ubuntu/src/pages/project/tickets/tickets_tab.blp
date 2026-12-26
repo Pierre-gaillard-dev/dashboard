@@ -1,0 +1,496 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $OverkillTicketsTab: Adw.Bin {
+  child: Overlay {
+    child: Stack stack {
+      StackPage {
+        name: "loading";
+
+        child: Box {
+          halign: center;
+          valign: center;
+          accessible-role: presentation;
+
+          styles [
+            "spinner",
+          ]
+        };
+      }
+
+      StackPage {
+        name: "failed";
+
+        child: Box {
+          orientation: vertical;
+          halign: center;
+          valign: center;
+
+          styles [
+            "page-message",
+          ]
+
+          Label {
+            label: "Les tickets n'ont pas pu être chargés.";
+
+            styles [
+              "muted",
+            ]
+          }
+
+          Button {
+            label: "Réessayer";
+            halign: center;
+            action-name: "tickets.reload";
+
+            styles [
+              "btn",
+              "btn-secondary",
+            ]
+          }
+        };
+      }
+
+      StackPage {
+        name: "board";
+
+        child: $OverkillSplit {
+          // La liste : « En cours » puis « À faire ».
+          Box {
+            orientation: vertical;
+
+            styles [
+              "lists",
+            ]
+
+            ScrolledWindow {
+              hscrollbar-policy: never;
+              vexpand: true;
+
+              child: Box {
+                orientation: vertical;
+
+                styles [
+                  "sections",
+                ]
+
+                Box doing_section {
+                  orientation: vertical;
+
+                  styles [
+                    "section",
+                  ]
+
+                  Box {
+                    styles [
+                      "section-head",
+                    ]
+
+                    Label {
+                      label: "En cours";
+
+                      styles [
+                        "section-name",
+                      ]
+                    }
+
+                    Label doing_count {
+                      hexpand: true;
+                      xalign: 0;
+
+                      styles [
+                        "count",
+                      ]
+                    }
+
+                    Button {
+                      icon-name: "ph-plus-symbolic";
+                      tooltip-text: "Ajouter un ticket dans En cours";
+                      action-name: "tickets.add";
+                      action-target: "'doing'";
+
+                      styles [
+                        "btn-quiet",
+                      ]
+                    }
+                  }
+
+                  ListBox doing_list {
+                    selection-mode: none;
+
+                    styles [
+                      "tickets",
+                    ]
+                  }
+
+                  Entry doing_entry {
+                    visible: false;
+                    placeholder-text: "Titre du ticket";
+
+                    styles [
+                      "new-ticket",
+                    ]
+                  }
+                }
+
+                Box todo_section {
+                  orientation: vertical;
+
+                  styles [
+                    "section",
+                  ]
+
+                  Box {
+                    styles [
+                      "section-head",
+                    ]
+
+                    Label {
+                      label: "À faire";
+
+                      styles [
+                        "section-name",
+                      ]
+                    }
+
+                    Label todo_count {
+                      hexpand: true;
+                      xalign: 0;
+
+                      styles [
+                        "count",
+                      ]
+                    }
+
+                    Button {
+                      icon-name: "ph-plus-symbolic";
+                      tooltip-text: "Ajouter un ticket dans À faire";
+                      action-name: "tickets.add";
+                      action-target: "'todo'";
+
+                      styles [
+                        "btn-quiet",
+                      ]
+                    }
+                  }
+
+                  ListBox todo_list {
+                    selection-mode: none;
+
+                    styles [
+                      "tickets",
+                    ]
+                  }
+
+                  Entry todo_entry {
+                    visible: false;
+                    placeholder-text: "Titre du ticket";
+
+                    styles [
+                      "new-ticket",
+                    ]
+                  }
+                }
+              };
+            }
+
+            // N'apparaît que pendant un glisser-déposer.
+            Box drop_zone {
+              visible: false;
+              halign: fill;
+
+              styles [
+                "drop-zone",
+              ]
+
+              Image {
+                icon-name: "ph-check-circle-symbolic";
+              }
+
+              Label {
+                label: "Déposer ici pour terminer";
+              }
+            }
+          }
+
+          // Le détail du ticket sélectionné.
+          ScrolledWindow {
+            hscrollbar-policy: never;
+
+            child: Stack detail_stack {
+              StackPage {
+                name: "empty";
+
+                child: Label {
+                  label: "Aucun ticket ouvert dans ce projet.";
+                  xalign: 0;
+                  valign: start;
+
+                  styles [
+                    "muted",
+                    "no-ticket",
+                  ]
+                };
+              }
+
+              StackPage {
+                name: "ticket";
+
+                child: Box {
+                  orientation: vertical;
+
+                  styles [
+                    "glass-card",
+                    "detail",
+                  ]
+
+                  Box {
+                    styles [
+                      "detail-head",
+                    ]
+
+                    Label detail_title {
+                      xalign: 0;
+                      wrap: true;
+                      wrap-mode: word_char;
+                      hexpand: true;
+
+                      styles [
+                        "detail-title",
+                      ]
+                    }
+
+                    Button {
+                      icon-name: "ph-archive-symbolic";
+                      tooltip-text: "Archiver";
+                      valign: start;
+                      action-name: "tickets.archive-selected";
+
+                      styles [
+                        "btn-quiet",
+                      ]
+                    }
+
+                    Button {
+                      valign: start;
+                      action-name: "tickets.finish-selected";
+
+                      styles [
+                        "btn",
+                        "btn-secondary",
+                      ]
+
+                      child: Box {
+                        Image {
+                          icon-name: "ph-check-symbolic";
+                        }
+
+                        Label {
+                          label: "Terminer";
+                        }
+                      };
+                    }
+                  }
+
+                  Adw.WrapBox {
+                    child-spacing: 28;
+                    line-spacing: 8;
+
+                    styles [
+                      "meta",
+                    ]
+
+                    Box {
+                      orientation: vertical;
+
+                      Label {
+                        label: "Statut";
+                        xalign: 0;
+
+                        styles [
+                          "t-caption",
+                          "muted",
+                        ]
+                      }
+
+                      Button status_button {
+                        halign: start;
+                        action-name: "tickets.swap-selected";
+
+                        styles [
+                          "meta-button",
+                        ]
+
+                        child: Box {
+                          Label status_label {}
+
+                          Image {
+                            icon-name: "ph-caret-up-down-symbolic";
+                          }
+                        };
+                      }
+                    }
+
+                    Box {
+                      orientation: vertical;
+
+                      Label {
+                        label: "Priorité";
+                        xalign: 0;
+
+                        styles [
+                          "t-caption",
+                          "muted",
+                        ]
+                      }
+
+                      Label priority_label {
+                        xalign: 0;
+
+                        styles [
+                          "value",
+                        ]
+                      }
+                    }
+
+                    Box {
+                      orientation: vertical;
+
+                      Label {
+                        label: "Feature";
+                        xalign: 0;
+
+                        styles [
+                          "t-caption",
+                          "muted",
+                        ]
+                      }
+
+                      Box feature_box {
+                        styles [
+                          "value",
+                          "feature",
+                        ]
+                      }
+                    }
+
+                    Box {
+                      orientation: vertical;
+
+                      Label {
+                        label: "Commencé";
+                        xalign: 0;
+
+                        styles [
+                          "t-caption",
+                          "muted",
+                        ]
+                      }
+
+                      Label started_label {
+                        xalign: 0;
+
+                        styles [
+                          "value",
+                        ]
+                      }
+                    }
+                  }
+
+                  Separator {}
+
+                  Label body_label {
+                    xalign: 0;
+                    wrap: true;
+                    wrap-mode: word_char;
+                    selectable: true;
+
+                    styles [
+                      "body",
+                    ]
+                  }
+
+                  Box {
+                    orientation: vertical;
+
+                    styles [
+                      "detail-subs",
+                    ]
+
+                    Label {
+                      label: "Sous-tickets";
+                      xalign: 0;
+
+                      styles [
+                        "subs-title",
+                      ]
+                    }
+
+                    Box subs_box {
+                      orientation: vertical;
+                    }
+
+                    Button add_sub {
+                      halign: start;
+                      action-name: "tickets.add-sub";
+
+                      styles [
+                        "add-sub",
+                      ]
+
+                      child: Box {
+                        Image {
+                          icon-name: "ph-plus-symbolic";
+                        }
+
+                        Label {
+                          label: "Ajouter un sous-ticket";
+                        }
+                      };
+                    }
+
+                    Entry sub_entry {
+                      visible: false;
+                      placeholder-text: "Titre du sous-ticket";
+
+                      styles [
+                        "new-ticket",
+                      ]
+                    }
+                  }
+                };
+              }
+            };
+          }
+        };
+      }
+    };
+
+    // Confirme une action et propose de l'annuler.
+
+    [overlay]
+    Box toast {
+      visible: false;
+      halign: center;
+      valign: end;
+
+      styles [
+        "toast",
+      ]
+
+      Image toast_icon {}
+
+      Label toast_label {}
+
+      Button toast_undo {
+        label: "Annuler";
+        action-name: "tickets.undo";
+
+        styles [
+          "btn",
+          "btn-ghost",
+        ]
+      }
+    }
+  };
+}

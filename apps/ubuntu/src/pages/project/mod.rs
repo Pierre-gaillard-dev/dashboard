@@ -1,0 +1,39 @@
+//! La page d'un projet : ses onglets Infos, Tickets et Diagrammes
+//! ([décision 0006](../../../docs/decisions/0006-navigation-par-projet.md)).
+
+mod history;
+mod imp;
+mod infos;
+mod ticket_row;
+mod tickets;
+
+use gtk::glib;
+use gtk::subclass::prelude::*;
+
+use crate::models::Project;
+use crate::services::board::Board;
+use crate::services::projects::Projects;
+
+glib::wrapper! {
+    pub struct ProjectPage(ObjectSubclass<imp::ProjectPage>)
+        @extends gtk::Box, gtk::Widget,
+        @implements gtk::Accessible, gtk::Buildable, gtk::ConstraintTarget, gtk::Orientable;
+}
+
+impl ProjectPage {
+    pub fn new(projects: &Projects, board: &Board) -> Self {
+        let page: Self = glib::Object::new();
+        page.imp().setup(projects, board);
+        page
+    }
+
+    /// Affiche un projet, sur son onglet Tickets.
+    pub fn open(&self, project: &Project) {
+        self.imp().open(project);
+    }
+
+    /// Ouvre la saisie d'un nouveau ticket.
+    pub fn start_new_ticket(&self) {
+        self.imp().start_new_ticket();
+    }
+}

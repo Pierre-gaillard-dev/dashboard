@@ -1,0 +1,103 @@
+/* Onglet Infos d'un projet. Première version, à comparer. */
+infos-tab {
+  border-spacing: 32px;
+}
+
+infos-tab .infos-main {
+  border-spacing: 22px;
+}
+
+infos-tab .infos-aside {
+  border-spacing: var(--space-24);
+}
+
+infos-tab .project-cover {
+  min-height: 178px;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-inner);
+}
+
+infos-tab .project-cover .planet {
+  min-width: 220px;
+  min-height: 220px;
+  margin: 40px 60px 0 0;
+}
+
+infos-tab .block {
+  border-spacing: var(--space-8);
+}
+
+infos-tab .block-title {
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+infos-tab .tabs {
+  border-spacing: 14px;
+}
+
+infos-tab .tabs button.tab {
+  min-height: 28px;
+}
+
+infos-tab .description {
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+infos-tab .description.none,
+infos-tab .line.none {
+  color: var(--fg-muted);
+}
+
+infos-tab .line {
+  min-height: 28px;
+  border-spacing: var(--space-10);
+}
+
+infos-tab .line image {
+  -gtk-icon-size: var(--icon-nav);
+}
+
+infos-tab .bloc {
+  min-height: 40px;
+  border-spacing: var(--space-12);
+}
+
+infos-tab .bloc image {
+  color: var(--fg-muted);
+  -gtk-icon-size: var(--icon-nav);
+}
+
+infos-tab .bloc .name {
+  font-weight: 500;
+}
+
+infos-tab button.link {
+  min-height: 28px;
+  padding: 0;
+  border: none;
+  background: none;
+  box-shadow: none;
+  color: var(--fg);
+  font-weight: 400;
+}
+
+infos-tab button.link > box {
+  border-spacing: var(--space-10);
+}
+
+infos-tab button.link:hover {
+  color: var(--accent-text);
+}
+
+infos-tab .stack-chip {
+  min-height: 26px;
+  padding: 0 var(--space-10);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-label);
+  background-color: var(--control-bg);
+  font-size: 13px;
+  font-weight: 500;
+}

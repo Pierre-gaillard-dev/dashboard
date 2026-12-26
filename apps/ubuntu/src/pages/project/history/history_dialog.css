@@ -1,0 +1,85 @@
+/* Fenêtre des tickets terminés et archivés d'un projet. */
+dialog.history sheet {
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-panel);
+  background-color: var(--ground);
+  background-image: linear-gradient(160deg, var(--glass-dialog-top), var(--glass-dialog-bottom));
+  box-shadow: var(--shadow-dialog);
+  color: var(--fg);
+}
+
+dialog.history .history-body {
+  padding: var(--space-20);
+  border-spacing: var(--space-16);
+}
+
+dialog.history .history-head {
+  padding-left: var(--space-10);
+}
+
+dialog.history .history-title {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+dialog.history .history-tools {
+  padding-left: var(--space-8);
+  border-spacing: var(--space-12);
+}
+
+dialog.history .history-tools .tabs {
+  border-spacing: var(--space-20);
+}
+
+dialog.history .count {
+  color: var(--fg-muted);
+  font-weight: 500;
+}
+
+dialog.history entry {
+  min-height: var(--control-height);
+  border-radius: var(--radius-item);
+}
+
+dialog.history .groups {
+  border-spacing: 18px;
+}
+
+dialog.history .group {
+  border-spacing: var(--space-4);
+}
+
+dialog.history .group-name {
+  padding: 0 var(--space-10) var(--space-2);
+  color: var(--fg-muted);
+}
+
+dialog.history .history-row {
+  min-height: 42px;
+  padding: 0 var(--space-6) 0 var(--space-10);
+  border-radius: var(--radius-item);
+  border-spacing: var(--space-12);
+}
+
+dialog.history .history-row:hover {
+  background-color: var(--accent-hover-bg);
+}
+
+dialog.history .history-row .mark {
+  color: var(--fg-muted);
+  -gtk-icon-size: 20px;
+}
+
+dialog.history .history-row .mark.done {
+  color: var(--success);
+}
+
+dialog.history .history-row .name {
+  font-weight: 500;
+}
+
+dialog.history .none {
+  padding: var(--space-24) var(--space-10);
+  color: var(--fg-muted);
+}

@@ -1,0 +1,137 @@
+using Gtk 4.0;
+
+template $OverkillProjectPage: Box {
+  orientation: vertical;
+
+  styles [
+    "glass-panel",
+    "page",
+  ]
+
+  // Le nom du projet, ses onglets, et l'action propre à l'onglet affiché.
+  Box {
+    styles [
+      "project-head",
+    ]
+
+    Box {
+      styles [
+        "project-title",
+      ]
+
+      Box planet {
+        valign: center;
+
+        styles [
+          "planet",
+        ]
+      }
+
+      Label {
+        label: bind template.title;
+        xalign: 0;
+        ellipsize: end;
+
+        styles [
+          "t-page-title",
+        ]
+      }
+    }
+
+    Box {
+      valign: center;
+      accessible-role: tab_list;
+
+      styles [
+        "tabs",
+      ]
+
+      ToggleButton {
+        label: "Infos";
+        action-name: "project.tab";
+        action-target: "'infos'";
+
+        styles [
+          "tab",
+        ]
+      }
+
+      ToggleButton {
+        label: "Tickets";
+        action-name: "project.tab";
+        action-target: "'tickets'";
+
+        styles [
+          "tab",
+        ]
+      }
+
+      ToggleButton {
+        label: "Diagrammes";
+        action-name: "project.tab";
+        action-target: "'diagrams'";
+
+        styles [
+          "tab",
+        ]
+      }
+    }
+
+    Box {
+      hexpand: true;
+    }
+
+    Button history_button {
+      valign: center;
+      tooltip-text: "Tickets terminés et archivés";
+      action-name: "project.history";
+
+      styles [
+        "btn-quiet",
+        "text",
+      ]
+
+      child: Box {
+        Image {
+          icon-name: "ph-check-circle-symbolic";
+        }
+
+        Label {
+          label: "Terminés";
+        }
+
+        Label done_count {}
+      };
+    }
+  }
+
+  Stack tabs {
+    vexpand: true;
+
+    StackPage {
+      name: "infos";
+
+      child: $OverkillInfosTab infos {};
+    }
+
+    StackPage {
+      name: "tickets";
+
+      child: $OverkillTicketsTab tickets {};
+    }
+
+    StackPage {
+      name: "diagrams";
+
+      child: Label {
+        label: "Aucun diagramme dans ce projet.";
+        xalign: 0;
+        valign: start;
+
+        styles [
+          "muted",
+        ]
+      };
+    }
+  }
+}

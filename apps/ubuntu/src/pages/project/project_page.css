@@ -1,0 +1,14 @@
+/* Page d'un projet : son nom, ses onglets, puis l'onglet affiché. */
+project-page .project-head {
+  min-height: var(--control-height);
+  border-spacing: var(--space-24);
+}
+
+project-page .project-title {
+  border-spacing: var(--space-12);
+}
+
+project-page .project-title .planet {
+  min-width: 22px;
+  min-height: 22px;
+}

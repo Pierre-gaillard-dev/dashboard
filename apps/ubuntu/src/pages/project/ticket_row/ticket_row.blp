@@ -1,0 +1,114 @@
+using Gtk 4.0;
+
+template $OverkillTicketRow: Box {
+  orientation: vertical;
+
+  Box {
+    styles [
+      "row-main",
+    ]
+
+    Button check {
+      icon-name: "ph-circle-symbolic";
+      tooltip-text: "Terminer";
+      valign: center;
+      action-name: "tickets.finish";
+
+      styles [
+        "check",
+      ]
+    }
+
+    Button open {
+      hexpand: true;
+      action-name: "tickets.select";
+
+      styles [
+        "open",
+      ]
+
+      child: Box {
+        Box {
+          orientation: vertical;
+          valign: center;
+          hexpand: true;
+
+          styles [
+            "titles",
+          ]
+
+          Label title {
+            xalign: 0;
+            ellipsize: end;
+            // La largeur vient de la liste, pas du titre.
+            max-width-chars: 1;
+            hexpand: true;
+
+            styles [
+              "title",
+            ]
+          }
+
+          Box feature {
+            visible: false;
+
+            styles [
+              "feature",
+            ]
+
+            Label feature_name {
+              xalign: 0;
+              ellipsize: end;
+
+              styles [
+                "t-caption",
+              ]
+            }
+          }
+        }
+
+        Image urgent {
+          icon-name: "ph-flag-symbolic";
+          tooltip-text: "Priorité urgente";
+          visible: false;
+
+          styles [
+            "urgent",
+          ]
+        }
+      };
+    }
+
+    Button subs_toggle {
+      visible: false;
+      valign: center;
+      action-name: "tickets.unfold";
+
+      styles [
+        "btn-quiet",
+        "subs-toggle",
+      ]
+
+      child: Box {
+        Label progress {
+          styles [
+            "t-label",
+          ]
+        }
+
+        Image {
+          icon-name: "ph-caret-right-symbolic";
+        }
+      };
+    }
+  }
+
+  Box subs {
+    orientation: vertical;
+    visible: false;
+
+    styles [
+      "subs",
+    ]
+  }
+}

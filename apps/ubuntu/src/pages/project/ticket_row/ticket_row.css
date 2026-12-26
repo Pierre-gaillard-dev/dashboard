@@ -1,0 +1,141 @@
+/* Ligne d'un ticket dans la liste d'un projet. */
+ticket-row {
+  border-radius: var(--radius-item);
+  transition: background-color var(--duration-hover) ease-out;
+}
+
+ticket-row:hover {
+  background-color: var(--accent-hover-bg);
+}
+
+ticket-row.selected {
+  background-color: var(--accent-selected);
+}
+
+/* La ligne en cours de déplacement reste visible, estompée. */
+ticket-row.dragging {
+  opacity: 0.35;
+}
+
+ticket-row .row-main {
+  min-height: 44px;
+  padding: 0 var(--space-6);
+  border-spacing: var(--space-4);
+}
+
+ticket-row.with-feature .row-main {
+  min-height: 54px;
+}
+
+ticket-row button.check,
+ticket-row button.open {
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-item);
+  background: none;
+  box-shadow: none;
+  font-weight: 400;
+}
+
+ticket-row button.check {
+  min-width: 32px;
+  min-height: 32px;
+  color: var(--control-border);
+  -gtk-icon-size: 20px;
+}
+
+ticket-row button.check:hover {
+  color: var(--success);
+}
+
+ticket-row button.open {
+  padding-right: var(--space-4);
+}
+
+ticket-row button.open > box {
+  border-spacing: var(--space-12);
+}
+
+ticket-row .titles {
+  border-spacing: 1px;
+}
+
+ticket-row .title {
+  font-weight: 500;
+}
+
+ticket-row .feature {
+  border-spacing: var(--space-6);
+  color: var(--fg-muted);
+}
+
+ticket-row image.urgent {
+  color: var(--danger);
+  -gtk-icon-size: var(--icon-ui);
+}
+
+ticket-row button.subs-toggle {
+  padding: 0 var(--space-6) 0 var(--space-8);
+}
+
+ticket-row button.subs-toggle > box {
+  border-spacing: var(--space-4);
+}
+
+ticket-row button.subs-toggle image {
+  -gtk-icon-size: 14px;
+  transition: -gtk-icon-transform var(--duration-hover) ease-out;
+}
+
+ticket-row.unfolded button.subs-toggle image {
+  -gtk-icon-transform: rotate(90deg);
+}
+
+ticket-row .subs {
+  padding: 0 var(--space-12) var(--space-8) 40px;
+}
+
+/* Un sous-ticket : une case ronde et son titre. Sert aussi dans le détail. */
+button.sub-ticket {
+  min-height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-item);
+  background: none;
+  box-shadow: none;
+  font-weight: 400;
+}
+
+button.sub-ticket > box {
+  border-spacing: var(--space-8);
+}
+
+button.sub-ticket image {
+  color: var(--control-border);
+  -gtk-icon-size: var(--icon-nav);
+}
+
+button.sub-ticket:hover image {
+  color: var(--success);
+}
+
+button.sub-ticket.done {
+  color: var(--fg-muted);
+}
+
+button.sub-ticket.done image {
+  color: var(--success);
+}
+
+button.sub-ticket.done label {
+  text-decoration-line: line-through;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ticket-row,
+  ticket-row button.subs-toggle image {
+    transition: none;
+  }
+}

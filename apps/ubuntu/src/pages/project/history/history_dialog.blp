@@ -1,0 +1,126 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $OverkillHistoryDialog: Adw.Dialog {
+  title: "Terminés et archivés";
+  content-width: 640;
+  content-height: 580;
+
+  styles [
+    "history",
+  ]
+
+  child: Box {
+    orientation: vertical;
+
+    styles [
+      "history-body",
+    ]
+
+    Box {
+      styles [
+        "history-head",
+      ]
+
+      Label {
+        label: "Terminés et archivés";
+        xalign: 0;
+        hexpand: true;
+
+        styles [
+          "history-title",
+        ]
+      }
+
+      Button {
+        icon-name: "ph-x-symbolic";
+        tooltip-text: "Fermer";
+        action-name: "history.close";
+
+        styles [
+          "btn-quiet",
+        ]
+      }
+    }
+
+    Box {
+      styles [
+        "history-tools",
+      ]
+
+      Box {
+        hexpand: true;
+        valign: center;
+
+        styles [
+          "tabs",
+        ]
+
+        ToggleButton {
+          action-name: "history.tab";
+          action-target: "'done'";
+
+          styles [
+            "tab",
+          ]
+
+          child: Box {
+            Label {
+              label: "Terminés";
+            }
+
+            Label done_count {
+              styles [
+                "count",
+              ]
+            }
+          };
+        }
+
+        ToggleButton {
+          action-name: "history.tab";
+          action-target: "'archived'";
+
+          styles [
+            "tab",
+          ]
+
+          child: Box {
+            Label {
+              label: "Archivés";
+            }
+
+            Label archived_count {
+              styles [
+                "count",
+              ]
+            }
+          };
+        }
+      }
+
+      Entry search {
+        placeholder-text: "Rechercher";
+        primary-icon-name: "ph-magnifying-glass-symbolic";
+        width-request: 240;
+
+        accessibility {
+          label: "Rechercher dans les tickets terminés et archivés";
+        }
+      }
+    }
+
+    ScrolledWindow {
+      hscrollbar-policy: never;
+      vexpand: true;
+
+      child: Box groups {
+        orientation: vertical;
+
+        styles [
+          "groups",
+        ]
+      };
+    }
+  };
+}

@@ -1,0 +1,214 @@
+/* Onglet Tickets d'un projet : la liste à gauche, le détail à droite. */
+tickets-tab .lists {
+  /* Les lignes débordent dans la marge de la page, comme sur la maquette. */
+  margin-left: calc(-1 * var(--space-10));
+  border-spacing: var(--space-8);
+}
+
+tickets-tab .sections {
+  border-spacing: 14px;
+  padding-bottom: var(--space-24);
+}
+
+tickets-tab .section {
+  border-spacing: var(--space-2);
+}
+
+tickets-tab .section-head {
+  min-height: 32px;
+  padding: 0 var(--space-6) 0 14px;
+  border-spacing: var(--space-8);
+}
+
+tickets-tab .section-name {
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+tickets-tab .count {
+  font-size: 13px;
+  color: var(--fg-muted);
+}
+
+tickets-tab list.tickets {
+  background: none;
+}
+
+tickets-tab list.tickets > row {
+  padding: 0;
+  border-radius: var(--radius-item);
+  background: none;
+  outline-offset: -2px;
+}
+
+/* La section survolée pendant un glisser-déposer. */
+tickets-tab .section.drop-target {
+  border-radius: var(--radius-item);
+  background-color: var(--accent-soft);
+}
+
+tickets-tab entry.new-ticket {
+  min-height: var(--field-height);
+  margin: var(--space-2) var(--space-6);
+  border-radius: var(--radius-item);
+  outline-color: var(--focus-ring);
+}
+
+tickets-tab .drop-zone {
+  min-height: 52px;
+  margin: 0 var(--space-6) 0 var(--space-10);
+  padding: 0 var(--space-16);
+  border: 1.5px dashed var(--success);
+  border-radius: var(--radius-inner);
+  border-spacing: var(--space-10);
+  background-image: linear-gradient(160deg, var(--glass-menu-top), var(--glass-menu-bottom));
+  font-weight: 500;
+}
+
+tickets-tab .drop-zone image {
+  color: var(--success);
+  -gtk-icon-size: 20px;
+}
+
+tickets-tab .drop-zone.drop-target {
+  background-color: var(--success-soft);
+}
+
+tickets-tab .no-ticket {
+  padding: var(--space-6) 0;
+}
+
+tickets-tab .detail {
+  padding: 22px 26px;
+  border-spacing: 18px;
+}
+
+tickets-tab .detail-head {
+  border-spacing: var(--space-12);
+}
+
+tickets-tab .detail-title {
+  font-family: var(--font-display);
+  font-size: 20px;
+  line-height: 26px;
+  font-weight: 700;
+}
+
+tickets-tab .meta .value,
+tickets-tab .meta-button {
+  font-weight: 500;
+}
+
+tickets-tab .meta .feature {
+  border-spacing: var(--space-6);
+}
+
+tickets-tab .meta .urgent {
+  color: var(--danger);
+}
+
+tickets-tab button.meta-button {
+  min-height: 0;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-label);
+  background: none;
+  box-shadow: none;
+}
+
+tickets-tab button.meta-button > box {
+  border-spacing: var(--space-4);
+}
+
+tickets-tab button.meta-button image {
+  -gtk-icon-size: 12px;
+}
+
+tickets-tab button.meta-button:hover {
+  color: var(--accent-text);
+}
+
+tickets-tab .detail separator {
+  min-height: 1px;
+  background-color: var(--line);
+}
+
+tickets-tab .body {
+  line-height: 1.6;
+}
+
+tickets-tab .body.none {
+  color: var(--fg-muted);
+}
+
+tickets-tab .subs-title {
+  padding-bottom: var(--space-6);
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+tickets-tab .detail-subs button.sub-ticket {
+  min-height: 34px;
+}
+
+tickets-tab .detail-subs button.sub-ticket > box {
+  border-spacing: var(--space-10);
+}
+
+tickets-tab .detail-subs button.sub-ticket image {
+  -gtk-icon-size: 20px;
+}
+
+tickets-tab button.add-sub {
+  min-height: 34px;
+  padding: 0 var(--space-2);
+  border: none;
+  background: none;
+  box-shadow: none;
+  color: var(--fg-muted);
+  font-weight: 400;
+}
+
+tickets-tab button.add-sub > box {
+  border-spacing: var(--space-10);
+}
+
+tickets-tab button.add-sub image {
+  -gtk-icon-size: var(--icon-ui);
+}
+
+tickets-tab button.add-sub:hover {
+  color: var(--accent-text);
+}
+
+/* Confirmation flottante, avec « Annuler ». */
+tickets-tab .toast {
+  min-height: 46px;
+  margin-bottom: var(--space-6);
+  padding: 0 var(--space-8) 0 var(--space-16);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-inner);
+  border-spacing: var(--space-12);
+  background-image: linear-gradient(160deg, var(--glass-menu-top), var(--glass-menu-bottom));
+  backdrop-filter: var(--blur-float);
+  box-shadow: var(--shadow-float);
+  font-weight: 500;
+}
+
+tickets-tab .toast image {
+  color: var(--success);
+  -gtk-icon-size: 20px;
+}
+
+tickets-tab .toast.failure image {
+  color: var(--danger);
+}
+
+tickets-tab .toast button {
+  min-height: 32px;
+  padding: 0 var(--space-12);
+  border-radius: var(--radius-item);
+}
