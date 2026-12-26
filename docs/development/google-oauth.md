@@ -32,6 +32,6 @@ Test : ouvrir http://localhost:3000/v1/auth/google/login dans le navigateur. Apr
 ## 3. Clients natifs (quand les apps existeront)
 
 - **Android** : client **Android** (nom de package + empreinte SHA-1 du certificat de signature). Avec Credential Manager, l'app demande un ID token dont l'audience est le client **Web** : `GOOGLE_CLIENT_ID` suffit alors.
-- **Ubuntu** : client **Application de bureau** (redirection loopback + PKCE). Ajouter son ID dans `GOOGLE_NATIVE_CLIENT_IDS`.
+- **Ubuntu** : client **Application de bureau** (redirection loopback + PKCE). Ajouter son ID dans `GOOGLE_NATIVE_CLIENT_IDS`, puis son ID et son secret dans `apps/ubuntu/.env` ([README de l'app](../../apps/ubuntu/README.md#lancer-lapp)).
 
 `GOOGLE_NATIVE_CLIENT_IDS` (liste séparée par des virgules) ajoute des audiences acceptées pour les ID tokens envoyés à `POST /v1/auth/google/token`.

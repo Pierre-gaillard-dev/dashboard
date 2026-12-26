@@ -2,11 +2,11 @@
 
 ## Côté client
 
-| Plateforme                       | Stockage                                                                                                     |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Web (`apps/web`, `apps/diagram`) | Cookies posés par l'API : le JavaScript n'y a pas accès (voir ci-dessous)                                    |
-| Android (`apps/kotlin`)          | `EncryptedSharedPreferences` / Android Keystore                                                              |
-| Ubuntu (`apps/ubuntu`)           | Fichier local protégé par les permissions de l'OS (`chmod 600`), ou stockage chiffré (ex. trousseau système) |
+| Plateforme                       | Stockage                                                                                                                                                                                        |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Web (`apps/web`, `apps/diagram`) | Cookies posés par l'API : le JavaScript n'y a pas accès (voir ci-dessous)                                                                                                                       |
+| Android (`apps/kotlin`)          | `EncryptedSharedPreferences` / Android Keystore                                                                                                                                                 |
+| Ubuntu (`apps/ubuntu`)           | Trousseau du système (Secret Service) pour le jeton de renouvellement ; le jeton d'accès reste en mémoire ([décision de l'app](../../apps/ubuntu/docs/decisions/0007-session-et-appels-api.md)) |
 
 Le token ne doit jamais être stocké en clair dans un emplacement accessible à d'autres utilisateurs ou applications.
 

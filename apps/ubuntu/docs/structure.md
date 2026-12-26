@@ -1,6 +1,6 @@
 # Organisation du code
 
-> La coque (fenêtre, barre latérale, en-tête, navigation, préférences) fonctionne. Les pages sont statiques ou en attente. Le client de l'API est généré dans `api/`, mais rien ne l'appelle encore : `services/` reste à créer.
+> La coque (fenêtre, barre latérale, en-tête, navigation, préférences) fonctionne. Les pages sont statiques ou en attente. La session (`services/`) sait se connecter et appeler l'API, mais aucun écran ne s'en sert encore.
 
 ## Arborescence
 
@@ -8,7 +8,8 @@
 apps/ubuntu/
 ├── Cargo.toml
 ├── openapi-to-rust.toml          # Configuration de la génération du client de l'API
-├── build.rs                      # Génère la CSS depuis les tokens, compile gabarits et ressources
+├── build.rs                      # Génère la CSS depuis les tokens, compile gabarits et ressources, lit .env
+├── .env.example                  # Réglages lus à la compilation : client Google, adresse de l'API
 ├── data/                         # Tout ce qui n'est pas du code
 │   ├── resources.gresource.xml   # Liste de ce qui est embarqué dans le binaire
 │   ├── dev.overkill.Dashboard.gschema.xml  # Schéma des préférences
@@ -31,7 +32,7 @@ apps/ubuntu/
 │   ├── shell/                    # Barre latérale, en-tête ; plus tard palette Ctrl K, menu du compte
 │   ├── pages/                    # Un dossier par écran : tickets, settings, placeholder (page d'attente)
 │   ├── models/                   # Objets de données affichés : Project, plus tard Ticket
-│   ├── services/                 # (à venir) Session, synchronisation, stockage du jeton
+│   ├── services/                 # Session, appels à l'API, stockage du jeton ; plus tard les données
 │   └── api/                      # Client HTTP généré depuis le contrat OpenAPI : ne pas modifier
 └── docs/
 ```
@@ -149,6 +150,52 @@ Si `REQUIRED_DEPS.toml` a changé, reporter ses lignes dans `Cargo.toml`.
 
 Dans un corps de mise à jour, un champ `Option<Option<T>>` a trois états : `None` ne touche pas au champ, `Some(None)` le vide, `Some(Some(v))` le remplace.
 
+## Session et appels à l'API
+
+`src/services/` est le seul dossier qui parle à l'extérieur ([décision 0007](decisions/0007-session-et-appels-api.md)).
+
+| Fichier          | Rôle                                                                                       | Connaît GTK |
+| ---------------- | ------------------------------------------------------------------------------------------ | ----------- |
+| `session.rs`     | `Session`, l'objet que l'interface observe. Traduit le reste en propriétés                 | Oui         |
+| `auth.rs`        | Les jetons : connexion, reprise, renouvellement, appel authentifié                         | Non         |
+| `google.rs`      | La connexion Google : PKCE, port local, échange du code. Ses pages HTML sont dans `pages/` | Non         |
+| `token_store.rs` | Le jeton de renouvellement dans le trousseau                                               | Non         |
+| `runtime.rs`     | Le runtime tokio, dans ses propres fils                                                    | Non         |
+
+L'application crée une seule `Session` (`Application::session()`) et reprend celle du lancement précédent au démarrage.
+
+**Un widget lit la session par ses propriétés**, et agit par les actions de l'application :
+
+| Propriété    | Valeur                                                                                                   |
+| ------------ | -------------------------------------------------------------------------------------------------------- |
+| `state`      | `Unknown` au démarrage, puis `SignedOut` ou `SignedIn`                                                   |
+| `signing-in` | Vrai pendant que l'utilisateur se connecte dans le navigateur                                            |
+| `email`      | L'email du compte connecté                                                                               |
+| `failure`    | Le type du dernier échec (`SessionFailure`). L'interface choisit le texte ([connexion.md](connexion.md)) |
+
+| Action                        | Effet                                                           | Disponible quand                    |
+| ----------------------------- | --------------------------------------------------------------- | ----------------------------------- |
+| `app.sign-in`                 | Ouvre la connexion Google dans le navigateur                    | Déconnecté, hors connexion en cours |
+| `app.reopen-sign-in-page`     | Rouvre la page Google                                           | Connexion en cours                  |
+| `app.cancel-sign-in`          | Abandonne la connexion en cours                                 | Connexion en cours                  |
+| `app.sign-out`                | Révoque la session et l'oublie                                  | Connecté                            |
+| `app.restore-session`         | Réessaie la reprise du démarrage                                | État inconnu, après un échec        |
+| `app.dismiss-session-failure` | Efface l'échec. Depuis l'état inconnu, mène à l'état déconnecté | Après un échec                      |
+
+Si l'API ou le trousseau ne répond pas au démarrage, l'état reste `Unknown` avec un échec : la session enregistrée n'est pas oubliée.
+
+**Un service de données appelle l'API par `Session::call`**, depuis le fil de l'interface :
+
+```rust
+let projects = session
+    .call(|client| async move { client.list_projects().await })
+    .await?;
+```
+
+L'appel part sur le runtime tokio avec un jeton d'accès valable. Le jeton est renouvelé s'il expire dans la minute, ou si l'API répond 401 (l'appel est alors rejoué une fois). Les renouvellements passent un par un. Si le renouvellement est refusé, la session passe à `SignedOut`.
+
+Les tests de `services/` tournent sur un faux serveur HTTP (`wiremock`) et un stockage en mémoire : ni Google, ni l'API, ni le trousseau. Ceux de `session.rs` tournent en plus sur une boucle GLib, comme dans l'app. Un seul test écrit dans le vrai trousseau, et ne part qu'à la demande : `cargo test -- --ignored trousseau`.
+
 ## Gabarits et style
 
 `build.rs` produit tout ce qui est embarqué :
@@ -173,5 +220,5 @@ Conventions de style :
 
 ## À définir
 
-- **État des données** : comment `services/` prévient les widgets d'un changement (session, tickets chargés, synchronisation). L'état de la coque, lui, est réglé : actions et préférences.
+- **Données chargées** : un service est un objet GObject qui expose son état en propriétés ([décision 0007](decisions/0007-session-et-appels-api.md)). Reste à décider quand les projets et les tickets sont chargés et rafraîchis.
 - **Tests** : seules les routes ont des tests unitaires (`cargo test`). Reste à décider ce qui est testé côté widgets, et comment vérifier les règles de dépendance entre dossiers.

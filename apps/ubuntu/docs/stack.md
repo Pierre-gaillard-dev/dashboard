@@ -11,14 +11,15 @@
 | Navigation        | Une action `win.navigate` et un `GtkStack`, une page par route                                | [Décision 0004](decisions/0004-navigation-par-actions-preferences-gsettings.md)                                                                             |
 | Préférences       | **GSettings**, schéma embarqué dans le binaire                                                | Thème, barre latérale, taille de la fenêtre. Propres au poste                                                                                               |
 | Client de l'API   | Généré par **openapi-to-rust** depuis `packages/shared/openapi.yaml`, commité dans `src/api/` | [Décision 0005](decisions/0005-client-api-openapi-to-rust.md). HTTP par `reqwest` (TLS `rustls`)                                                            |
+| Appels réseau     | Runtime **tokio** dans ses propres fils ; les résultats reviennent sur le fil de l'interface  | [Décision 0007](decisions/0007-session-et-appels-api.md), [structure](structure.md#session-et-appels-à-lapi)                                                |
+| Session           | Connexion Google par le navigateur, jeton de renouvellement dans le **trousseau** (`oo7`)     | [Décision 0007](decisions/0007-session-et-appels-api.md). L'écran de connexion reste à coder                                                                |
 | Fenêtre           | Décorations dessinées par l'app (`GtkWindowHandle`, `GtkWindowControls`)                      | En-tête sans barre de titre ; déplacement, redimensionnement et tuilage restent gérés par GNOME                                                             |
 | Polices et icônes | Montserrat, Inter et Phosphor **embarqués** dans le binaire (ressources)                      | Rien à installer sur le système. Les polices sont copiées dans le cache de l'utilisateur au démarrage, car Pango ne charge une police que depuis un fichier |
 | Build             | **Cargo**                                                                                     | Hors du workspace pnpm                                                                                                                                      |
 
 ## À définir
 
-- **État des données** : où vivent la session, les tickets chargés et l'état de synchronisation, et comment les widgets en sont informés ([structure.md](structure.md#à-définir)).
-- **Appels à l'API depuis GTK** : le client généré repose sur `reqwest`, donc sur tokio, alors que GTK a sa propre boucle. Reste à choisir où tourne tokio et comment un résultat revient sur le fil de l'interface.
-- **Stockage du jeton** : trousseau système (Secret Service) ou fichier `chmod 600` ([tokens](../../../docs/security/tokens.md)).
+- **Écran de connexion** : dessiné ([connexion.md](connexion.md)), à coder et à brancher sur la session.
+- **Tickets chargés et synchronisation** : la session est décidée, pas encore le chargement et le rafraîchissement des données.
 - **Écran Diagrammes** : `apps/diagram` est une app web. L'embarquer dans une vue WebKitGTK ou ouvrir le navigateur.
 - **Tests, packaging et distribution** (`.deb`, Flatpak).
