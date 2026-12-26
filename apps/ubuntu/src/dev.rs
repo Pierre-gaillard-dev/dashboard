@@ -18,6 +18,8 @@
 //!   affiche le temps moyen d'un rendu, puis quitte. L'app tourne alors à côté
 //!   d'une instance déjà ouverte au lieu de la réveiller, et sa session vit en
 //!   mémoire : elle ne touche pas au trousseau.
+//! - `OVERKILL_FOCUS_VISIBLE=1` : montre l'anneau de focus sur la capture, comme
+//!   après la touche Tab.
 //! - `OVERKILL_SIZE=960x600` : taille de la fenêtre pour cette session.
 //! - `OVERKILL_SCREENSHOT_AT=3000` : le moment de la capture, en millisecondes
 //!   (1200 par défaut). À repousser quand l'écran attend une réponse de l'API.
@@ -113,6 +115,17 @@ pub fn install(app: &Application, window: &gtk::Window) {
         .ok()
         .and_then(|delay| delay.parse().ok())
         .unwrap_or(1200);
+    if std::env::var_os("OVERKILL_FOCUS_VISIBLE").is_some() {
+        let window = window.clone();
+        // Peu avant la capture : le style a le temps de suivre.
+        let moment = Duration::from_millis(u64::saturating_sub(delay, 300));
+        glib::timeout_add_local_once(moment, move || {
+            if GtkWindowExt::focus(&window).is_none() {
+                window.child_focus(gtk::DirectionType::TabForward);
+            }
+            window.set_focus_visible(true);
+        });
+    }
     glib::timeout_add_local_once(Duration::from_millis(delay), move || {
         capture(&window, std::path::Path::new(&path));
         // Même chemin qu'une vraie fermeture : la fenêtre enregistre sa taille.

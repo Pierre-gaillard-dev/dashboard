@@ -29,7 +29,7 @@ Sans eux, l'app se lance mais ne peut pas se connecter. Au lancement, la variabl
 
 Raccourcis : `F9` replie la barre latérale, `Ctrl ,` ouvre les paramètres, `Ctrl Q` quitte.
 
-En build de debug, neuf variables d'environnement aident à vérifier l'app ([src/dev.rs](src/dev.rs)) :
+En build de debug, dix variables d'environnement aident à vérifier l'app ([src/dev.rs](src/dev.rs)) :
 
 | Variable                                                             | Effet                                                                                                                                                              |
 | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -42,6 +42,7 @@ En build de debug, neuf variables d'environnement aident à vérifier l'app ([sr
 | `OVERKILL_SCREENSHOT=/chemin.png`                                    | Rend la fenêtre dans un PNG, affiche le temps moyen d'un rendu, quitte. Ne réveille pas une instance déjà ouverte, et ne touche pas au trousseau                   |
 | `OVERKILL_SCREENSHOT_AT=3000`                                        | Moment de la capture, en millisecondes (1200 par défaut). À repousser quand l'écran attend une réponse de l'API                                                    |
 | `OVERKILL_SIZE=960x600`                                              | Taille de la fenêtre pour cette session                                                                                                                            |
+| `OVERKILL_FOCUS_VISIBLE=1`                                           | Montre l'anneau de focus sur la capture, comme après la touche Tab                                                                                                 |
 
 Pour essayer sans modifier ses propres préférences : `GSETTINGS_BACKEND=memory cargo run`.
 
