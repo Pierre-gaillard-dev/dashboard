@@ -67,7 +67,9 @@ openapi-to-rust generate
 
 La coque fonctionne : navigation entre les pages, barre latérale repliable, page Paramètres, préférences retenues d'un lancement à l'autre.
 
-La session fonctionne : connexion Google, reprise au démarrage, renouvellement du jeton, appels authentifiés ([structure](docs/structure.md#session-et-appels-à-lapi)). Tant que personne n'est connecté, la fenêtre montre la bienvenue puis la connexion ([connexion.md](docs/connexion.md)). Le tout est testé sur un faux serveur, pas encore avec un vrai compte Google. La déconnexion n'a pas encore de bouton, et aucun écran n'appelle encore l'API. Les projets et le nom du compte viennent de [src/demo.rs](src/demo.rs), et toutes les pages sauf Paramètres sont des pages d'attente. La barre latérale suit la navigation par projet de la [décision 0006](docs/decisions/0006-navigation-par-projet.md) ; les écrans d'un projet restent à coder ([projets-et-tickets.md](docs/projets-et-tickets.md)). Les boutons dont la fonction n'existe pas encore (nouveau ticket, recherche, notifications) sont inactifs.
+La session fonctionne : connexion Google, reprise au démarrage, renouvellement du jeton, appels authentifiés ([structure](docs/structure.md#session-et-appels-à-lapi)). Tant que personne n'est connecté, la fenêtre montre la bienvenue puis la connexion ([connexion.md](docs/connexion.md)). La déconnexion n'a pas encore de bouton.
+
+Les écrans d'un projet lisent et modifient les données de l'API : liste des projets, onglets Infos, Tickets et Diagrammes, tickets terminés et archivés ([projets-et-tickets.md](docs/projets-et-tickets.md#dans-le-code)). Accueil et Activité sont des pages d'attente, et le nom du compte vient encore de [src/demo.rs](src/demo.rs). Les boutons dont la fonction n'existe pas encore (nouveau projet, recherche, notifications) sont inactifs.
 
 ## Documentation
 

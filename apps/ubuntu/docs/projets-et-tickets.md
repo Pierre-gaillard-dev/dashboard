@@ -2,15 +2,15 @@
 
 Les écrans d'un projet dans l'app desktop, selon la [décision 0006](decisions/0006-navigation-par-projet.md). Les règles métier des tickets sont dans [kanban.md](../../../docs/features/kanban.md), les couleurs et composants dans [design-system.md](design-system.md).
 
-> Ce sont des maquettes : la barre latérale suit cette navigation, les écrans d'un projet restent à coder. Version interactive sur le [canevas](https://claude.ai/artifact/Wmv3VyLGPRLLebF2PrC7yB#page-projets) (artefact privé).
+> Les images de cette page sont des maquettes. Version interactive sur le [canevas](https://claude.ai/artifact/Wmv3VyLGPRLLebF2PrC7yB#page-projets) (artefact privé). Ce qui est codé, et ce qui s'en écarte, est dans [Dans le code](#dans-le-code).
 
-| Écran              | État                         |
-| ------------------ | ---------------------------- |
-| Onglet Tickets     | Validé                       |
-| Terminés, archivés | Validé                       |
-| Onglet Infos       | Première version, à comparer |
-| Onglet Diagrammes  | Première version, à comparer |
-| Liste des projets  | Première version, à comparer |
+| Écran              | Maquette                     | Code                                |
+| ------------------ | ---------------------------- | ----------------------------------- |
+| Onglet Tickets     | Validée                      | Branché sur l'API                   |
+| Terminés, archivés | Validée                      | Branché sur l'API                   |
+| Onglet Infos       | Première version, à comparer | Lecture seule                       |
+| Onglet Diagrammes  | Première version, à comparer | État vide : l'API n'a pas de routes |
+| Liste des projets  | Première version, à comparer | Lecture seule                       |
 
 ## Navigation
 
@@ -66,9 +66,46 @@ _Modale ouverte depuis le bouton « Terminés »._
 | Largeur de fenêtre vérifiée | 960 px. « Terminés » passe alors sous le titre                        |
 | Nom de projet long          | Les onglets passent sous le titre s'ils ne tiennent plus sur sa ligne |
 
+## Dans le code
+
+| Dossier ou fichier          | Rôle                                                                                     |
+| --------------------------- | ---------------------------------------------------------------------------------------- |
+| `services/projects.rs`      | `Projects` : la liste des projets et leurs compteurs, la fiche d'un projet               |
+| `services/board.rs`         | `Board` : les tickets du projet ouvert, rangés par section, et les actions sur un ticket |
+| `models/`                   | `Project`, `Ticket` : ce que les widgets affichent, sans type de l'API                   |
+| `pages/projects/`           | La liste des projets                                                                     |
+| `pages/project/`            | La page d'un projet : titre, onglets, bouton « Terminés »                                |
+| `pages/project/tickets/`    | L'onglet Tickets : liste, détail, glisser-déposer, toast                                 |
+| `pages/project/ticket_row/` | Une ligne de la liste, et la ligne d'un sous-ticket                                      |
+| `pages/project/history/`    | La fenêtre « Terminés et archivés »                                                      |
+| `pages/project/infos/`      | L'onglet Infos                                                                           |
+| `ui/split.rs`               | Le partage de la largeur entre liste et détail ([gabarits](#gabarits))                   |
+| `shell/header/`             | Le fil d'Ariane et le menu qui passe d'un projet à l'autre                               |
+
+**Chargement.** Les projets sont lus à l'ouverture de la session, puis à chaque affichage de la liste. Les tickets sont lus à l'ouverture d'un projet. Il n'y a pas encore de rafraîchissement en arrière-plan.
+
+**Actions.** Une action modifie d'abord l'écran, puis appelle l'API. Si l'appel échoue, les tickets sont relus et un toast dit que l'action n'a pas abouti. « Annuler » défait la dernière action terminée ou archivée, pendant les six secondes du toast.
+
+**Sections.** L'API a des statuts, l'app des sections : « En cours » et « À faire » montrent les tickets des statuts de ces catégories, « Terminés » ceux de la catégorie terminée. Un ticket archivé n'apparaît que dans la fenêtre « Terminés et archivés ».
+
+Ce que le code fait autrement que les maquettes, ou ne fait pas encore :
+
+- **Couleur d'un projet** : elle n'est pas dans le contrat. L'app la déduit du rang du projet dans la liste (bleu, cuivre, sarcelle).
+- **Nouveau ticket** : le bouton « + » ouvre un champ de titre dans la section. Entrée crée le ticket, Échap ou un champ vide annule. Il en va de même pour un sous-ticket.
+- **Détail en lecture seule** : le titre, la description, la priorité et la feature ne se modifient pas encore, leur édition n'est pas dessinée. Seuls le statut, l'archivage et les sous-tickets changent.
+- **Description** : affichée en texte brut, le Markdown n'est pas rendu.
+- **Sous-tickets** : un seul niveau est affiché.
+- **Date d'un ticket archivé** : celle de sa dernière modification, l'API ne date pas l'archivage.
+- **Infos** : rien ne se modifie. « Modifier » n'existe pas et « Visible en ligne » est inactif.
+- **Bouton primaire de l'en-tête** : actif dans l'onglet Tickets seulement, « + Projet » et « + Diagramme » sont inactifs.
+
+Captures avec les données de démonstration de l'API ([development.md](../../api/docs/development.md)) : voir les variables de développement du [README](../README.md#lancer-lapp).
+
 ## À définir
 
 - **Infos, Diagrammes et liste des projets** : comparer plusieurs propositions.
+- **Édition d'un ticket** : titre, description, priorité, feature.
+- **Rafraîchissement** : quand relire les tickets d'un projet resté ouvert.
 - **Onglet ouvert par défaut** : les maquettes ouvrent un projet sur Tickets.
 - **Ticket avec plusieurs labels** : la ligne n'en montre qu'un.
 - **Diagramme sans projet** : rendre le projet obligatoire, ou lui trouver une place.

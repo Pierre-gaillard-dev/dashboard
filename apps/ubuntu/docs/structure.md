@@ -1,6 +1,6 @@
 # Organisation du code
 
-> La coque (fenêtre, barre latérale, en-tête, navigation, préférences) fonctionne. Les pages sont statiques ou en attente. La session (`services/`) sait se connecter et appeler l'API, mais aucun écran ne s'en sert encore.
+> La coque (fenêtre, barre latérale, en-tête, navigation, préférences) fonctionne. La session (`services/`) sait se connecter et appeler l'API. Les écrans d'un projet lisent et modifient les données de l'API ; Accueil et Activité sont des pages d'attente.
 
 ## Arborescence
 
@@ -24,16 +24,21 @@ apps/ubuntu/
 │   ├── settings.rs               # Charge les préférences (GSettings)
 │   ├── navigation.rs             # Les routes de l'app
 │   ├── tokens.rs                 # Les tokens dont le code a besoin (durées), générés au build
-│   ├── demo.rs                   # Données de démonstration, en attendant l'API
+│   ├── dates.rs                  # Dates en français : « 17 décembre », « 22 déc. »
+│   ├── demo.rs                   # Données de démonstration, en attendant l'API : le nom du compte
 │   ├── fonts.rs                  # Déclare les polices embarquées à Pango
 │   ├── dev.rs                    # Outils de développement (builds de debug seulement)
+│   ├── testing.rs                # Ce dont un test de widget a besoin (tests seulement)
 │   ├── window/                   # La fenêtre : connexion ou coque, pile des pages, navigation
 │   ├── ui/                       # Design system, sans métier
-│   │   └── nav_item/             # Un dossier par widget (voir plus bas)
+│   │   ├── nav_item/             # Un dossier par widget (voir plus bas)
+│   │   ├── split.rs              # Partage la largeur entre une liste et son détail
+│   │   └── dot.rs                # Point de couleur (feature d'un ticket)
 │   ├── shell/                    # Barre latérale, en-tête ; plus tard palette Ctrl K, menu du compte
-│   ├── pages/                    # Un dossier par écran : onboarding (bienvenue et connexion), settings, placeholder (page d'attente)
-│   ├── models/                   # Objets de données affichés : Project, plus tard Ticket
-│   ├── services/                 # Session, appels à l'API, stockage du jeton ; plus tard les données
+│   ├── pages/                    # Un dossier par écran : onboarding (bienvenue et connexion), projects (liste),
+│   │                             #   project (onglets Infos, Tickets, Diagrammes), settings, placeholder (page d'attente)
+│   ├── models/                   # Objets de données affichés : Project, Ticket
+│   ├── services/                 # Session, stockage du jeton, projets et tickets lus dans l'API
 │   └── api/                      # Client HTTP généré depuis le contrat OpenAPI : ne pas modifier
 └── docs/
 ```
@@ -157,13 +162,15 @@ Une réponse à plusieurs formes dans le contrat (`anyOf`) est décodée par un 
 
 `src/services/` est le seul dossier qui parle à l'extérieur ([décision 0007](decisions/0007-session-et-appels-api.md)).
 
-| Fichier          | Rôle                                                                                       | Connaît GTK |
-| ---------------- | ------------------------------------------------------------------------------------------ | ----------- |
-| `session.rs`     | `Session`, l'objet que l'interface observe. Traduit le reste en propriétés                 | Oui         |
-| `auth.rs`        | Les jetons : connexion, reprise, renouvellement, appel authentifié                         | Non         |
-| `google.rs`      | La connexion Google : PKCE, port local, échange du code. Ses pages HTML sont dans `pages/` | Non         |
-| `token_store.rs` | Le jeton de renouvellement dans le trousseau                                               | Non         |
-| `runtime.rs`     | Le runtime tokio, dans ses propres fils                                                    | Non         |
+| Fichier          | Rôle                                                                                        | Connaît GTK |
+| ---------------- | ------------------------------------------------------------------------------------------- | ----------- |
+| `session.rs`     | `Session`, l'objet que l'interface observe. Traduit le reste en propriétés                  | Oui         |
+| `auth.rs`        | Les jetons : connexion, reprise, renouvellement, appel authentifié                          | Non         |
+| `google.rs`      | La connexion Google : PKCE, port local, échange du code. Ses pages HTML sont dans `pages/`  | Non         |
+| `token_store.rs` | Le jeton de renouvellement dans le trousseau                                                | Non         |
+| `runtime.rs`     | Le runtime tokio, dans ses propres fils                                                     | Non         |
+| `projects.rs`    | `Projects` : la liste des projets, leurs compteurs, la fiche d'un projet                    | Oui         |
+| `board.rs`       | `Board` : les tickets du projet ouvert et leurs actions. Le rangement est une fonction pure | Oui         |
 
 L'application crée une seule `Session` (`Application::session()`) et reprend celle du lancement précédent au démarrage.
 
@@ -199,7 +206,7 @@ L'appel part sur le runtime tokio avec un jeton d'accès valable. Le jeton est r
 
 Les tests de `services/` tournent sur un faux serveur HTTP (`wiremock`) et un stockage en mémoire : ni Google, ni l'API, ni le trousseau. Ceux de `session.rs` tournent en plus sur une boucle GLib, comme dans l'app. Un seul test écrit dans le vrai trousseau, et ne part qu'à la demande : `cargo test -- --ignored trousseau`.
 
-Les tests de l'écran de connexion (`pages/onboarding/imp.rs`) créent le vrai widget et lui donnent une session sur ce même faux serveur. Ils passent par `#[gtk::test]`, qui les fait tourner sur un seul fil, et ont besoin d'un écran. Leurs préférences sont en mémoire (`settings::in_memory`).
+Les tests de l'écran de connexion (`pages/onboarding/imp.rs`) et de l'onglet Tickets (`pages/project/tickets/imp.rs`) créent le vrai widget et lui donnent une session sur ce même faux serveur. Ils passent par `#[gtk::test]`, qui les fait tourner sur un seul fil, et ont besoin d'un écran. Leurs préférences sont en mémoire (`settings::in_memory`).
 
 ## Gabarits et style
 
@@ -225,5 +232,5 @@ Conventions de style :
 
 ## À définir
 
-- **Données chargées** : un service est un objet GObject qui expose son état en propriétés ([décision 0007](decisions/0007-session-et-appels-api.md)). Reste à décider quand les projets et les tickets sont chargés et rafraîchis.
-- **Tests** : les routes, la session et l'écran de connexion sont testés (`cargo test`). Reste à décider ce qui est testé pour les autres widgets, et comment vérifier les règles de dépendance entre dossiers.
+- **Données chargées** : un service est un objet GObject qui expose son état en propriétés ([décision 0007](decisions/0007-session-et-appels-api.md)). Les projets et les tickets sont lus à l'affichage ([projets-et-tickets.md](projets-et-tickets.md#dans-le-code)). Reste à décider leur rafraîchissement en arrière-plan.
+- **Tests** : les routes, la session, les services de données, l'écran de connexion et l'onglet Tickets sont testés (`cargo test`). Le glisser-déposer ne l'est pas. Reste à décider ce qui est testé pour les autres widgets, et comment vérifier les règles de dépendance entre dossiers.
