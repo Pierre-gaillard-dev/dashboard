@@ -35,3 +35,39 @@
 .planet-teal {
   background-image: radial-gradient(circle at 35% 35%, #e6fff4, #5cc4a0 60%, #1d5a48);
 }
+
+/* Indicateur d'attente : un anneau dont un quart tourne. */
+@keyframes spinner-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.spinner {
+  min-width: 38px;
+  min-height: 38px;
+  border: 3px solid var(--accent-press-bg);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spinner-turn 1100ms linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+  }
+}
+
+/* Pastille d'état : un rond teinté avec une icône, pour un échec ou une réussite. */
+.status-mark {
+  min-width: 48px;
+  min-height: 48px;
+  border-radius: 50%;
+  background-color: var(--danger-soft);
+  color: var(--danger);
+}
+
+.status-mark.success {
+  background-color: var(--success-soft);
+  color: var(--success);
+}
