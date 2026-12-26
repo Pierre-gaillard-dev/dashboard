@@ -29,15 +29,16 @@ Sans eux, l'app se lance mais ne peut pas se connecter. Au lancement, la variabl
 
 Raccourcis : `F9` replie la barre latérale, `Ctrl ,` ouvre les paramètres, `Ctrl Q` quitte.
 
-En build de debug, cinq variables d'environnement aident à vérifier l'app ([src/dev.rs](src/dev.rs)) :
+En build de debug, six variables d'environnement aident à vérifier l'app ([src/dev.rs](src/dev.rs)) :
 
-| Variable                                                             | Effet                                                                                                             |
-| -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `OVERKILL_THEME=nuit`                                                | Thème de cette session (`clair`, `nuit`, `systeme`), sans toucher à la préférence                                 |
-| `OVERKILL_ACTIVATE=win.navigate::settings,win.sidebar-collapsed@900` | Actions déclenchées au démarrage. `@900` retarde une action de 900 ms, pour capturer une animation en cours       |
-| `OVERKILL_TRACE_SESSION=1`                                           | Écrit chaque changement de la session (état, échec) sur la sortie d'erreur                                        |
-| `OVERKILL_NO_BLUR=1`                                                 | Retire tous les flous, pour comparer le coût du rendu                                                             |
-| `OVERKILL_SCREENSHOT=/chemin.png`                                    | Rend la fenêtre dans un PNG, affiche le temps moyen d'un rendu, quitte. Ne réveille pas une instance déjà ouverte |
+| Variable                                                             | Effet                                                                                                                                                              |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `OVERKILL_THEME=nuit`                                                | Thème de cette session (`clair`, `nuit`, `systeme`), sans toucher à la préférence                                                                                  |
+| `OVERKILL_ACTIVATE=win.navigate::settings,win.sidebar-collapsed@900` | Actions déclenchées au démarrage. `@900` retarde une action de 900 ms, pour capturer une animation en cours                                                        |
+| `OVERKILL_ONBOARDING=app`                                            | Ouvre l'app sans compte Google. Avec le nom d'une étape (`attente`, `refus`…), fige l'écran de connexion sur elle ([connexion.md](docs/connexion.md#dans-le-code)) |
+| `OVERKILL_TRACE_SESSION=1`                                           | Écrit chaque changement de la session (état, échec) sur la sortie d'erreur                                                                                         |
+| `OVERKILL_NO_BLUR=1`                                                 | Retire tous les flous, pour comparer le coût du rendu                                                                                                              |
+| `OVERKILL_SCREENSHOT=/chemin.png`                                    | Rend la fenêtre dans un PNG, affiche le temps moyen d'un rendu, quitte. Ne réveille pas une instance déjà ouverte                                                  |
 
 Pour essayer sans modifier ses propres préférences : `GSETTINGS_BACKEND=memory cargo run`.
 
@@ -63,7 +64,7 @@ openapi-to-rust generate
 
 La coque fonctionne : navigation entre les pages, barre latérale repliable, page Paramètres, préférences retenues d'un lancement à l'autre.
 
-La session fonctionne sans écran : connexion Google, reprise au démarrage, renouvellement du jeton, appels authentifiés ([structure](docs/structure.md#session-et-appels-à-lapi)). Elle est testée sur un faux serveur, pas encore avec un vrai compte Google. L'écran de connexion reste à coder ([connexion.md](docs/connexion.md)), et aucun écran n'appelle encore l'API. Les projets et le nom du compte viennent de [src/demo.rs](src/demo.rs), le tableau de la page Tickets est statique, et les autres pages sont des pages d'attente. La barre latérale suit encore l'ancienne navigation, à remplacer par celle de la [décision 0006](docs/decisions/0006-navigation-par-projet.md). Les boutons dont la fonction n'existe pas encore (nouveau ticket, recherche, notifications) sont inactifs.
+La session fonctionne : connexion Google, reprise au démarrage, renouvellement du jeton, appels authentifiés ([structure](docs/structure.md#session-et-appels-à-lapi)). Tant que personne n'est connecté, la fenêtre montre la bienvenue puis la connexion ([connexion.md](docs/connexion.md)). Le tout est testé sur un faux serveur, pas encore avec un vrai compte Google. La déconnexion n'a pas encore de bouton, et aucun écran n'appelle encore l'API. Les projets et le nom du compte viennent de [src/demo.rs](src/demo.rs), le tableau de la page Tickets est statique, et les autres pages sont des pages d'attente. La barre latérale suit encore l'ancienne navigation, à remplacer par celle de la [décision 0006](docs/decisions/0006-navigation-par-projet.md). Les boutons dont la fonction n'existe pas encore (nouveau ticket, recherche, notifications) sont inactifs.
 
 ## Documentation
 
@@ -78,4 +79,4 @@ La session fonctionne sans écran : connexion Google, reprise au démarrage, ren
 
 ## À définir
 
-Écran de connexion, chargement des données, écran Diagrammes, tests, packaging et distribution : voir [stack.md](docs/stack.md#à-définir).
+Menu du compte, chargement des données, écran Diagrammes, tests, packaging et distribution : voir [stack.md](docs/stack.md#à-définir).

@@ -14,7 +14,8 @@ apps/ubuntu/
 │   ├── resources.gresource.xml   # Liste de ce qui est embarqué dans le binaire
 │   ├── dev.overkill.Dashboard.gschema.xml  # Schéma des préférences
 │   ├── style/                    # Styles partagés : base, verre, boutons, contrôles, badges, pastilles, pages
-│   ├── icons/                    # Phosphor regular et logo
+│   ├── icons/                    # Phosphor regular, logo, logo de Google
+│   ├── illustrations/            # Le système solaire de la bienvenue, en clair et en nuit
 │   └── fonts/                    # Montserrat et Inter, avec leur licence
 ├── src/
 │   ├── main.rs                   # Enregistre les ressources, démarre l'application
@@ -26,11 +27,11 @@ apps/ubuntu/
 │   ├── demo.rs                   # Données de démonstration, en attendant l'API
 │   ├── fonts.rs                  # Déclare les polices embarquées à Pango
 │   ├── dev.rs                    # Outils de développement (builds de debug seulement)
-│   ├── window/                   # La fenêtre : coque, pile des pages, navigation
+│   ├── window/                   # La fenêtre : connexion ou coque, pile des pages, navigation
 │   ├── ui/                       # Design system, sans métier
 │   │   └── nav_item/             # Un dossier par widget (voir plus bas)
 │   ├── shell/                    # Barre latérale, en-tête ; plus tard palette Ctrl K, menu du compte
-│   ├── pages/                    # Un dossier par écran : tickets, settings, placeholder (page d'attente)
+│   ├── pages/                    # Un dossier par écran : onboarding (bienvenue et connexion), tickets, settings, placeholder (page d'attente)
 │   ├── models/                   # Objets de données affichés : Project, plus tard Ticket
 │   ├── services/                 # Session, appels à l'API, stockage du jeton ; plus tard les données
 │   └── api/                      # Client HTTP généré depuis le contrat OpenAPI : ne pas modifier
@@ -52,6 +53,7 @@ Décrites par la [décision 0004](decisions/0004-navigation-par-actions-preferen
 
 - Une **route** ([navigation.rs](../src/navigation.rs)) s'écrit comme un chemin : `home`, `tickets`, `activity`, `diagrams`, `portfolio`, `settings`, `project/<id>`.
 - La fenêtre garde **une page par route** dans un `GtkStack`. Tous les projets partagent la même page.
+- Au-dessus, une pile à deux enfants : la bienvenue et la connexion ([connexion.md](connexion.md#dans-le-code)) tant que personne n'est connecté, la coque ensuite. La coque est construite dès le lancement, et reste cachée jusque-là.
 - Afficher une route met à jour la pile, le fil d'Ariane de l'en-tête et l'entrée surlignée de la barre latérale. Une route vers un projet inconnu est ignorée.
 
 ### Changement de thème
@@ -196,6 +198,8 @@ L'appel part sur le runtime tokio avec un jeton d'accès valable. Le jeton est r
 
 Les tests de `services/` tournent sur un faux serveur HTTP (`wiremock`) et un stockage en mémoire : ni Google, ni l'API, ni le trousseau. Ceux de `session.rs` tournent en plus sur une boucle GLib, comme dans l'app. Un seul test écrit dans le vrai trousseau, et ne part qu'à la demande : `cargo test -- --ignored trousseau`.
 
+Les tests de l'écran de connexion (`pages/onboarding/imp.rs`) créent le vrai widget et lui donnent une session sur ce même faux serveur. Ils passent par `#[gtk::test]`, qui les fait tourner sur un seul fil, et ont besoin d'un écran. Leurs préférences sont en mémoire (`settings::in_memory`).
+
 ## Gabarits et style
 
 `build.rs` produit tout ce qui est embarqué :
@@ -210,7 +214,7 @@ Conventions de style :
 
 - L'espacement entre les enfants d'une boîte se règle en CSS avec `border-spacing`, pour qu'il vienne d'un token plutôt que du gabarit.
 - Une taille fixe s'écrit `min-width` / `min-height` : GTK n'a ni `width` ni `height` en CSS.
-- Exception aux tokens : les extrémités des dégradés des planètes de projet, qui ne sont décrites que dans le texte des tokens `project-*`.
+- Exceptions aux tokens : les extrémités des dégradés des planètes de projet, qui ne sont décrites que dans le texte des tokens `project-*`, et les couleurs du bouton Google, fixées par sa charte.
 
 ## Pièges rencontrés
 
@@ -221,4 +225,4 @@ Conventions de style :
 ## À définir
 
 - **Données chargées** : un service est un objet GObject qui expose son état en propriétés ([décision 0007](decisions/0007-session-et-appels-api.md)). Reste à décider quand les projets et les tickets sont chargés et rafraîchis.
-- **Tests** : seules les routes ont des tests unitaires (`cargo test`). Reste à décider ce qui est testé côté widgets, et comment vérifier les règles de dépendance entre dossiers.
+- **Tests** : les routes, la session et l'écran de connexion sont testés (`cargo test`). Reste à décider ce qui est testé pour les autres widgets, et comment vérifier les règles de dépendance entre dossiers.

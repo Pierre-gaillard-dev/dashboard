@@ -19,7 +19,7 @@
 
 ## À définir
 
-- **Écran de connexion** : dessiné ([connexion.md](connexion.md)), à coder et à brancher sur la session.
+- **Menu du compte** : la déconnexion existe en action (`app.sign-out`), sans bouton. Le nom du compte de la barre latérale vient encore des données de démonstration.
 - **Tickets chargés et synchronisation** : la session est décidée, pas encore le chargement et le rafraîchissement des données.
 - **Écran Diagrammes** : `apps/diagram` est une app web. L'embarquer dans une vue WebKitGTK ou ouvrir le navigateur.
 - **Tests, packaging et distribution** (`.deb`, Flatpak).
