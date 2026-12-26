@@ -5,6 +5,8 @@
 //!   à déclencher au démarrage. Avec `@900`, une action attend 900 ms : de quoi
 //!   capturer une animation en cours (la capture part à 1200 ms). L'action
 //!   d'un écran s'écrit avec son préfixe : `tickets.finish::<id>`.
+//!   `menu::Changer de projet` ouvre le menu du bouton qui porte cette
+//!   infobulle ; la capture l'écrit à part, dans `capture-menu.png`.
 //! - `OVERKILL_ONBOARDING=connexion` : fige la bienvenue et la connexion sur une
 //!   étape (`demarrage`, `bienvenue`, `connexion`, `attente`, `reussi`, `expiree`,
 //!   `refus`, `interrompue`, `serveur`, `trousseau`, `sans-client`,
@@ -135,6 +137,20 @@ pub fn install(app: &Application, window: &gtk::Window) {
 
 /// Déclenche une action écrite sous sa forme détaillée (`win.navigate::projects`).
 fn activate(app: &Application, window: &gtk::Window, detailed: &str) {
+    if let Some(tooltip) = detailed.strip_prefix("menu::") {
+        match find_menu(window.upcast_ref(), tooltip) {
+            Some(button) => {
+                // Sans clic réel, un menu qui se ferme tout seul ne resterait
+                // pas ouvert.
+                if let Some(popover) = button.popover() {
+                    popover.set_autohide(false);
+                }
+                button.popup();
+            }
+            None => eprintln!("aucun menu affiché ne porte l'infobulle « {tooltip} »"),
+        }
+        return;
+    }
     let Some((scope, rest)) = detailed.split_once('.') else {
         eprintln!("action sans préfixe app. ou win. : {detailed}");
         return;
@@ -171,7 +187,62 @@ fn activate_in_tree(root: &gtk::Widget, name: &str, target: Option<&glib::Varian
     false
 }
 
+/// Le bouton de menu qui porte cette infobulle.
+fn find_menu(root: &gtk::Widget, tooltip: &str) -> Option<gtk::MenuButton> {
+    if let Some(button) = root.downcast_ref::<gtk::MenuButton>()
+        && button.is_mapped()
+        && button.tooltip_text().as_deref() == Some(tooltip)
+    {
+        return Some(button.clone());
+    }
+    let mut child = root.first_child();
+    while let Some(widget) = child {
+        if let Some(found) = find_menu(&widget, tooltip) {
+            return Some(found);
+        }
+        child = widget.next_sibling();
+    }
+    None
+}
+
+/// Le premier menu ouvert de l'arbre. Il a sa propre surface : la capture de
+/// la fenêtre ne le contient pas.
+fn open_popover(root: &gtk::Widget) -> Option<gtk::Popover> {
+    if let Some(popover) = root.downcast_ref::<gtk::Popover>()
+        && popover.is_mapped()
+    {
+        return Some(popover.clone());
+    }
+    let mut child = root.first_child();
+    while let Some(widget) = child {
+        if let Some(found) = open_popover(&widget) {
+            return Some(found);
+        }
+        child = widget.next_sibling();
+    }
+    None
+}
+
+fn capture_popover(popover: &gtk::Popover, path: &std::path::Path) {
+    let (width, height) = (popover.width(), popover.height());
+    let snapshot = gtk::Snapshot::new();
+    gtk::WidgetPaintable::new(Some(popover)).snapshot(&snapshot, width.into(), height.into());
+    let (Some(node), Some(renderer)) = (snapshot.to_node(), popover.renderer()) else {
+        eprintln!("capture impossible : le menu n'a rien rendu");
+        return;
+    };
+    let stem = path.file_stem().unwrap_or_default().to_string_lossy();
+    let path = path.with_file_name(format!("{stem}-menu.png"));
+    match renderer.render_texture(&node, None).save_to_png(&path) {
+        Ok(()) => eprintln!("capture écrite : {}", path.display()),
+        Err(error) => eprintln!("capture impossible : {error}"),
+    }
+}
+
 fn capture(window: &gtk::Window, path: &std::path::Path) {
+    if let Some(popover) = open_popover(window.upcast_ref()) {
+        capture_popover(&popover, path);
+    }
     let (width, height) = (window.width(), window.height());
     let snapshot = gtk::Snapshot::new();
     gtk::WidgetPaintable::new(Some(window)).snapshot(&snapshot, width.into(), height.into());
