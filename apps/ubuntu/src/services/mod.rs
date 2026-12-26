@@ -3,3 +3,4 @@
 //! Ces modules tournent sur le runtime réseau et ne connaissent pas GTK.
 
 mod google;
+mod token_store;

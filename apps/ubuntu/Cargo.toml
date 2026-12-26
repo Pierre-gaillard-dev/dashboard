@@ -23,9 +23,10 @@ thiserror = "2"
 url = { version = "2", features = ["serde"] }
 uuid = { version = "1", features = ["serde"] }
 
-# Couche session (src/services) : runtime, PKCE.
+# Couche session (src/services) : runtime, trousseau, PKCE.
 base64 = "0.23.1"
 getrandom = "0.4.4"
+oo7 = { version = "0.7", default-features = false, features = ["tokio", "native_crypto"] }
 sha2 = "0.11.3"
 tokio = { version = "1", features = ["rt-multi-thread", "net", "io-util", "sync", "time"] }
 
