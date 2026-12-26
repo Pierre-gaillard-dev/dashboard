@@ -28,7 +28,7 @@ nav-item.compact {
   padding: 0 var(--space-10);
 }
 
-nav-item:focus-visible {
+nav-item:focus:focus-visible {
   outline-offset: -2px;
 }
 

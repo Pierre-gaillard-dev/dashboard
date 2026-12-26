@@ -22,9 +22,26 @@ window.overkill {
   color: var(--fg);
 }
 
-*:focus-visible {
+/* GTK pose :focus-visible sur l'élément actif et sur tous ses conteneurs :
+   sans :focus, chacun d'eux aurait son anneau. */
+*:focus:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
+}
+
+/* Un champ dessine son anneau autour de lui : son texte n'en a pas un second. */
+entry > text:focus:focus-visible {
+  outline: none;
+}
+
+entry:focus-within {
+  outline-color: var(--focus-ring);
+}
+
+/* Une zone défilante reçoit le focus quand son contenu le perd (un champ qui
+   se referme) : un anneau autour de toute la zone ne désignerait rien. */
+scrolledwindow:focus:focus-visible {
+  outline: none;
 }
 
 .muted {

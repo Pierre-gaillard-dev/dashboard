@@ -228,6 +228,7 @@ Conventions de style :
 
 - **`hexpand` remonte aux parents.** Un libellé extensible rend extensibles tous ses conteneurs. Pour garder une largeur fixe (barre latérale, pilule de recherche), poser `hexpand: false` sur le conteneur.
 - **Un libellé tronqué garde sa largeur naturelle.** Avec `ellipsize`, ajouter `max-width-chars: 1` quand c'est le parent qui doit fixer la largeur.
+- **`:focus-visible` remonte aux parents.** Après une touche du clavier, GTK pose cet état sur l'élément actif et sur tous ses conteneurs. Un style de focus s'écrit donc `:focus:focus-visible`, sinon chaque conteneur a son anneau. Un champ fait exception : le focus est sur son texte, et l'anneau se dessine sur le champ avec `:focus-within` (`data/style/base.css`).
 - **Le nom CSS d'un widget GTK n'est pas toujours son nom de classe.** `GtkCenterBox` s'appelle `box` en CSS : en cas de doute, lui donner une classe.
 
 ## À définir

@@ -52,7 +52,6 @@ tickets-tab entry.new-ticket {
   min-height: var(--field-height);
   margin: var(--space-2) var(--space-6);
   border-radius: var(--radius-item);
-  outline-color: var(--focus-ring);
 }
 
 tickets-tab .drop-zone {
