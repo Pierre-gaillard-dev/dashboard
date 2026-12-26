@@ -425,14 +425,7 @@ pub mod tests {
     /// Un faux serveur qui tient les rôles de l'API et de Google.
     pub async fn server() -> MockServer {
         let server = MockServer::start().await;
-        let now = chrono::Utc::now();
-        let tokens = json!({
-            "sessionId": "3f2b1c9e-8a4d-4e6f-9b1a-2c3d4e5f6a7b",
-            "accessToken": "acces",
-            "accessTokenExpiresAt": now + chrono::Duration::minutes(15),
-            "refreshToken": "renouv-2",
-            "refreshTokenExpiresAt": now + chrono::Duration::days(30),
-        });
+        let tokens = crate::services::auth::tests::tokens("acces", "renouv-2", 900);
         for (route, status, body) in [
             ("/token", 200, json!({ "id_token": "id-token" })),
             ("/v1/auth/google/token", 201, tokens.clone()),

@@ -152,6 +152,8 @@ Si `REQUIRED_DEPS.toml` a changé, reporter ses lignes dans `Cargo.toml`.
 
 Dans un corps de mise à jour, un champ `Option<Option<T>>` a trois états : `None` ne touche pas au champ, `Some(None)` le vide, `Some(Some(v))` le remplace.
 
+Une réponse à plusieurs formes dans le contrat (`anyOf`) est décodée par un code généré plus strict : il exige que la réponse se réécrive à l'identique, et refuse donc une date à la seconde ronde (`…:40.000Z`). Seul le renouvellement de la session est dans ce cas. `services/auth.rs` l'appelle sans le client généré et décode lui-même la réponse.
+
 ## Session et appels à l'API
 
 `src/services/` est le seul dossier qui parle à l'extérieur ([décision 0007](decisions/0007-session-et-appels-api.md)).

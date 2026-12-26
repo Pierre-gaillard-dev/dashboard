@@ -8,7 +8,7 @@ use tokio::sync::Mutex;
 use super::token_store::{StoreError, TokenStore};
 use crate::api::{
     ApiError, ApiOpError, AuthTokens, GoogleTokenExchange, HttpClient, HttpError, NativePlatform,
-    RefreshRequest, RefreshResponse,
+    RefreshRequest,
 };
 
 /// Un jeton d'accès qui expire dans moins que ça est renouvelé avant l'appel.
@@ -214,21 +214,35 @@ impl<S: TokenStore> Auth<S> {
     }
 
     /// Demande de nouveaux jetons et garde le nouveau jeton de renouvellement.
+    ///
+    /// Cet appel ne passe pas par le client généré. Le contrat donne deux
+    /// formes à la réponse (jetons, ou session web sans jetons), et le décodeur
+    /// généré pour ce cas exige qu'elle se réécrive à l'identique : il refuse
+    /// une date à la seconde ronde (`…:40.000Z`), que l'API envoie toujours
+    /// pour le jeton d'accès. Or un refus ici perd le jeton tout juste émis.
     async fn refresh(&self, refresh_token: &str) -> Result<Tokens, AuthError> {
         let request = RefreshRequest {
             refresh_token: Some(refresh_token.to_owned()),
         };
-        match self.client(None).refresh(Some(request)).await {
-            Ok(RefreshResponse::AuthTokens(fresh)) => {
-                self.store.save(&fresh.refresh_token).await?;
-                Ok(fresh.into())
-            }
-            // La forme « web » de la réponse : les jetons seraient dans des cookies.
-            Ok(RefreshResponse::AuthSession(_)) => Err(AuthError::Rejected(200)),
-            Err(ApiOpError::Api(error)) if error.status == 401 => Err(AuthError::SignedOut),
-            Err(ApiOpError::Api(error)) => Err(AuthError::Rejected(error.status)),
-            Err(ApiOpError::Transport(error)) => Err(unreachable(error)),
+        let lost = |error: reqwest::Error| AuthError::Unreachable(error.to_string());
+        let response = self
+            .http
+            .post(format!("{}/v1/auth/refresh", self.api_url))
+            .json(&request)
+            .send()
+            .await
+            .map_err(lost)?;
+        match response.status().as_u16() {
+            200 => {}
+            401 => return Err(AuthError::SignedOut),
+            status => return Err(AuthError::Rejected(status)),
         }
+        let body = response.bytes().await.map_err(lost)?;
+        // Sans jetons, c'est la forme « web » : ils seraient dans des cookies.
+        let fresh: AuthTokens =
+            serde_json::from_slice(&body).map_err(|_| AuthError::Rejected(200))?;
+        self.store.save(&fresh.refresh_token).await?;
+        Ok(fresh.into())
     }
 
     fn client(&self, access_token: Option<&str>) -> HttpClient {
@@ -249,7 +263,7 @@ fn unreachable(error: HttpError) -> AuthError {
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use std::time::Duration;
 
     use serde_json::json;
@@ -259,14 +273,26 @@ mod tests {
     use super::*;
     use crate::services::token_store::tests::MemoryStore;
 
-    fn tokens(access: &str, refresh: &str, expires_in_seconds: i64) -> serde_json::Value {
+    /// Une date écrite comme l'API l'écrit : `Date.toISOString()` de JavaScript.
+    pub fn api_date(date: DateTime<Utc>) -> String {
+        date.format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string()
+    }
+
+    /// Les jetons tels que l'API les envoie. L'expiration du jeton d'accès
+    /// tombe sur une seconde ronde, comme celle d'un JWT.
+    pub fn tokens(access: &str, refresh: &str, expires_in_seconds: i64) -> serde_json::Value {
+        use chrono::Timelike;
+
         let now = Utc::now();
+        let access_expires_at = (now + chrono::Duration::seconds(expires_in_seconds))
+            .with_nanosecond(0)
+            .expect("zéro nanoseconde est valide");
         json!({
             "sessionId": "3f2b1c9e-8a4d-4e6f-9b1a-2c3d4e5f6a7b",
             "accessToken": access,
-            "accessTokenExpiresAt": now + chrono::Duration::seconds(expires_in_seconds),
+            "accessTokenExpiresAt": api_date(access_expires_at),
             "refreshToken": refresh,
-            "refreshTokenExpiresAt": now + chrono::Duration::days(30),
+            "refreshTokenExpiresAt": api_date(now + chrono::Duration::days(30)),
         })
     }
 
@@ -369,6 +395,48 @@ mod tests {
 
         assert_eq!(email(&auth).await.unwrap(), "proprietaire@example.com");
         assert_eq!(auth.store.current().as_deref(), Some("renouv-2"));
+    }
+
+    #[tokio::test]
+    async fn a_renewal_accepts_a_date_on_a_whole_second() {
+        let api = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/v1/auth/refresh"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "sessionId": "3f2b1c9e-8a4d-4e6f-9b1a-2c3d4e5f6a7b",
+                "accessToken": "acces-2",
+                "accessTokenExpiresAt": "2099-01-01T00:15:00.000Z",
+                "refreshToken": "renouv-2",
+                "refreshTokenExpiresAt": "2099-01-31T00:00:00.000Z",
+            })))
+            .mount(&api)
+            .await;
+        let auth = Auth::new(api.uri(), MemoryStore::holding("renouv-1"));
+
+        assert!(matches!(auth.restore().await, Ok(Restored::Resumed)));
+        assert_eq!(auth.store.current().as_deref(), Some("renouv-2"));
+    }
+
+    #[tokio::test]
+    async fn a_renewal_without_tokens_is_rejected() {
+        let api = MockServer::start().await;
+        // La forme « web » de la réponse : les jetons sont dans des cookies.
+        Mock::given(method("POST"))
+            .and(path("/v1/auth/refresh"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "sessionId": "3f2b1c9e-8a4d-4e6f-9b1a-2c3d4e5f6a7b",
+                "accessTokenExpiresAt": "2099-01-01T00:15:00.000Z",
+                "refreshTokenExpiresAt": "2099-01-31T00:00:00.000Z",
+            })))
+            .mount(&api)
+            .await;
+        let auth = Auth::new(api.uri(), MemoryStore::holding("renouv-1"));
+
+        assert!(matches!(
+            auth.restore().await,
+            Err(AuthError::Rejected(200))
+        ));
+        assert_eq!(auth.store.current().as_deref(), Some("renouv-1"));
     }
 
     #[tokio::test]
