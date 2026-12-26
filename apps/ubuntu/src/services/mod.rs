@@ -1,7 +1,10 @@
 //! Ce qui parle à l'extérieur de l'app : l'API, Google, le trousseau.
 //!
-//! Ces modules tournent sur le runtime réseau et ne connaissent pas GTK.
+//! Les widgets ne voient que [`session::Session`]. Le reste tourne sur le
+//! runtime réseau ([`runtime`]) et ne connaît pas GTK.
 
 mod auth;
 mod google;
+mod runtime;
+pub mod session;
 mod token_store;
