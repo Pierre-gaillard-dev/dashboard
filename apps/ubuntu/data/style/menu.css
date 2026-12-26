@@ -1,12 +1,20 @@
-/* Menu flottant en verre : la liste des projets du fil d'Ariane. */
+/* Menu flottant : la liste des projets du fil d'Ariane, la priorité et la
+   feature d'un ticket. Un menu ne reprend pas la police de la fenêtre. */
+popover.menu {
+  font-family: var(--font-body);
+  font-size: 14px;
+}
+
+/* Un menu GTK a sa propre surface : il ne peut pas flouter la fenêtre qui est
+   derrière lui. Le verre est donc posé sur le sol, opaque, pour que le texte
+   de la page ne se lise pas à travers. */
 popover.menu > contents {
   min-width: 260px;
   padding: var(--space-6);
   border: 1px solid var(--glass-border);
   border-radius: var(--radius-inner);
-  background-color: transparent;
+  background-color: var(--ground);
   background-image: linear-gradient(160deg, var(--glass-menu-top), var(--glass-menu-bottom));
-  backdrop-filter: var(--blur-float);
   box-shadow: var(--shadow-float);
   color: var(--fg);
 }
