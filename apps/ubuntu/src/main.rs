@@ -12,6 +12,7 @@ mod fonts;
 mod models;
 mod navigation;
 mod pages;
+mod services;
 mod settings;
 mod shell;
 mod tokens;

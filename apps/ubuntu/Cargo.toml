@@ -14,7 +14,8 @@ pangocairo = "0.22"
 # Dépendances du client généré dans src/api : reprises de src/api/REQUIRED_DEPS.toml.
 chrono = { version = "0.4", features = ["serde"] }
 futures-util = "0.3"
-reqwest = { version = "0.13", default-features = false, features = ["query", "rustls", "stream"] }
+# `form` et `json` en plus : l'échange du code auprès de Google (src/services/google.rs).
+reqwest = { version = "0.13", default-features = false, features = ["form", "json", "query", "rustls", "stream"] }
 reqwest-middleware = { version = "0.5", features = ["query"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -22,6 +23,16 @@ thiserror = "2"
 url = { version = "2", features = ["serde"] }
 uuid = { version = "1", features = ["serde"] }
 
+# Couche session (src/services) : runtime, PKCE.
+base64 = "0.23.1"
+getrandom = "0.4.4"
+sha2 = "0.11.3"
+tokio = { version = "1", features = ["rt-multi-thread", "net", "io-util", "sync", "time"] }
+
 [build-dependencies]
 glib-build-tools = "0.22.8"
 serde_json = "1"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros"] }
+wiremock = "0.6.5"
