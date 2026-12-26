@@ -1,0 +1,217 @@
+/* Bienvenue et connexion : le contenu est posé sur le fond de la fenêtre,
+   sans panneau en verre (docs/connexion.md). */
+onboarding .onboarding-header {
+  min-height: var(--header-height);
+  padding: 0 var(--space-16);
+  border-spacing: var(--space-10);
+}
+
+onboarding windowcontrols {
+  border-spacing: var(--space-6);
+}
+
+onboarding windowcontrols button {
+  min-width: 24px;
+  min-height: 24px;
+  margin: 0;
+  padding: 0;
+  border-radius: 50%;
+  background-color: var(--control-bg);
+  background-image: none;
+  box-shadow: none;
+  color: var(--fg-nav);
+}
+
+onboarding windowcontrols button image {
+  padding: 0;
+  background: none;
+  -gtk-icon-size: 16px;
+}
+
+onboarding windowcontrols button:hover {
+  background-color: var(--accent-soft);
+}
+
+onboarding .onboarding-zone {
+  margin: 0 var(--space-24) var(--space-24);
+}
+
+/* L'arrivée d'une étape : le contenu monte de 8 px en apparaissant. Deux
+   animations identiques, alternées, pour repartir à chaque changement. */
+@keyframes onboarding-enter-a {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes onboarding-enter-b {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+onboarding .enter-a {
+  animation: onboarding-enter-a 360ms ease-out;
+}
+
+onboarding .enter-b {
+  animation: onboarding-enter-b 360ms ease-out;
+}
+
+onboarding .onboarding-illustration {
+  margin-bottom: var(--space-4);
+}
+
+onboarding .onboarding-logo {
+  margin-bottom: var(--space-10);
+}
+
+onboarding .spinner {
+  margin-bottom: var(--space-8);
+}
+
+onboarding .status-mark {
+  margin-bottom: var(--space-8);
+}
+
+/* Tailles propres à ces écrans, plus grandes que le titre de page. */
+onboarding .onboarding-title {
+  font-family: var(--font-display);
+  font-size: 36px;
+  line-height: 41px;
+  font-weight: 700;
+  letter-spacing: -0.36px;
+}
+
+onboarding .onboarding-title.large {
+  font-size: 44px;
+  line-height: 51px;
+  letter-spacing: -0.44px;
+}
+
+onboarding .onboarding-text {
+  margin-top: var(--space-10);
+  font-size: 17px;
+  line-height: 26px;
+}
+
+onboarding .onboarding-hint {
+  margin-top: var(--space-12);
+  font-size: 13px;
+}
+
+onboarding .onboarding-actions {
+  margin-top: 26px;
+  border-spacing: var(--space-8);
+}
+
+onboarding .onboarding-actions button.btn {
+  min-height: 42px;
+  padding: 0 var(--space-24);
+  font-size: 15px;
+}
+
+onboarding .onboarding-actions button.btn-secondary {
+  padding: 0 var(--space-20);
+}
+
+onboarding .onboarding-actions button.btn-ghost {
+  padding: 0 18px;
+}
+
+/* Bouton Google : sa charte fixe le fond, le contour et le texte. Ce sont
+   les seules couleurs hors tokens. */
+onboarding button.google {
+  min-width: 240px;
+  min-height: 44px;
+  margin-top: 22px;
+  padding: 0 22px 0 18px;
+  border: 1px solid #747775;
+  border-radius: var(--radius-pill);
+  background-color: #ffffff;
+  background-image: none;
+  box-shadow: var(--shadow-control);
+  color: #1f1f1f;
+  font-size: 15px;
+  font-weight: 600;
+  transition:
+    background-image var(--duration-hover) ease-out,
+    transform var(--duration-hover) ease-out;
+}
+
+onboarding button.google > box {
+  border-spacing: var(--space-12);
+}
+
+onboarding button.google:hover {
+  background-image: linear-gradient(rgba(48, 48, 48, 0.08), rgba(48, 48, 48, 0.08));
+}
+
+onboarding button.google:active {
+  background-image: linear-gradient(rgba(48, 48, 48, 0.12), rgba(48, 48, 48, 0.12));
+  transform: scale(0.97);
+}
+
+onboarding button.google:disabled {
+  opacity: 0.45;
+}
+
+@media (prefers-color-scheme: dark) {
+  onboarding button.google {
+    border-color: #8e918f;
+    background-color: #131314;
+    color: #e3e3e3;
+  }
+
+  onboarding button.google:hover {
+    background-image: linear-gradient(rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.08));
+  }
+
+  onboarding button.google:active {
+    background-image: linear-gradient(rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.12));
+  }
+}
+
+/* Points d'étape : une barre pour l'étape affichée, un point pour l'autre. */
+onboarding .onboarding-steps {
+  padding-top: 18px;
+}
+
+onboarding .onboarding-steps button {
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: none;
+  box-shadow: none;
+}
+
+onboarding .onboarding-steps button > box {
+  min-width: 8px;
+  min-height: 8px;
+  border-radius: 4px;
+  background-color: var(--control-border);
+}
+
+onboarding .onboarding-steps button.current > box {
+  min-width: 22px;
+  background-color: var(--accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  onboarding .enter-a,
+  onboarding .enter-b {
+    animation: none;
+  }
+
+  onboarding button.google {
+    transition: none;
+  }
+
+  onboarding button.google:active {
+    transform: none;
+  }
+}

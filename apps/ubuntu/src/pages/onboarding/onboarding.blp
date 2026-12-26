@@ -1,0 +1,225 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $OverkillOnboarding: Adw.Bin {
+  child: Box {
+    orientation: vertical;
+
+    WindowHandle {
+      child: Box {
+        styles [
+          "onboarding-header",
+        ]
+
+        Image logo {
+          pixel-size: 28;
+          accessible-role: presentation;
+        }
+
+        Label {
+          label: "Overkill";
+
+          styles [
+            "t-brand",
+          ]
+        }
+
+        WindowControls {
+          side: end;
+          hexpand: true;
+          halign: end;
+          valign: center;
+        }
+      };
+    }
+
+    // Le contenu tient dans 720 × 600 px au plus, centré sous l'en-tête.
+    Adw.Clamp {
+      maximum-size: 720;
+      tightening-threshold: 720;
+      vexpand: true;
+
+      styles [
+        "onboarding-zone",
+      ]
+
+      child: Adw.Clamp {
+        orientation: vertical;
+        maximum-size: 600;
+        tightening-threshold: 600;
+
+        child: Box content {
+          orientation: vertical;
+
+          Box {
+            vexpand: true;
+          }
+
+          Picture illustration {
+            can-shrink: true;
+            content-fit: contain;
+            accessible-role: presentation;
+
+            styles [
+              "onboarding-illustration",
+            ]
+          }
+
+          Image big_logo {
+            pixel-size: 72;
+            halign: center;
+            accessible-role: presentation;
+
+            styles [
+              "onboarding-logo",
+            ]
+          }
+
+          Box spinner {
+            halign: center;
+            accessible-role: presentation;
+
+            styles [
+              "spinner",
+            ]
+          }
+
+          Box mark {
+            halign: center;
+
+            styles [
+              "status-mark",
+            ]
+
+            Image mark_icon {
+              pixel-size: 24;
+              hexpand: true;
+              accessible-role: presentation;
+            }
+          }
+
+          Label title {
+            wrap: true;
+            justify: center;
+            accessible-role: heading;
+
+            styles [
+              "onboarding-title",
+            ]
+          }
+
+          Label text {
+            wrap: true;
+            justify: center;
+            max-width-chars: 44;
+            halign: center;
+
+            styles [
+              "onboarding-text",
+              "muted",
+            ]
+          }
+
+          Button google {
+            halign: center;
+
+            styles [
+              "google",
+            ]
+
+            child: Box {
+              halign: center;
+
+              Image google_logo {
+                pixel-size: 20;
+                accessible-role: presentation;
+              }
+
+              Label {
+                label: "Continuer avec Google";
+              }
+            };
+          }
+
+          Label hint {
+            label: "La connexion s'ouvre dans le navigateur.";
+
+            styles [
+              "onboarding-hint",
+              "muted",
+            ]
+          }
+
+          Box actions {
+            halign: center;
+
+            styles [
+              "onboarding-actions",
+            ]
+
+            Button primary {
+              styles [
+                "btn",
+                "btn-primary",
+              ]
+            }
+
+            Button secondary {
+              styles [
+                "btn",
+                "btn-secondary",
+              ]
+            }
+
+            Button ghost {
+              styles [
+                "btn",
+                "btn-ghost",
+              ]
+            }
+          }
+
+          Box {
+            vexpand: true;
+          }
+
+          Box steps {
+            halign: center;
+
+            styles [
+              "onboarding-steps",
+            ]
+
+            Button step_welcome {
+              action-name: "onboarding.page";
+              action-target: "'welcome'";
+
+              accessibility {
+                label: "Étape 1 sur 2 : bienvenue";
+              }
+
+              child: Box {
+                halign: center;
+                valign: center;
+              };
+            }
+
+            Button step_sign_in {
+              action-name: "onboarding.page";
+              action-target: "'sign-in'";
+
+              accessibility {
+                label: "Étape 2 sur 2 : connexion";
+              }
+
+              child: Box {
+                halign: center;
+                valign: center;
+              };
+            }
+          }
+        };
+      };
+    }
+  };
+}

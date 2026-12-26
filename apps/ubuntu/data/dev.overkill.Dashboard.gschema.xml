@@ -12,6 +12,10 @@
       <default>"systeme"</default>
       <summary>Thème de l'interface</summary>
     </key>
+    <key name="welcome-seen" type="b">
+      <default>false</default>
+      <summary>Écran de bienvenue déjà vu</summary>
+    </key>
     <key name="sidebar-collapsed" type="b">
       <default>false</default>
       <summary>Barre latérale réduite à ses icônes</summary>
