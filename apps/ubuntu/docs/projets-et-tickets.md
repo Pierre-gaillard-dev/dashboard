@@ -84,7 +84,7 @@ _Modale ouverte depuis le bouton « Terminés »._
 
 **Chargement.** Les projets sont lus à l'ouverture de la session, puis à chaque affichage de la liste. Les tickets sont lus à l'ouverture d'un projet. Il n'y a pas encore de rafraîchissement en arrière-plan.
 
-**Actions.** Une action modifie d'abord l'écran, puis appelle l'API. Si l'appel échoue, les tickets sont relus et un toast dit que l'action n'a pas abouti. « Annuler » défait la dernière action terminée ou archivée, pendant les six secondes du toast.
+**Actions.** Une action appelle l'API, puis relit les tickets du projet : l'écran ne change qu'une fois l'action acceptée. Si l'appel échoue, rien ne change et un toast dit que l'action n'a pas abouti. « Annuler » défait la dernière action terminée ou archivée, pendant les six secondes du toast.
 
 **Sections.** L'API a des statuts, l'app des sections : « En cours » et « À faire » montrent les tickets des statuts de ces catégories, « Terminés » ceux de la catégorie terminée. Un ticket archivé n'apparaît que dans la fenêtre « Terminés et archivés ».
 
