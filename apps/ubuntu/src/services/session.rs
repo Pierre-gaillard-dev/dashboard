@@ -162,9 +162,13 @@ impl Session {
 
         let auth = self.backend().auth.clone();
         match runtime::run(async move { auth.restore().await }).await {
-            Ok(Restored::Resumed) => self.enter().await,
+            Ok(Restored::Resumed) => {
+                self.set_state(SessionState::SignedIn);
+                self.fetch_email().await;
+            }
             Ok(Restored::Nothing) => self.set_state(SessionState::SignedOut),
             Ok(Restored::Expired) => {
+                let _together = self.freeze_notify();
                 self.set_state(SessionState::SignedOut);
                 self.set_failure(SessionFailure::Expired);
             }
@@ -216,12 +220,20 @@ impl Session {
 
         let outcome = task.await;
         self.imp().ongoing.take();
-        self.set_signing_in(false);
-        match outcome {
-            Ok(Ok(())) => self.enter().await,
-            Ok(Err(failure)) => self.set_failure(failure),
-            // Abandonnée par `cancel_sign_in`.
-            Err(_) => {}
+        let signed_in = {
+            // Un observateur ne voit jamais « plus en cours » sans l'issue.
+            let _together = self.freeze_notify();
+            self.set_signing_in(false);
+            match outcome {
+                Ok(Ok(())) => self.set_state(SessionState::SignedIn),
+                Ok(Err(failure)) => self.set_failure(failure),
+                // Abandonnée par `cancel_sign_in`.
+                Err(_) => {}
+            }
+            self.state() == SessionState::SignedIn
+        };
+        if signed_in {
+            self.fetch_email().await;
         }
     }
 
@@ -249,6 +261,7 @@ impl Session {
     /// échoué, la session passe à « déconnecté » sans oublier ce qui est
     /// enregistré : le prochain lancement réessaiera.
     pub fn dismiss_failure(&self) {
+        let _together = self.freeze_notify();
         self.set_failure(SessionFailure::None);
         if self.state() == SessionState::Unknown {
             self.set_state(SessionState::SignedOut);
@@ -261,6 +274,7 @@ impl Session {
         self.set_failure(SessionFailure::None);
         let auth = self.backend().auth.clone();
         let result = runtime::run(async move { auth.sign_out().await }).await;
+        let _together = self.freeze_notify();
         self.leave();
         if let Err(error) = result {
             self.set_failure(failure(&error));
@@ -279,15 +293,15 @@ impl Session {
         let auth = self.backend().auth.clone();
         let result = runtime::run(async move { auth.call(request).await }).await;
         if matches!(result, Err(CallError::Auth(AuthError::SignedOut))) {
+            let _together = self.freeze_notify();
             self.leave();
             self.set_failure(SessionFailure::Expired);
         }
         result
     }
 
-    /// Passe à « connecté », puis demande à l'API l'email du compte.
-    async fn enter(&self) {
-        self.set_state(SessionState::SignedIn);
+    /// Demande à l'API l'email du compte connecté.
+    async fn fetch_email(&self) {
         // Sans réponse, l'email reste vide : la session, elle, est valable.
         if let Ok(me) = self
             .call(|client| async move { client.get_me().await })
