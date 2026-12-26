@@ -9,7 +9,7 @@ use gtk::{gio, glib};
 use super::board::{LoadState, arrange, heard};
 use super::session::Session;
 use crate::api;
-use crate::models::{Project, ProjectBloc, ProjectInfo, color_at};
+use crate::models::{Project, ProjectBloc, ProjectInfo, ProjectText, color_at};
 
 /// La langue dans laquelle l'app nomme un projet.
 const LANGUAGE: &str = "fr";
@@ -36,10 +36,15 @@ fn info(detail: api::ProjectDetail, stacks: &[api::Stack]) -> ProjectInfo {
     let mut blocs = detail.blocs;
     blocs.sort_by_key(|bloc| bloc.position);
     ProjectInfo {
-        descriptions: detail
+        texts: detail
             .translations
             .iter()
-            .map(|t| (t.language_code.clone(), t.meta_description.clone()))
+            .map(|translation| ProjectText {
+                language: translation.language_code.clone(),
+                description: translation.meta_description.clone(),
+                complete: translation.meta_title.is_some()
+                    && translation.meta_description.is_some(),
+            })
             .collect(),
         public: detail.is_public,
         github_url: detail.github_url.map(String::from),

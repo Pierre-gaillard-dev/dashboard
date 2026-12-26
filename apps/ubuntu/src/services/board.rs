@@ -128,8 +128,12 @@ pub fn arrange(
         };
         section.push(data);
     }
-    arranged.done.sort_by(|a, b| b.ended.cmp(&a.ended));
-    arranged.archived.sort_by(|a, b| b.changed.cmp(&a.changed));
+    arranged
+        .done
+        .sort_by_key(|ticket| std::cmp::Reverse(ticket.ended));
+    arranged
+        .archived
+        .sort_by_key(|ticket| std::cmp::Reverse(ticket.changed));
     arranged
 }
 
@@ -268,6 +272,11 @@ impl Board {
                 .find(|ticket| ticket.id() == id)
                 .map(|ticket| ticket.data().clone())
         })
+    }
+
+    /// L'identifiant du projet ouvert.
+    pub fn project(&self) -> Option<String> {
+        self.imp().project.borrow().clone()
     }
 
     /// Vrai si la dernière action peut être défaite.

@@ -63,11 +63,21 @@ pub struct ProjectBloc {
     pub kind: String,
 }
 
+/// La page de portfolio d'un projet dans une langue.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ProjectText {
+    /// Code de la langue : `fr`, `en`.
+    pub language: String,
+    pub description: Option<String>,
+    /// Titre et description renseignés : la page est publiable dans cette langue.
+    pub complete: bool,
+}
+
 /// La fiche d'un projet, pour son onglet Infos.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ProjectInfo {
-    /// La description de la page de portfolio, par code de langue.
-    pub descriptions: Vec<(String, Option<String>)>,
+    /// La page de portfolio dans chaque langue.
+    pub texts: Vec<ProjectText>,
     pub public: bool,
     pub github_url: Option<String>,
     pub site_url: Option<String>,
