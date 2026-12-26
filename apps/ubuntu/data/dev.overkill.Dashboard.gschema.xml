@@ -9,7 +9,7 @@
         <choice value="nuit"/>
         <choice value="systeme"/>
       </choices>
-      <default>"clair"</default>
+      <default>"systeme"</default>
       <summary>Thème de l'interface</summary>
     </key>
     <key name="sidebar-collapsed" type="b">

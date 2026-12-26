@@ -41,7 +41,7 @@ _Menu du compte et toast, nuit spatiale._
 
 ## Thèmes
 
-`clair` par défaut, `nuit` (« nuit spatiale ») en option, ou le thème du système. Toutes les couleurs et ombres existent dans les deux thèmes ; les composants ne codent aucune couleur.
+Deux thèmes, `clair` et `nuit` (« nuit spatiale »). Par défaut, l'app suit celui du système (`systeme`) ; la page Paramètres permet d'en imposer un. Toutes les couleurs et ombres existent dans les deux thèmes ; les composants ne codent aucune couleur.
 
 ## Couleurs
 

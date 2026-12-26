@@ -16,7 +16,7 @@ La variante A4 transpose en clair l'univers spatial et glassmorphism du portfoli
 
 On adopte A4, **« verre spatial »**, avec les choix suivants :
 
-- Thème clair par défaut, thème sombre « nuit spatiale ».
+- Thème clair par défaut, thème sombre « nuit spatiale ». Changé le 26/12/2026 : par défaut, l'app suit le thème du système.
 - Densité confortable.
 - Barre latérale complète et palette Ctrl K.
 - Accent violet (`#5B4BC4`).
