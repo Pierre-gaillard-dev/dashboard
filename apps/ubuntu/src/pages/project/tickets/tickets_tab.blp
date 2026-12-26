@@ -249,15 +249,50 @@ template $OverkillTicketsTab: Adw.Bin {
                       "detail-head",
                     ]
 
-                    Label detail_title {
-                      xalign: 0;
-                      wrap: true;
-                      wrap-mode: word_char;
+                    // Le titre se modifie sur place : un clic le remplace par un champ.
+                    Stack title_stack {
                       hexpand: true;
+                      vhomogeneous: false;
 
-                      styles [
-                        "detail-title",
-                      ]
+                      StackPage {
+                        name: "read";
+
+                        child: Button {
+                          tooltip-text: "Modifier le titre";
+                          action-name: "tickets.edit-title";
+
+                          styles [
+                            "in-place",
+                          ]
+
+                          child: Label detail_title {
+                            xalign: 0;
+                            wrap: true;
+                            wrap-mode: word_char;
+
+                            styles [
+                              "detail-title",
+                            ]
+                          };
+                        };
+                      }
+
+                      StackPage {
+                        name: "edit";
+
+                        child: Entry title_entry {
+                          valign: start;
+                          max-length: 300;
+
+                          accessibility {
+                            label: "Titre du ticket";
+                          }
+
+                          styles [
+                            "detail-title",
+                          ]
+                        };
+                      }
                     }
 
                     Button {
@@ -344,12 +379,35 @@ template $OverkillTicketsTab: Adw.Bin {
                         ]
                       }
 
-                      Label priority_label {
-                        xalign: 0;
+                      MenuButton priority_button {
+                        halign: start;
+                        tooltip-text: "Changer la priorité";
 
                         styles [
-                          "value",
+                          "meta-button",
                         ]
+
+                        child: Box {
+                          Label priority_label {}
+
+                          Image {
+                            icon-name: "ph-caret-down-symbolic";
+                          }
+                        };
+
+                        popover: Popover {
+                          has-arrow: false;
+                          halign: start;
+
+                          styles [
+                            "menu",
+                            "compact",
+                          ]
+
+                          child: Box priority_list {
+                            orientation: vertical;
+                          };
+                        };
                       }
                     }
 
@@ -366,11 +424,39 @@ template $OverkillTicketsTab: Adw.Bin {
                         ]
                       }
 
-                      Box feature_box {
+                      MenuButton feature_button {
+                        halign: start;
+                        tooltip-text: "Changer la feature";
+
                         styles [
-                          "value",
-                          "feature",
+                          "meta-button",
                         ]
+
+                        child: Box {
+                          Box feature_box {
+                            styles [
+                              "feature",
+                            ]
+                          }
+
+                          Image {
+                            icon-name: "ph-caret-down-symbolic";
+                          }
+                        };
+
+                        popover: Popover {
+                          has-arrow: false;
+                          halign: start;
+
+                          styles [
+                            "menu",
+                            "compact",
+                          ]
+
+                          child: Box feature_list {
+                            orientation: vertical;
+                          };
+                        };
                       }
                     }
 
@@ -399,15 +485,103 @@ template $OverkillTicketsTab: Adw.Bin {
 
                   Separator {}
 
-                  Label body_label {
-                    xalign: 0;
-                    wrap: true;
-                    wrap-mode: word_char;
-                    selectable: true;
+                  // La description se modifie sur place, comme le titre.
+                  Stack body_stack {
+                    vhomogeneous: false;
 
-                    styles [
-                      "body",
-                    ]
+                    StackPage {
+                      name: "read";
+
+                      child: Button {
+                        tooltip-text: "Modifier la description";
+                        action-name: "tickets.edit-body";
+
+                        styles [
+                          "in-place",
+                        ]
+
+                        child: Label body_label {
+                          xalign: 0;
+                          wrap: true;
+                          wrap-mode: word_char;
+
+                          styles [
+                            "body",
+                          ]
+                        };
+                      };
+                    }
+
+                    StackPage {
+                      name: "edit";
+
+                      child: Box {
+                        orientation: vertical;
+
+                        styles [
+                          "body-edit",
+                        ]
+
+                        ScrolledWindow {
+                          hscrollbar-policy: never;
+                          min-content-height: 132;
+                          max-content-height: 320;
+                          propagate-natural-height: true;
+
+                          styles [
+                            "body-field",
+                          ]
+
+                          child: TextView body_view {
+                            wrap-mode: word_char;
+                            accepts-tab: false;
+
+                            accessibility {
+                              label: "Description du ticket";
+                            }
+                          };
+                        }
+
+                        Box {
+                          styles [
+                            "body-actions",
+                          ]
+
+                          Button {
+                            label: "Enregistrer";
+                            action-name: "tickets.save-body";
+
+                            styles [
+                              "btn",
+                              "btn-primary",
+                              "small",
+                            ]
+                          }
+
+                          Button {
+                            label: "Annuler";
+                            action-name: "tickets.cancel-body";
+
+                            styles [
+                              "btn-quiet",
+                              "text",
+                            ]
+                          }
+
+                          Label {
+                            label: "Ctrl Entrée enregistre, Échap annule";
+                            xalign: 1;
+                            hexpand: true;
+                            ellipsize: end;
+
+                            styles [
+                              "t-caption",
+                              "muted",
+                            ]
+                          }
+                        }
+                      };
+                    }
                   }
 
                   Box {

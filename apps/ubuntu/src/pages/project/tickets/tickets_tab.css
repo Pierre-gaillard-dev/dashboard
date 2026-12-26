@@ -99,6 +99,73 @@ tickets-tab .meta-button {
   font-weight: 500;
 }
 
+/* Un texte qui se modifie sur place : un bouton sans habillage, dont le
+   survol déborde du texte sans le déplacer. */
+tickets-tab button.in-place {
+  min-height: 0;
+  margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-8));
+  padding: var(--space-4) var(--space-8);
+  border: none;
+  border-radius: var(--radius-item);
+  background: none;
+  box-shadow: none;
+  font-weight: inherit;
+}
+
+tickets-tab button.in-place:hover {
+  background-color: var(--accent-hover-bg);
+}
+
+tickets-tab entry.detail-title {
+  min-height: var(--field-height);
+  margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-8));
+  padding: 0 var(--space-8);
+  border-radius: var(--radius-item);
+}
+
+tickets-tab .body-edit {
+  border-spacing: var(--space-10);
+}
+
+tickets-tab .body-field {
+  padding: var(--space-10) var(--space-12);
+  border: 1.5px solid var(--control-border);
+  border-radius: var(--radius-item);
+  background-color: var(--field-bg);
+}
+
+tickets-tab .body-field:focus-within {
+  border-color: var(--focus-ring);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+tickets-tab .body-field textview,
+tickets-tab .body-field textview text {
+  background: none;
+  line-height: 1.6;
+}
+
+/* Le champ porte déjà son contour de focus. */
+tickets-tab .body-field textview:focus:focus-visible {
+  outline: none;
+}
+
+tickets-tab .body-actions {
+  border-spacing: var(--space-8);
+}
+
+tickets-tab .body-actions button {
+  min-height: 32px;
+}
+
+popover.menu.compact > contents {
+  min-width: 190px;
+}
+
+popover.menu .feature {
+  border-spacing: var(--space-6);
+}
+
 tickets-tab .meta .feature {
   border-spacing: var(--space-6);
 }
@@ -107,25 +174,30 @@ tickets-tab .meta .urgent {
   color: var(--danger);
 }
 
-tickets-tab button.meta-button {
+tickets-tab button.meta-button,
+tickets-tab menubutton.meta-button > button {
   min-height: 0;
   min-width: 0;
   padding: 0;
+  font-weight: 500;
   border: none;
   border-radius: var(--radius-label);
   background: none;
   box-shadow: none;
 }
 
-tickets-tab button.meta-button > box {
+tickets-tab .meta-button > box,
+tickets-tab menubutton.meta-button > button > box {
   border-spacing: var(--space-4);
 }
 
-tickets-tab button.meta-button image {
+tickets-tab .meta-button image {
   -gtk-icon-size: 12px;
 }
 
-tickets-tab button.meta-button:hover {
+tickets-tab button.meta-button:hover,
+tickets-tab menubutton.meta-button > button:hover,
+tickets-tab menubutton.meta-button > button:checked {
   color: var(--accent-text);
 }
 

@@ -41,17 +41,33 @@ pub struct TicketsTab {
     #[template_child]
     detail_stack: TemplateChild<gtk::Stack>,
     #[template_child]
+    title_stack: TemplateChild<gtk::Stack>,
+    #[template_child]
+    title_entry: TemplateChild<gtk::Entry>,
+    #[template_child]
     detail_title: TemplateChild<gtk::Label>,
     #[template_child]
     status_button: TemplateChild<gtk::Button>,
     #[template_child]
     status_label: TemplateChild<gtk::Label>,
     #[template_child]
+    priority_button: TemplateChild<gtk::MenuButton>,
+    #[template_child]
+    priority_list: TemplateChild<gtk::Box>,
+    #[template_child]
     priority_label: TemplateChild<gtk::Label>,
+    #[template_child]
+    feature_button: TemplateChild<gtk::MenuButton>,
+    #[template_child]
+    feature_list: TemplateChild<gtk::Box>,
     #[template_child]
     feature_box: TemplateChild<gtk::Box>,
     #[template_child]
     started_label: TemplateChild<gtk::Label>,
+    #[template_child]
+    body_stack: TemplateChild<gtk::Stack>,
+    #[template_child]
+    body_view: TemplateChild<gtk::TextView>,
     #[template_child]
     body_label: TemplateChild<gtk::Label>,
     #[template_child]
@@ -72,6 +88,9 @@ pub struct TicketsTab {
     board: OnceCell<Board>,
     /// Le ticket montré dans le détail.
     selected: RefCell<Option<String>>,
+    /// Le ticket que le détail affichait au dernier rafraîchissement : une
+    /// modification en cours ne survit pas à un changement de ticket.
+    shown: RefCell<Option<String>>,
     /// Les tickets dont les sous-tickets sont dépliés.
     unfolded: RefCell<HashSet<String>>,
     toast_timer: RefCell<Option<glib::SourceId>>,
@@ -148,6 +167,8 @@ impl TicketsTab {
             });
         }
         self.setup_entry(&self.sub_entry, Self::create_sub);
+        self.setup_title_entry();
+        self.setup_body_view();
         self.accept_finish_drop();
         self.install_actions();
 
@@ -172,6 +193,7 @@ impl TicketsTab {
 
     pub(super) fn reset(&self) {
         self.selected.replace(None);
+        self.shown.replace(None);
         self.unfolded.borrow_mut().clear();
         self.hide_toast();
         for entry in [&*self.doing_entry, &*self.todo_entry, &*self.sub_entry] {
@@ -234,6 +256,31 @@ impl TicketsTab {
             }
         });
         plain("archive-selected", Self::archive_selected);
+        plain("edit-title", Self::edit_title);
+        plain("edit-body", Self::edit_body);
+        plain("save-body", Self::save_body);
+        plain("cancel-body", |imp| {
+            imp.body_stack.set_visible_child_name("read")
+        });
+        on_ticket("set-priority", |imp, index| {
+            let priority = index
+                .parse()
+                .ok()
+                .and_then(|index: usize| Priority::ALL.get(index));
+            if let Some(priority) = priority.copied() {
+                imp.priority_button.popdown();
+                imp.change_selected(move |board, id| async move {
+                    board.set_priority(&id, priority).await
+                });
+            }
+        });
+        on_ticket("set-feature", |imp, feature| {
+            imp.feature_button.popdown();
+            imp.change_selected(move |board, id| async move {
+                let feature = Some(feature.as_str()).filter(|feature| !feature.is_empty());
+                board.set_feature(&id, feature).await
+            });
+        });
         plain("swap-selected", Self::swap_selected);
         plain("add-sub", |imp| {
             imp.add_sub.set_visible(false);
@@ -296,6 +343,190 @@ impl TicketsTab {
         };
         let board = self.board().clone();
         glib::spawn_future_local(async move { board.move_to(&ticket.id, wanted, None).await });
+    }
+
+    /* ───────────── Modification sur place ───────────── */
+
+    /// Lance une modification du ticket sélectionné.
+    fn change_selected<F, Fut>(&self, change: F)
+    where
+        F: FnOnce(Board, String) -> Fut + 'static,
+        Fut: Future<Output = bool> + 'static,
+    {
+        let Some(id) = self.selected.borrow().clone() else {
+            return;
+        };
+        let board = self.board().clone();
+        glib::spawn_future_local(async move { change(board, id).await });
+    }
+
+    fn edit_title(&self) {
+        let Some(ticket) = self.selected_ticket() else {
+            return;
+        };
+        self.title_entry.set_text(&ticket.name);
+        self.title_stack.set_visible_child_name("edit");
+        self.title_entry.grab_focus();
+    }
+
+    /// Entrée valide le titre, Échap l'annule. Quitter le champ le referme
+    /// si rien n'a changé, et le garde ouvert sinon : rien n'est perdu ni
+    /// enregistré sans le dire.
+    fn setup_title_entry(&self) {
+        let entry = &*self.title_entry;
+        entry.connect_activate(glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
+            move |entry| {
+                let name = entry.text().trim().to_owned();
+                imp.title_stack.set_visible_child_name("read");
+                let unchanged = imp
+                    .selected_ticket()
+                    .is_none_or(|ticket| ticket.name == name);
+                if !name.is_empty() && !unchanged {
+                    imp.change_selected(
+                        move |board, id| async move { board.rename(&id, &name).await },
+                    );
+                }
+            }
+        ));
+
+        let keys = gtk::EventControllerKey::new();
+        keys.connect_key_pressed(glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
+            #[upgrade_or]
+            glib::Propagation::Proceed,
+            move |_, key, _, _| {
+                if key == gdk::Key::Escape {
+                    imp.title_stack.set_visible_child_name("read");
+                    return glib::Propagation::Stop;
+                }
+                glib::Propagation::Proceed
+            }
+        ));
+        entry.add_controller(keys);
+
+        let focus = gtk::EventControllerFocus::new();
+        focus.connect_leave(glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
+            move |_| {
+                let name = imp.title_entry.text();
+                let unchanged = imp
+                    .selected_ticket()
+                    .is_none_or(|ticket| ticket.name == name.trim());
+                if unchanged {
+                    imp.title_stack.set_visible_child_name("read");
+                }
+            }
+        ));
+        entry.add_controller(focus);
+    }
+
+    fn edit_body(&self) {
+        let Some(ticket) = self.selected_ticket() else {
+            return;
+        };
+        self.body_view
+            .buffer()
+            .set_text(ticket.body.as_deref().unwrap_or_default());
+        self.body_stack.set_visible_child_name("edit");
+        self.body_view.grab_focus();
+    }
+
+    fn save_body(&self) {
+        let buffer = self.body_view.buffer();
+        let body = buffer
+            .text(&buffer.start_iter(), &buffer.end_iter(), false)
+            .trim()
+            .to_owned();
+        self.body_stack.set_visible_child_name("read");
+        let unchanged = self
+            .selected_ticket()
+            .is_none_or(|ticket| ticket.body.unwrap_or_default() == body);
+        if !unchanged {
+            self.change_selected(move |board, id| async move { board.set_body(&id, &body).await });
+        }
+    }
+
+    /// Ctrl Entrée enregistre la description, Échap l'annule.
+    fn setup_body_view(&self) {
+        let keys = gtk::EventControllerKey::new();
+        keys.connect_key_pressed(glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
+            #[upgrade_or]
+            glib::Propagation::Proceed,
+            move |_, key, _, modifiers| {
+                let enter = matches!(key, gdk::Key::Return | gdk::Key::KP_Enter);
+                if enter && modifiers.contains(gdk::ModifierType::CONTROL_MASK) {
+                    imp.save_body();
+                    return glib::Propagation::Stop;
+                }
+                if key == gdk::Key::Escape {
+                    imp.body_stack.set_visible_child_name("read");
+                    return glib::Propagation::Stop;
+                }
+                glib::Propagation::Proceed
+            }
+        ));
+        self.body_view.add_controller(keys);
+    }
+
+    /// Une ligne d'un menu du détail : son contenu, puis une coche si c'est
+    /// la valeur du ticket.
+    fn menu_row(content: &gtk::Box, current: bool, action: &str, target: &str) -> gtk::Button {
+        let check = gtk::Image::from_icon_name("ph-check-symbolic");
+        check.set_visible(current);
+        content.set_hexpand(true);
+        let line = gtk::Box::default();
+        line.append(content);
+        line.append(&check);
+        let row = gtk::Button::builder()
+            .child(&line)
+            .action_name(action)
+            .action_target(&target.to_variant())
+            .build();
+        row.add_css_class("menu-row");
+        row
+    }
+
+    fn fill_menus(&self, ticket: &TicketData) {
+        clear(&self.priority_list);
+        for (index, priority) in Priority::ALL.iter().enumerate() {
+            let content = gtk::Box::default();
+            content.append(&gtk::Label::new(Some(priority.label())));
+            self.priority_list.append(&Self::menu_row(
+                &content,
+                *priority == ticket.priority,
+                "tickets.set-priority",
+                &index.to_string(),
+            ));
+        }
+
+        clear(&self.feature_list);
+        let current = ticket.feature.as_ref().map(|feature| feature.id.as_str());
+        let none = gtk::Box::default();
+        none.append(&gtk::Label::new(Some("Aucune")));
+        self.feature_list.append(&Self::menu_row(
+            &none,
+            current.is_none(),
+            "tickets.set-feature",
+            "",
+        ));
+        for feature in self.board().features() {
+            let content = gtk::Box::default();
+            content.add_css_class("feature");
+            content.append(&ui::dot(&feature.color, 8));
+            content.append(&gtk::Label::new(Some(&feature.name)));
+            self.feature_list.append(&Self::menu_row(
+                &content,
+                current == Some(feature.id.as_str()),
+                "tickets.set-feature",
+                &feature.id,
+            ));
+        }
     }
 
     /* ───────────── Création ───────────── */
@@ -561,6 +792,12 @@ impl TicketsTab {
     }
 
     fn show_detail(&self, ticket: &TicketData) {
+        // Un autre ticket : ce qui était en cours de modification est abandonné.
+        if self.shown.replace(Some(ticket.id.clone())).as_ref() != Some(&ticket.id) {
+            self.title_stack.set_visible_child_name("read");
+            self.body_stack.set_visible_child_name("read");
+        }
+        self.fill_menus(ticket);
         self.detail_title.set_label(&ticket.name);
         self.status_label.set_label(ticket.category.label());
         self.status_button
@@ -690,6 +927,7 @@ mod tests {
     use crate::services::session::tests::{MemoryStore, on_gtk_loop, prepare, server, session};
 
     const TODO: &str = "00000000-0000-4000-8000-000000000001";
+    const KANBAN: &str = "00000000-0000-4000-8000-0000000000a1";
 
     /// L'onglet d'un projet ouvert, sur le faux serveur.
     async fn tab(api: &MockServer) -> super::super::TicketsTab {
@@ -811,6 +1049,160 @@ mod tests {
             imp.todo_entry.emit_activate();
             assert!(!shown(&imp.todo_entry));
             until(async || posts(&api).await == 1).await;
+        });
+    }
+
+    /// Les corps des modifications de tickets reçues par le faux serveur.
+    async fn updates(api: &MockServer) -> Vec<serde_json::Value> {
+        let requests = api.received_requests().await.unwrap_or_default();
+        requests
+            .iter()
+            .filter(|request| request.method.as_str() == "PATCH")
+            .filter_map(|request| request.body_json().ok())
+            .collect()
+    }
+
+    /// Un faux serveur qui accepte toute modification du ticket sélectionné
+    /// au départ, « Palette Ctrl K ».
+    async fn editable_server() -> MockServer {
+        let api = server().await;
+        mount_project(&api).await;
+        Mock::given(method("PATCH"))
+            .and(path(format!("/v1/tickets/{}", id(5))))
+            .respond_with(ResponseTemplate::new(200).set_body_json(ticket(
+                5,
+                "Palette Ctrl K",
+                TODO,
+                0,
+                json!({}),
+            )))
+            .mount(&api)
+            .await;
+        api
+    }
+
+    fn act(tab: &super::super::TicketsTab, action: &str, target: Option<&str>) {
+        let target = target.map(|target| target.to_variant());
+        WidgetExt::activate_action(tab, action, target.as_ref()).expect("l'action existe");
+    }
+
+    #[gtk::test]
+    fn the_title_is_edited_in_place() {
+        let api = prepare(editable_server());
+        on_gtk_loop(async {
+            let tab = tab(&api).await;
+            let imp = tab.imp();
+            assert_eq!(
+                imp.title_stack.visible_child_name().as_deref(),
+                Some("read")
+            );
+
+            act(&tab, "tickets.edit-title", None);
+            assert_eq!(
+                imp.title_stack.visible_child_name().as_deref(),
+                Some("edit")
+            );
+            assert_eq!(imp.title_entry.text(), "Palette Ctrl K");
+
+            // Un titre inchangé ou vide n'est pas envoyé.
+            imp.title_entry.emit_activate();
+            act(&tab, "tickets.edit-title", None);
+            imp.title_entry.set_text("   ");
+            imp.title_entry.emit_activate();
+            assert_eq!(
+                imp.title_stack.visible_child_name().as_deref(),
+                Some("read")
+            );
+
+            act(&tab, "tickets.edit-title", None);
+            imp.title_entry.set_text(" Palette de commandes ");
+            imp.title_entry.emit_activate();
+            assert_eq!(
+                imp.title_stack.visible_child_name().as_deref(),
+                Some("read")
+            );
+            until(async || !updates(&api).await.is_empty()).await;
+            assert_eq!(
+                updates(&api).await,
+                [json!({ "name": "Palette de commandes" })]
+            );
+        });
+    }
+
+    #[gtk::test]
+    fn the_description_is_saved_or_cancelled() {
+        let api = prepare(editable_server());
+        on_gtk_loop(async {
+            let tab = tab(&api).await;
+            let imp = tab.imp();
+
+            act(&tab, "tickets.edit-body", None);
+            assert_eq!(imp.body_stack.visible_child_name().as_deref(), Some("edit"));
+            let buffer = imp.body_view.buffer();
+            assert_eq!(
+                buffer.text(&buffer.start_iter(), &buffer.end_iter(), false),
+                "La palette."
+            );
+
+            buffer.set_text("Abandonné.");
+            act(&tab, "tickets.cancel-body", None);
+            assert_eq!(imp.body_stack.visible_child_name().as_deref(), Some("read"));
+            assert_eq!(imp.body_label.label(), "La palette.");
+
+            act(&tab, "tickets.edit-body", None);
+            imp.body_view
+                .buffer()
+                .set_text("Ouvre un projet ou un ticket.\n");
+            act(&tab, "tickets.save-body", None);
+            assert_eq!(imp.body_stack.visible_child_name().as_deref(), Some("read"));
+            until(async || !updates(&api).await.is_empty()).await;
+            assert_eq!(
+                updates(&api).await,
+                [json!({ "body": "Ouvre un projet ou un ticket." })]
+            );
+        });
+    }
+
+    #[gtk::test]
+    fn selecting_another_ticket_drops_the_edit_in_progress() {
+        let api = prepare(editable_server());
+        on_gtk_loop(async {
+            let tab = tab(&api).await;
+            let imp = tab.imp();
+
+            act(&tab, "tickets.edit-title", None);
+            act(&tab, "tickets.edit-body", None);
+            act(&tab, "tickets.select", Some(&id(2)));
+            assert_eq!(
+                imp.title_stack.visible_child_name().as_deref(),
+                Some("read")
+            );
+            assert_eq!(imp.body_stack.visible_child_name().as_deref(), Some("read"));
+            assert_eq!(imp.detail_title.label(), "Version 1.0");
+        });
+    }
+
+    #[gtk::test]
+    fn the_menus_change_the_priority_and_the_feature() {
+        let api = prepare(editable_server());
+        on_gtk_loop(async {
+            let tab = tab(&api).await;
+            let imp = tab.imp();
+            // Cinq priorités ; « Aucune » puis les deux features du projet.
+            assert_eq!(imp.priority_list.observe_children().n_items(), 5);
+            assert_eq!(imp.feature_list.observe_children().n_items(), 3);
+
+            act(&tab, "tickets.set-priority", Some("4"));
+            until(async || updates(&api).await.len() == 1).await;
+            act(&tab, "tickets.set-feature", Some(KANBAN));
+            until(async || updates(&api).await.len() == 2).await;
+            assert_eq!(
+                updates(&api).await,
+                [
+                    json!({ "priority": "urgent" }),
+                    json!({ "labelIds": [KANBAN] })
+                ]
+            );
         });
     }
 
