@@ -130,6 +130,9 @@ impl Session {
     /// le trousseau du système.
     pub fn new() -> Self {
         let api_url = config::api_url();
+        #[cfg(debug_assertions)]
+        let store = development_store().unwrap_or_else(|| Store::Keyring(Keyring::new(&api_url)));
+        #[cfg(not(debug_assertions))]
         let store = Store::Keyring(Keyring::new(&api_url));
         Self::with_backend(Backend {
             auth: Arc::new(Auth::new(api_url, store)),
@@ -367,6 +370,23 @@ impl Default for Session {
     fn default() -> Self {
         Self::new()
     }
+}
+
+/// En développement, deux variables tiennent la session à l'écart du
+/// trousseau : elle vit alors en mémoire, le temps de ce lancement.
+///
+/// - `OVERKILL_REFRESH_TOKEN` : part de ce jeton de renouvellement.
+/// - `OVERKILL_SCREENSHOT` : une capture tourne à côté de l'app déjà ouverte.
+///   Si elle partageait son trousseau, elle renouvellerait son jeton et la
+///   déconnecterait.
+#[cfg(debug_assertions)]
+fn development_store() -> Option<Store> {
+    use super::token_store::MemoryStore;
+
+    if let Ok(refresh_token) = std::env::var("OVERKILL_REFRESH_TOKEN") {
+        return Some(Store::Memory(MemoryStore::holding(&refresh_token)));
+    }
+    std::env::var_os("OVERKILL_SCREENSHOT").map(|_| Store::Memory(MemoryStore::default()))
 }
 
 /// Journalise la cause d'un échec et rend son type.

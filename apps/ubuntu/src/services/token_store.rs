@@ -22,18 +22,19 @@ pub trait TokenStore: Send + Sync + 'static {
     fn clear(&self) -> impl Future<Output = Result<(), StoreError>> + Send;
 }
 
-/// Le stockage utilisé par la session : le trousseau, sauf dans les tests.
+/// Le stockage utilisé par la session : le trousseau, sauf dans les tests et
+/// pour une session de développement.
 pub enum Store {
     Keyring(Keyring),
-    #[cfg(test)]
-    Memory(tests::MemoryStore),
+    #[cfg(any(test, debug_assertions))]
+    Memory(MemoryStore),
 }
 
 impl TokenStore for Store {
     async fn load(&self) -> Result<Option<String>, StoreError> {
         match self {
             Self::Keyring(keyring) => keyring.load().await,
-            #[cfg(test)]
+            #[cfg(any(test, debug_assertions))]
             Self::Memory(memory) => memory.load().await,
         }
     }
@@ -41,7 +42,7 @@ impl TokenStore for Store {
     async fn save(&self, refresh_token: &str) -> Result<(), StoreError> {
         match self {
             Self::Keyring(keyring) => keyring.save(refresh_token).await,
-            #[cfg(test)]
+            #[cfg(any(test, debug_assertions))]
             Self::Memory(memory) => memory.save(refresh_token).await,
         }
     }
@@ -49,7 +50,7 @@ impl TokenStore for Store {
     async fn clear(&self) -> Result<(), StoreError> {
         match self {
             Self::Keyring(keyring) => keyring.clear().await,
-            #[cfg(test)]
+            #[cfg(any(test, debug_assertions))]
             Self::Memory(memory) => memory.clear().await,
         }
     }
@@ -114,41 +115,44 @@ impl TokenStore for Keyring {
     }
 }
 
+/// Stockage en mémoire, pour les tests et pour une session de développement
+/// tenue à l'écart du trousseau (voir `Session::new`).
+#[cfg(any(test, debug_assertions))]
+#[derive(Default)]
+pub struct MemoryStore(pub std::sync::Mutex<Option<String>>);
+
+#[cfg(any(test, debug_assertions))]
+impl MemoryStore {
+    pub fn holding(refresh_token: &str) -> Self {
+        Self(std::sync::Mutex::new(Some(refresh_token.to_owned())))
+    }
+
+    pub fn current(&self) -> Option<String> {
+        self.0.lock().unwrap().clone()
+    }
+}
+
+#[cfg(any(test, debug_assertions))]
+impl TokenStore for MemoryStore {
+    async fn load(&self) -> Result<Option<String>, StoreError> {
+        Ok(self.current())
+    }
+
+    async fn save(&self, refresh_token: &str) -> Result<(), StoreError> {
+        *self.0.lock().unwrap() = Some(refresh_token.to_owned());
+        Ok(())
+    }
+
+    async fn clear(&self) -> Result<(), StoreError> {
+        *self.0.lock().unwrap() = None;
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 pub mod tests {
-    use std::sync::Mutex;
-
+    pub use super::MemoryStore;
     use super::*;
-
-    /// Stockage en mémoire, pour tester sans toucher au trousseau.
-    #[derive(Default)]
-    pub struct MemoryStore(pub Mutex<Option<String>>);
-
-    impl MemoryStore {
-        pub fn holding(refresh_token: &str) -> Self {
-            Self(Mutex::new(Some(refresh_token.to_owned())))
-        }
-
-        pub fn current(&self) -> Option<String> {
-            self.0.lock().unwrap().clone()
-        }
-    }
-
-    impl TokenStore for MemoryStore {
-        async fn load(&self) -> Result<Option<String>, StoreError> {
-            Ok(self.current())
-        }
-
-        async fn save(&self, refresh_token: &str) -> Result<(), StoreError> {
-            *self.0.lock().unwrap() = Some(refresh_token.to_owned());
-            Ok(())
-        }
-
-        async fn clear(&self) -> Result<(), StoreError> {
-            *self.0.lock().unwrap() = None;
-            Ok(())
-        }
-    }
 
     /// Écrit, relit et efface une entrée de test dans le vrai trousseau.
     /// À lancer à la main : `cargo test -- --ignored trousseau`.

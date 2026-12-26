@@ -9,11 +9,14 @@
 //!   `refus`, `interrompue`, `serveur`, `trousseau`, `sans-client`,
 //!   `sans-navigateur`, `rejet`), ou les passe avec `app`. La session n'est
 //!   alors plus suivie et les boutons de l'écran n'agissent pas.
+//! - `OVERKILL_REFRESH_TOKEN=<jeton>` : la session part de ce jeton de
+//!   renouvellement et vit en mémoire, sans lire ni écrire le trousseau.
 //! - `OVERKILL_TRACE_SESSION=1` : écrit chaque changement de la session sur la sortie d'erreur.
 //! - `OVERKILL_NO_BLUR=1` : retire tous les flous, pour comparer le coût du rendu.
 //! - `OVERKILL_SCREENSHOT=/chemin/capture.png` : rend la fenêtre dans un PNG,
 //!   affiche le temps moyen d'un rendu, puis quitte. L'app tourne alors à côté
-//!   d'une instance déjà ouverte au lieu de la réveiller.
+//!   d'une instance déjà ouverte au lieu de la réveiller, et sa session vit en
+//!   mémoire : elle ne touche pas au trousseau.
 
 use std::time::{Duration, Instant};
 
@@ -102,7 +105,7 @@ pub fn install(app: &Application, window: &gtk::Window) {
     });
 }
 
-/// Déclenche une action écrite sous sa forme détaillée (`win.navigate::tickets`).
+/// Déclenche une action écrite sous sa forme détaillée (`win.navigate::projects`).
 fn activate(app: &Application, window: &gtk::Window, detailed: &str) {
     let Some((scope, rest)) = detailed.split_once('.') else {
         eprintln!("action sans préfixe app. ou win. : {detailed}");
