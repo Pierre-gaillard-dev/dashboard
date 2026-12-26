@@ -25,8 +25,10 @@ services:
       GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:?GOOGLE_REDIRECT_URI manquant}
       GOOGLE_NATIVE_CLIENT_IDS: ${GOOGLE_NATIVE_CLIENT_IDS:-}
       PORTFOLIO_API_KEY: ${PORTFOLIO_API_KEY:-}
-    ports:
-      - '${PORT:-3000}:${PORT:-3000}'
+    # Pas de port publié sur l'hôte : le proxy de Dokploy (Traefik) joint l'API
+    # par le réseau Docker. Publier le 3000 entrerait en conflit avec Dokploy.
+    expose:
+      - '${PORT:-3000}'
     depends_on:
       postgres:
         condition: service_healthy
