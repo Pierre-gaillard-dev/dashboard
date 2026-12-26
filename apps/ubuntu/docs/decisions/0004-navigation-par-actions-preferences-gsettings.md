@@ -8,7 +8,7 @@ La coque doit changer de page, se replier et retenir ses réglages d'un lancemen
 
 ## Décision
 
-- **Une route par page**, écrite comme un chemin (`tickets`, `project/<id>`) et décrite par l'énumération `Route` ([src/navigation.rs](../../src/navigation.rs)).
+- **Une route par page**, écrite comme un chemin (`projects`, `project/<id>`) et décrite par l'énumération `Route` ([src/navigation.rs](../../src/navigation.rs)).
 - **Une seule action de navigation**, `win.navigate('<route>')`. Son état est la route affichée. La fenêtre garde une page par route dans un `GtkStack`.
 - **Les préférences sont des clés GSettings**, décrites dans `data/dev.overkill.Dashboard.gschema.xml`. Une préférence s'expose en action avec `create_action` et se lie à une propriété de widget avec `bind` : aucun code ne recopie sa valeur.
 - Le schéma est **embarqué dans le binaire** et copié dans le cache de l'utilisateur au démarrage, tant que l'app n'est pas installée sur le système.

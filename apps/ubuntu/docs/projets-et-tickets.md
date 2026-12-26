@@ -2,7 +2,7 @@
 
 Les écrans d'un projet dans l'app desktop, selon la [décision 0006](decisions/0006-navigation-par-projet.md). Les règles métier des tickets sont dans [kanban.md](../../../docs/features/kanban.md), les couleurs et composants dans [design-system.md](design-system.md).
 
-> Ce sont des maquettes : l'app suit encore l'ancienne navigation. Version interactive sur le [canevas](https://claude.ai/artifact/Wmv3VyLGPRLLebF2PrC7yB#page-projets) (artefact privé).
+> Ce sont des maquettes : la barre latérale suit cette navigation, les écrans d'un projet restent à coder. Version interactive sur le [canevas](https://claude.ai/artifact/Wmv3VyLGPRLLebF2PrC7yB#page-projets) (artefact privé).
 
 | Écran              | État                         |
 | ------------------ | ---------------------------- |

@@ -1,14 +1,14 @@
-//! Les routes de l'app. Une route s'écrit comme un chemin (`tickets`,
-//! `project/portfolio`) : c'est la valeur de l'action `win.navigate`.
+//! Les routes de l'app. Une route s'écrit comme un chemin (`projects`,
+//! `project/<id>`) : c'est la valeur de l'action `win.navigate`.
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Route {
     Home,
-    Tickets,
-    Activity,
+    /// La liste des projets.
+    Projects,
+    /// Un projet, avec ses onglets.
     Project(String),
-    Diagrams,
-    Portfolio,
+    Activity,
     Settings,
 }
 
@@ -18,10 +18,8 @@ impl Route {
     pub fn parse(path: &str) -> Option<Self> {
         Some(match path {
             "home" => Self::Home,
-            "tickets" => Self::Tickets,
+            "projects" => Self::Projects,
             "activity" => Self::Activity,
-            "diagrams" => Self::Diagrams,
-            "portfolio" => Self::Portfolio,
             "settings" => Self::Settings,
             _ => {
                 let id = path.strip_prefix("project/")?;
@@ -45,11 +43,9 @@ impl Route {
     pub fn page(&self) -> &'static str {
         match self {
             Self::Home => "home",
-            Self::Tickets => "tickets",
-            Self::Activity => "activity",
+            Self::Projects => "projects",
             Self::Project(_) => "project",
-            Self::Diagrams => "diagrams",
-            Self::Portfolio => "portfolio",
+            Self::Activity => "activity",
             Self::Settings => "settings",
         }
     }
@@ -58,12 +54,19 @@ impl Route {
     pub fn title(&self) -> &'static str {
         match self {
             Self::Home => "Accueil",
-            Self::Tickets => "Tickets",
-            Self::Activity => "Activité",
+            Self::Projects => "Projets",
             Self::Project(_) => "Projet",
-            Self::Diagrams => "Diagrammes",
-            Self::Portfolio => "Contenu portfolio",
+            Self::Activity => "Activité",
             Self::Settings => "Paramètres",
+        }
+    }
+
+    /// L'entrée de la barre latérale surlignée pour cette route. Un projet
+    /// ouvert garde l'entrée « Projets » : il n'a pas la sienne.
+    pub fn entry(&self) -> Self {
+        match self {
+            Self::Project(_) => Self::Projects,
+            other => other.clone(),
         }
     }
 }
@@ -72,12 +75,10 @@ impl Route {
 mod tests {
     use super::*;
 
-    const FIXED: [Route; 6] = [
+    const FIXED: [Route; 4] = [
         Route::Home,
-        Route::Tickets,
+        Route::Projects,
         Route::Activity,
-        Route::Diagrams,
-        Route::Portfolio,
         Route::Settings,
     ];
 
@@ -102,6 +103,16 @@ mod tests {
     fn unknown_paths_are_rejected() {
         assert_eq!(Route::parse("nowhere"), None);
         assert_eq!(Route::parse("project/"), None);
+        assert_eq!(Route::parse("tickets"), None);
         assert_eq!(Route::parse(""), None);
+    }
+
+    #[test]
+    fn an_open_project_highlights_the_projects_entry() {
+        assert_eq!(
+            Route::Project("portfolio".to_owned()).entry(),
+            Route::Projects
+        );
+        assert_eq!(Route::Settings.entry(), Route::Settings);
     }
 }

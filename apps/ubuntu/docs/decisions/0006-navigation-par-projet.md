@@ -20,7 +20,7 @@ Le tableau Kanban en colonnes a aussi été revu : sur un écran large, deux col
 
 ## Conséquences
 
-- L'app suit encore l'ancienne navigation : barre latérale, routes et page Tickets sont à reprendre.
+- La barre latérale et les routes suivent cette décision. L'ancienne page Tickets, un tableau en colonnes, est retirée ; les écrans d'un projet restent à coder.
 - Il n'y a plus de vue qui réunit les tickets de tous les projets.
 - Un diagramme sans projet, possible dans le modèle de données, n'a plus d'endroit où s'afficher. À trancher.
 

@@ -31,7 +31,7 @@ apps/ubuntu/
 │   ├── ui/                       # Design system, sans métier
 │   │   └── nav_item/             # Un dossier par widget (voir plus bas)
 │   ├── shell/                    # Barre latérale, en-tête ; plus tard palette Ctrl K, menu du compte
-│   ├── pages/                    # Un dossier par écran : onboarding (bienvenue et connexion), tickets, settings, placeholder (page d'attente)
+│   ├── pages/                    # Un dossier par écran : onboarding (bienvenue et connexion), settings, placeholder (page d'attente)
 │   ├── models/                   # Objets de données affichés : Project, plus tard Ticket
 │   ├── services/                 # Session, appels à l'API, stockage du jeton ; plus tard les données
 │   └── api/                      # Client HTTP généré depuis le contrat OpenAPI : ne pas modifier
@@ -51,10 +51,10 @@ apps/ubuntu/
 
 Décrites par la [décision 0004](decisions/0004-navigation-par-actions-preferences-gsettings.md).
 
-- Une **route** ([navigation.rs](../src/navigation.rs)) s'écrit comme un chemin : `home`, `tickets`, `activity`, `diagrams`, `portfolio`, `settings`, `project/<id>`.
+- Une **route** ([navigation.rs](../src/navigation.rs)) s'écrit comme un chemin : `home`, `projects`, `project/<id>`, `activity`, `settings` ([décision 0006](decisions/0006-navigation-par-projet.md)).
 - La fenêtre garde **une page par route** dans un `GtkStack`. Tous les projets partagent la même page.
 - Au-dessus, une pile à deux enfants : la bienvenue et la connexion ([connexion.md](connexion.md#dans-le-code)) tant que personne n'est connecté, la coque ensuite. La coque est construite dès le lancement, et reste cachée jusque-là.
-- Afficher une route met à jour la pile, le fil d'Ariane de l'en-tête et l'entrée surlignée de la barre latérale. Une route vers un projet inconnu est ignorée.
+- Afficher une route met à jour la pile, le fil d'Ariane de l'en-tête et l'entrée surlignée de la barre latérale. Un projet ouvert surligne « Projets ». Une route vers un projet inconnu est ignorée.
 
 ### Changement de thème
 
@@ -70,11 +70,10 @@ Limites : le fondu ne joue pas sous « réduire les animations », ni quand c'es
 | ----------------------------- | ------------------------------------------------------ | ------------------------ |
 | `win.navigate('<route>')`     | Affiche une page. Son état est la route affichée       | `Ctrl ,` pour `settings` |
 | `win.sidebar-collapsed`       | Replie la barre latérale en rail d'icônes (préférence) | `F9`                     |
-| `win.projects-expanded`       | Déplie la section Projets (préférence)                 |                          |
 | `app.color-scheme('<thème>')` | `clair`, `nuit` ou `systeme` (préférence)              |                          |
 | `app.quit`                    | Ferme les fenêtres, ce qui enregistre leur taille      | `Ctrl Q`                 |
 
-Les gabarits citent aussi `win.new`, `win.new-ticket`, `win.open-palette` et `win.show-notifications`, qui n'existent pas encore : leurs boutons restent inactifs jusque-là.
+Les gabarits citent aussi `win.new-ticket`, `win.open-palette` et `win.show-notifications`, qui n'existent pas encore : leurs boutons restent inactifs jusque-là.
 
 ### Ajouter une page
 

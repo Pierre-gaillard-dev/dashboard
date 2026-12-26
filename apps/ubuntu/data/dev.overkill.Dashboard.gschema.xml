@@ -20,10 +20,6 @@
       <default>false</default>
       <summary>Barre latérale réduite à ses icônes</summary>
     </key>
-    <key name="projects-expanded" type="b">
-      <default>true</default>
-      <summary>Section Projets de la barre latérale dépliée</summary>
-    </key>
     <key name="window-width" type="i">
       <default>1280</default>
       <summary>Largeur de la fenêtre à la fermeture</summary>

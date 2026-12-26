@@ -11,7 +11,6 @@ use crate::navigation::Route;
 use crate::pages::onboarding::Onboarding;
 use crate::pages::placeholder::PlaceholderPage;
 use crate::pages::settings::SettingsPage;
-use crate::pages::tickets::TicketsPage;
 use crate::shell::header::Header;
 use crate::shell::sidebar::Sidebar;
 use crate::tokens;
@@ -99,21 +98,17 @@ impl Window {
 
         let projects = gio::ListStore::new::<Project>();
         projects.extend_from_slice(&demo::projects());
-        self.sidebar.bind_projects(&projects);
         self.sidebar.set_account_name(demo::ACCOUNT_NAME);
         self.projects
             .set(projects)
             .expect("la fenêtre n'est configurée qu'une fois");
 
-        // Chaque préférence de la coque pilote une propriété de la barre
-        // latérale et s'expose en action `win.<clé>`.
-        for (key, property) in [
-            ("sidebar-collapsed", "collapsed"),
-            ("projects-expanded", "projects-expanded"),
-        ] {
-            settings.bind(key, &*self.sidebar, property).build();
-            obj.add_action(&settings.create_action(key));
-        }
+        // La préférence pilote la propriété de la barre latérale et s'expose
+        // en action `win.sidebar-collapsed`.
+        settings
+            .bind("sidebar-collapsed", &*self.sidebar, "collapsed")
+            .build();
+        obj.add_action(&settings.create_action("sidebar-collapsed"));
 
         let navigate = gio::SimpleAction::new_stateful(
             "navigate",
@@ -148,21 +143,13 @@ impl Window {
             Route::Home,
             "Vue d'ensemble des projets et des tickets en cours.",
         );
-        self.stack.add_named(
-            &glib::Object::new::<TicketsPage>(),
-            Some(Route::Tickets.page()),
-        );
+        waiting(Route::Projects, "Tous les projets, et leurs tickets.");
         waiting(Route::Activity, "Ce qui a changé récemment.");
-        waiting(
-            Route::Diagrams,
-            "Schémas de base de données et diagrammes libres.",
-        );
-        waiting(Route::Portfolio, "Projets publiés sur le portfolio.");
         self.stack
             .add_named(&SettingsPage::default(), Some(Route::Settings.page()));
 
         let project_page =
-            PlaceholderPage::new("Projet", "", "Tickets, contenu et diagrammes du projet.");
+            PlaceholderPage::new("Projet", "", "Infos, tickets et diagrammes du projet.");
         self.stack.add_named(&project_page, Some("project"));
         self.project_page
             .set(project_page)

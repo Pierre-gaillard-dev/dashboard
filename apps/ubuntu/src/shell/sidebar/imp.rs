@@ -1,10 +1,9 @@
 use std::cell::{Cell, RefCell};
 
+use gtk::glib;
 use gtk::prelude::*;
 use gtk::subclass::prelude::*;
-use gtk::{gio, glib};
 
-use crate::models::Project;
 use crate::navigation::Route;
 use crate::ui::nav_item::NavItem;
 
@@ -18,9 +17,6 @@ pub struct Sidebar {
     /// Réduite à un rail d'icônes.
     #[property(get, set)]
     collapsed: Cell<bool>,
-    /// Section Projets dépliée (sans effet quand la barre est repliée).
-    #[property(get, set)]
-    projects_expanded: Cell<bool>,
     /// Chemin de la route affichée : l'entrée correspondante est surlignée.
     #[property(get, set)]
     route: RefCell<String>,
@@ -31,10 +27,6 @@ pub struct Sidebar {
     logo: TemplateChild<gtk::Image>,
     #[template_child]
     brand: TemplateChild<gtk::Box>,
-    #[template_child]
-    projects_toggle: TemplateChild<gtk::ToggleButton>,
-    #[template_child]
-    projects_box: TemplateChild<gtk::Box>,
     #[template_child]
     account: TemplateChild<gtk::Box>,
     #[template_child]
@@ -73,7 +65,7 @@ impl ObjectImpl for Sidebar {
             move |style| imp.sync_logo(style)
         ));
 
-        for property in ["collapsed", "projects-expanded", "route", "account-name"] {
+        for property in ["collapsed", "route", "account-name"] {
             obj.connect_notify_local(Some(property), |obj, _| obj.imp().sync());
         }
         self.sync();
@@ -84,44 +76,12 @@ impl WidgetImpl for Sidebar {}
 impl BoxImpl for Sidebar {}
 
 impl Sidebar {
-    pub(super) fn bind_projects(&self, projects: &gio::ListStore) {
-        projects.connect_items_changed(glib::clone!(
-            #[weak(rename_to = imp)]
-            self,
-            move |projects, _, _, _| imp.rebuild_projects(projects)
-        ));
-        self.rebuild_projects(projects);
-    }
-
-    /// Recrée une entrée par projet. La liste est courte : inutile de la
-    /// mettre à jour élément par élément.
-    fn rebuild_projects(&self, projects: &gio::ListStore) {
-        while let Some(child) = self.projects_box.first_child() {
-            self.projects_box.remove(&child);
-        }
-        for project in projects.iter::<Project>().flatten() {
-            let route = Route::Project(project.id());
-            let item: NavItem = glib::Object::builder()
-                .property("planet", project.color())
-                .property("title", project.name())
-                .property("action-name", "win.navigate")
-                .property("action-target", route.path().to_variant())
-                .build();
-            self.projects_box.append(&item);
-        }
-        self.sync();
-    }
-
     /// Aligne le gabarit sur les propriétés.
     fn sync(&self) {
         let obj = self.obj();
         let collapsed = self.collapsed.get();
-        let expanded = self.projects_expanded.get();
 
         set_class(&*obj, "collapsed", collapsed);
-        set_class(&*self.projects_toggle, "expanded", expanded);
-        // Repliée, la barre montre toujours les planètes des projets.
-        self.projects_box.set_visible(collapsed || expanded);
 
         let centered = if collapsed {
             gtk::Align::Center
@@ -140,10 +100,10 @@ impl Sidebar {
             .collect();
         self.avatar.set_label(&initial);
 
-        let route = self.route.borrow();
+        let entry = Route::parse(&self.route.borrow()).map(|route| route.entry().path());
         for item in nav_items(obj.upcast_ref()) {
             let target = item.action_target_value();
-            item.set_active(target.as_ref().and_then(|t| t.str()) == Some(route.as_str()));
+            item.set_active(target.as_ref().and_then(|t| t.str()) == entry.as_deref());
             item.set_compact(collapsed);
         }
     }
@@ -158,7 +118,7 @@ impl Sidebar {
     }
 }
 
-/// Toutes les entrées de navigation sous `root`, fixes ou créées depuis le modèle.
+/// Toutes les entrées de navigation sous `root`.
 fn nav_items(root: &gtk::Widget) -> Vec<NavItem> {
     let mut found = Vec::new();
     let mut child = root.first_child();

@@ -5,7 +5,7 @@ app-sidebar {
 
 app-sidebar .sidebar-top {
   min-height: var(--header-height);
-  padding: 0 var(--space-10) 0 var(--space-16);
+  padding: 0 var(--space-16);
 }
 
 app-sidebar .sidebar-brand {
@@ -14,38 +14,7 @@ app-sidebar .sidebar-brand {
 
 app-sidebar .sidebar-nav {
   padding: var(--space-4) var(--space-10) var(--space-10);
-  border-spacing: var(--space-16);
-}
-
-app-sidebar .nav-group {
   border-spacing: var(--space-2);
-}
-
-app-sidebar .nav-section {
-  padding: var(--space-6) var(--space-12);
-  color: var(--fg-muted);
-}
-
-app-sidebar .nav-section image {
-  -gtk-icon-size: 14px;
-}
-
-/* En-tête de la section Projets : un bouton qui la replie. */
-app-sidebar button.nav-section {
-  min-height: 0;
-  border: none;
-  border-radius: var(--radius-item);
-  background: none;
-  box-shadow: none;
-  transition: background-color var(--duration-hover) ease-out;
-}
-
-app-sidebar button.nav-section:hover {
-  background-color: var(--accent-hover-bg);
-}
-
-app-sidebar button.nav-section.expanded image {
-  -gtk-icon-transform: rotate(90deg);
 }
 
 app-sidebar scrolledwindow,
@@ -64,12 +33,6 @@ app-sidebar.collapsed .sidebar-top {
 
 app-sidebar.collapsed .account {
   padding: var(--space-8) 0;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  app-sidebar button.nav-section {
-    transition: none;
-  }
 }
 
 app-sidebar .sidebar-bottom {

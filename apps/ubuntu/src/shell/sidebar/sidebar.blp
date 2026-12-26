@@ -37,19 +37,6 @@ template $OverkillSidebar: Box {
         ]
       }
     }
-
-    Button {
-      icon-name: "ph-plus-symbolic";
-      tooltip-text: "Nouveau";
-      action-name: "win.new";
-      valign: center;
-      visible: bind template.collapsed inverted;
-
-      styles [
-        "btn",
-        "btn-round",
-      ]
-    }
   }
 
   ScrolledWindow {
@@ -64,117 +51,33 @@ template $OverkillSidebar: Box {
         "sidebar-nav",
       ]
 
-      Box {
-        orientation: vertical;
-
-        styles [
-          "nav-group",
-        ]
-
-        $OverkillNavItem {
-          icon: "ph-house-symbolic";
-          title: "Accueil";
-          action-name: "win.navigate";
-          action-target: "'home'";
-        }
-
-        $OverkillNavItem {
-          icon: "ph-kanban-symbolic";
-          title: "Tickets";
-          action-name: "win.navigate";
-          action-target: "'tickets'";
-        }
-
-        $OverkillNavItem {
-          icon: "ph-tray-symbolic";
-          title: "Activité";
-          action-name: "win.navigate";
-          action-target: "'activity'";
-        }
+      $OverkillNavItem {
+        icon: "ph-house-symbolic";
+        title: "Accueil";
+        action-name: "win.navigate";
+        action-target: "'home'";
       }
 
-      Box {
-        orientation: vertical;
-
-        styles [
-          "nav-group",
-        ]
-
-        ToggleButton projects_toggle {
-          action-name: "win.projects-expanded";
-          tooltip-text: "Afficher ou masquer les projets";
-          visible: bind template.collapsed inverted;
-
-          styles [
-            "nav-section",
-          ]
-
-          child: Box {
-            Label {
-              label: "Projets";
-              hexpand: true;
-              xalign: 0;
-
-              styles [
-                "t-nav-section",
-                "uppercase",
-              ]
-            }
-
-            Image {
-              icon-name: "ph-caret-right-symbolic";
-            }
-          };
-        }
-
-        Box projects_box {
-          orientation: vertical;
-
-          styles [
-            "nav-group",
-          ]
-        }
+      // Tickets et diagrammes n'ont pas d'entrée : ils sont dans chaque projet.
+      $OverkillNavItem {
+        icon: "ph-planet-symbolic";
+        title: "Projets";
+        action-name: "win.navigate";
+        action-target: "'projects'";
       }
 
-      Box {
-        orientation: vertical;
+      $OverkillNavItem {
+        icon: "ph-tray-symbolic";
+        title: "Activité";
+        action-name: "win.navigate";
+        action-target: "'activity'";
+      }
 
-        styles [
-          "nav-group",
-        ]
-
-        Label {
-          label: "Outils";
-          xalign: 0;
-          visible: bind template.collapsed inverted;
-
-          styles [
-            "nav-section",
-            "t-nav-section",
-            "uppercase",
-          ]
-        }
-
-        $OverkillNavItem {
-          icon: "ph-tree-structure-symbolic";
-          title: "Diagrammes";
-          action-name: "win.navigate";
-          action-target: "'diagrams'";
-        }
-
-        $OverkillNavItem {
-          icon: "ph-planet-symbolic";
-          title: "Contenu portfolio";
-          action-name: "win.navigate";
-          action-target: "'portfolio'";
-        }
-
-        $OverkillNavItem {
-          icon: "ph-sparkle-symbolic";
-          title: "Assistant";
-          badge: "Bientôt";
-          sensitive: false;
-        }
+      $OverkillNavItem {
+        icon: "ph-sparkle-symbolic";
+        title: "Assistant";
+        badge: "Bientôt";
+        sensitive: false;
       }
     };
   }

@@ -3,8 +3,7 @@
 //!
 //! Elle porte les actions de la coque :
 //! - `win.navigate('<route>')` affiche une page ([`crate::navigation::Route`]) ;
-//! - `win.sidebar-collapsed` et `win.projects-expanded` lisent et écrivent
-//!   directement leur préférence.
+//! - `win.sidebar-collapsed` lit et écrit directement sa préférence.
 //!
 //! Un changement de thème se fait en fondu : voir [`Window::fade_from_current_look`].
 
