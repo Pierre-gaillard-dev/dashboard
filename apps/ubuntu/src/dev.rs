@@ -4,6 +4,7 @@
 //! - `OVERKILL_ACTIVATE=win.navigate::settings,win.sidebar-collapsed` : actions
 //!   à déclencher au démarrage. Avec `@900`, une action attend 900 ms : de quoi
 //!   capturer une animation en cours (la capture part à 1200 ms).
+//! - `OVERKILL_TRACE_SESSION=1` : écrit chaque changement de la session sur la sortie d'erreur.
 //! - `OVERKILL_NO_BLUR=1` : retire tous les flous, pour comparer le coût du rendu.
 //! - `OVERKILL_SCREENSHOT=/chemin/capture.png` : rend la fenêtre dans un PNG,
 //!   affiche le temps moyen d'un rendu, puis quitte. L'app tourne alors à côté
@@ -44,6 +45,26 @@ pub fn install(app: &Application, window: &gtk::Window) {
                 None => activate(app, window, entry),
             }
         }
+    }
+
+    if std::env::var_os("OVERKILL_TRACE_SESSION").is_some() {
+        let trace = |session: &crate::services::session::Session| {
+            eprintln!(
+                "session : {:?}, connexion en cours : {}, email : {}, échec : {:?}",
+                session.state(),
+                session.signing_in(),
+                // L'email n'a pas à traîner dans un journal.
+                if session.email().is_some() {
+                    "connu"
+                } else {
+                    "inconnu"
+                },
+                session.failure(),
+            );
+        };
+        trace(app.session());
+        app.session()
+            .connect_notify_local(None, move |session, _| trace(session));
     }
 
     if std::env::var_os("OVERKILL_NO_BLUR").is_some() {

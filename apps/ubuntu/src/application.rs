@@ -1,4 +1,4 @@
-//! L'application : son cycle de vie, ses actions et son thème.
+//! L'application : son cycle de vie, ses actions, son thème et sa session.
 
 use std::cell::OnceCell;
 
@@ -7,6 +7,7 @@ use adw::subclass::prelude::*;
 use gtk::{gio, glib};
 
 use crate::config::APP_ID;
+use crate::services::session::{Session, SessionFailure, SessionState};
 use crate::window::Window;
 
 mod imp {
@@ -15,6 +16,7 @@ mod imp {
     #[derive(Default)]
     pub struct Application {
         pub(super) settings: OnceCell<gio::Settings>,
+        pub(super) session: OnceCell<Session>,
     }
 
     #[glib::object_subclass]
@@ -33,6 +35,7 @@ mod imp {
             crate::fonts::register();
             app.setup_actions();
             app.follow_color_scheme();
+            app.setup_session();
         }
 
         fn activate(&self) {
@@ -77,6 +80,11 @@ impl Application {
     /// Les préférences de l'app sur cet appareil.
     pub fn settings(&self) -> &gio::Settings {
         self.imp().settings.get_or_init(crate::settings::load)
+    }
+
+    /// La session du propriétaire. Les widgets se lient à ses propriétés.
+    pub fn session(&self) -> &Session {
+        self.imp().session.get_or_init(Session::new)
     }
 
     /// Applique un thème : `clair`, `nuit` ou `systeme`.
@@ -129,5 +137,64 @@ impl Application {
         self.set_accels_for_action("app.quit", &["<Control>q"]);
         self.set_accels_for_action("win.sidebar-collapsed", &["F9"]);
         self.set_accels_for_action("win.navigate::settings", &["<Control>comma"]);
+    }
+
+    /// Expose la session en actions, puis reprend celle du lancement précédent.
+    ///
+    /// - `app.sign-in` : ouvre la connexion Google dans le navigateur ;
+    /// - `app.reopen-sign-in-page` : rouvre la page Google de la connexion en cours ;
+    /// - `app.cancel-sign-in` : abandonne la connexion en cours ;
+    /// - `app.sign-out` : révoque la session ;
+    /// - `app.restore-session` : réessaie quand la vérification du démarrage a échoué ;
+    /// - `app.dismiss-session-failure` : efface le dernier échec.
+    ///
+    /// Chaque action n'est disponible que dans l'état où elle a un sens.
+    fn setup_session(&self) {
+        let session = self.session();
+
+        let action = |name: &str, run: fn(Session)| {
+            let action = gio::SimpleAction::new(name, None);
+            action.connect_activate(glib::clone!(
+                #[weak]
+                session,
+                move |_, _| run(session)
+            ));
+            self.add_action(&action);
+            action
+        };
+        let sign_in = action("sign-in", |session| {
+            glib::spawn_future_local(async move { session.sign_in().await });
+        });
+        let reopen = action("reopen-sign-in-page", |session| session.reopen_browser());
+        let cancel = action("cancel-sign-in", |session| session.cancel_sign_in());
+        let sign_out = action("sign-out", |session| {
+            glib::spawn_future_local(async move { session.sign_out().await });
+        });
+        let restore = action("restore-session", |session| {
+            glib::spawn_future_local(async move { session.restore().await });
+        });
+
+        let dismiss = action("dismiss-session-failure", |session| {
+            session.dismiss_failure();
+        });
+
+        let update = move |session: &Session| {
+            let (state, signing_in) = (session.state(), session.signing_in());
+            let failed = session.failure() != SessionFailure::None;
+            sign_in.set_enabled(state == SessionState::SignedOut && !signing_in);
+            reopen.set_enabled(signing_in);
+            cancel.set_enabled(signing_in);
+            sign_out.set_enabled(state == SessionState::SignedIn);
+            restore.set_enabled(state == SessionState::Unknown && failed);
+            dismiss.set_enabled(failed);
+        };
+        update(session);
+        session.connect_notify_local(None, move |session, _| update(session));
+
+        glib::spawn_future_local(glib::clone!(
+            #[weak]
+            session,
+            async move { session.restore().await }
+        ));
     }
 }
