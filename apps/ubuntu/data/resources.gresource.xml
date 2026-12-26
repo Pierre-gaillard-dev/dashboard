@@ -14,6 +14,9 @@
     <file>fonts/Montserrat-Variable.ttf</file>
     <file>icons/overkill-mark.svg</file>
     <file>icons/overkill-mark-nuit.svg</file>
+    <file>icons/google-g.svg</file>
+    <file>illustrations/systeme-solaire.svg</file>
+    <file>illustrations/systeme-solaire-nuit.svg</file>
     <file>icons/scalable/actions/ph-bell-symbolic.svg</file>
     <file>icons/scalable/actions/ph-caret-right-symbolic.svg</file>
     <file>icons/scalable/actions/ph-caret-up-down-symbolic.svg</file>
@@ -21,6 +24,7 @@
     <file>icons/scalable/actions/ph-check-symbolic.svg</file>
     <file>icons/scalable/actions/ph-dots-three-outline-symbolic.svg</file>
     <file>icons/scalable/actions/ph-house-symbolic.svg</file>
+    <file>icons/scalable/actions/ph-info-symbolic.svg</file>
     <file>icons/scalable/actions/ph-kanban-symbolic.svg</file>
     <file>icons/scalable/actions/ph-magnifying-glass-symbolic.svg</file>
     <file>icons/scalable/actions/ph-minus-symbolic.svg</file>
