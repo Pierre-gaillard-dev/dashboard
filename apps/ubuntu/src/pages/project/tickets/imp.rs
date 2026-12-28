@@ -788,10 +788,26 @@ impl TicketsTab {
             .actions(gdk::DragAction::MOVE)
             .build();
         let id = id.to_owned();
-        drag.connect_prepare({
-            let id = id.clone();
-            move |_, _, _| Some(gdk::ContentProvider::for_value(&id.to_value()))
-        });
+        drag.connect_prepare(glib::clone!(
+            #[weak]
+            widget,
+            #[strong]
+            id,
+            #[upgrade_or]
+            None,
+            move |_, x, y| {
+                // GTK laisse partir ensemble deux glisser emboîtés. Un geste
+                // commencé sur un sous-ticket n'emmène que lui, pas sa carte.
+                let mut under = widget.pick(x, y, gtk::PickFlags::DEFAULT);
+                while let Some(current) = under.filter(|current| *current != widget) {
+                    if current.has_css_class("sub-ticket") {
+                        return None;
+                    }
+                    under = current.parent();
+                }
+                Some(gdk::ContentProvider::for_value(&id.to_value()))
+            }
+        ));
         drag.connect_drag_begin(glib::clone!(
             #[weak(rename_to = imp)]
             self,
@@ -811,12 +827,33 @@ impl TicketsTab {
             widget,
             move |_, _, _| {
                 widget.remove_css_class("dragging");
-                imp.dragged.replace(None);
-                imp.clear_landing();
-                imp.drop_zone.set_visible(false);
+                imp.end_drag();
             }
         ));
         widget.add_controller(drag);
+    }
+
+    /// Le glisser est fini, déposé ou non : plus rien ne le montre.
+    fn end_drag(&self) {
+        self.dragged.replace(None);
+        self.clear_landing();
+        self.drop_zone.set_visible(false);
+        self.drop_zone.remove_css_class("drop-target");
+        self.doing_section.remove_css_class("drop-target");
+        self.todo_section.remove_css_class("drop-target");
+        let mut lines = Vec::new();
+        let mut child = self.subs_box.first_child();
+        while let Some(line) = child {
+            child = line.next_sibling();
+            lines.push(line);
+        }
+        for row in self.rows() {
+            lines.extend(row.sub_lines().into_iter().map(|(_, line)| line));
+            row.remove_css_class("dragging");
+        }
+        for line in lines {
+            line.remove_css_class("dragging");
+        }
     }
 
     fn rows(&self) -> Vec<TicketRow> {
@@ -937,8 +974,7 @@ impl TicketsTab {
                     section,
                     before: None,
                 });
-                imp.clear_landing();
-                imp.dragged.replace(None);
+                imp.end_drag();
                 imp.land(id, landing);
                 true
             }
@@ -1142,10 +1178,10 @@ impl TicketsTab {
             #[upgrade_or]
             false,
             move |_, value, _, _| {
-                imp.drop_zone.remove_css_class("drop-target");
                 let Ok(id) = value.get::<String>() else {
                     return false;
                 };
+                imp.end_drag();
                 imp.finish(id);
                 true
             }
