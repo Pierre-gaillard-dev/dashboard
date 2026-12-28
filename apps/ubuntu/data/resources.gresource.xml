@@ -15,6 +15,7 @@
     <file alias="ui/tickets_tab.ui">ui/pages/project/tickets/tickets_tab.ui</file>
     <file alias="ui/ticket_row.ui">ui/pages/project/ticket_row/ticket_row.ui</file>
     <file alias="ui/history_dialog.ui">ui/pages/project/history/history_dialog.ui</file>
+    <file alias="ui/bloc_dialog.ui">ui/pages/project/bloc/bloc_dialog.ui</file>
     <file alias="ui/infos_tab.ui">ui/pages/project/infos/infos_tab.ui</file>
     <file alias="ui/timeline.ui">ui/pages/project/timeline/timeline.ui</file>
     <file>fonts/Inter-Variable.ttf</file>
@@ -43,6 +44,11 @@
     <file>icons/scalable/actions/ph-pencil-simple-symbolic.svg</file>
     <file>icons/scalable/actions/ph-play-symbolic.svg</file>
     <file>icons/scalable/actions/ph-text-align-left-symbolic.svg</file>
+    <file>icons/scalable/actions/ph-text-h-two-symbolic.svg</file>
+    <file>icons/scalable/actions/ph-text-b-symbolic.svg</file>
+    <file>icons/scalable/actions/ph-text-italic-symbolic.svg</file>
+    <file>icons/scalable/actions/ph-link-symbolic.svg</file>
+    <file>icons/scalable/actions/ph-code-symbolic.svg</file>
     <file>icons/scalable/actions/ph-caret-right-symbolic.svg</file>
     <file>icons/scalable/actions/ph-caret-up-down-symbolic.svg</file>
     <file>icons/scalable/actions/ph-check-circle-symbolic.svg</file>

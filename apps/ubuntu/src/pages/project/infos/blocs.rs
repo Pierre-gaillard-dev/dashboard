@@ -1,11 +1,14 @@
-//! Le contenu de la page : ses blocs, qui se réordonnent en les glissant et
-//! se suppriment. Un bloc ne s'ouvre pas encore.
+//! Le contenu de la page : ses blocs, qui se réordonnent en les glissant,
+//! se suppriment, et s'écrivent dans leur fenêtre. Un bloc ajouté n'existe
+//! qu'ici tant que sa fenêtre ne l'a pas enregistré.
 
-use gtk::prelude::*;
+use adw::prelude::*;
+use gtk::subclass::prelude::ObjectSubclassExt;
 use gtk::{gdk, glib};
 
+use super::super::bloc::BlocDialog;
 use super::imp::{FAILURE, InfosTab, Job, clear};
-use crate::models::{ProjectBloc, ProjectInfo};
+use crate::models::{BlocDraft, ProjectBloc, ProjectInfo};
 
 /// L'icône et le nom d'un type de bloc.
 fn kind(kind: &str) -> (&'static str, &'static str) {
@@ -106,28 +109,166 @@ impl InfosTab {
         ));
     }
 
+    /* ───────────── Fenêtre d'un bloc et saisies gardées ───────────── */
+
+    /// La saisie gardée pour ce bloc du projet affiché.
+    fn draft(&self, id: &str) -> Option<BlocDraft> {
+        let project = self.project.borrow();
+        self.drafts
+            .borrow()
+            .iter()
+            .find(|(owner, draft)| Some(owner) == project.as_ref() && draft.id == id)
+            .map(|(_, draft)| draft.clone())
+    }
+
+    /// Garde une saisie, ou l'oublie si `draft` est absent.
+    fn keep_draft(&self, project: &str, id: &str, draft: Option<BlocDraft>) {
+        let mut drafts = self.drafts.borrow_mut();
+        let place = drafts
+            .iter()
+            .position(|(owner, kept)| owner == project && kept.id == id);
+        match (place, draft) {
+            (Some(place), Some(draft)) => drafts[place].1 = draft,
+            (Some(place), None) => {
+                drafts.remove(place);
+            }
+            (None, Some(draft)) => drafts.push((project.to_owned(), draft)),
+            (None, None) => {}
+        }
+    }
+
+    /// Les langues de la page, le français d'abord.
+    fn languages(&self) -> Vec<String> {
+        let info = self.info.borrow();
+        info.texts
+            .iter()
+            .map(|text| text.language.clone())
+            .collect()
+    }
+
+    /// « Ajouter un bloc » : un bloc vide de ce type s'ouvre. Il n'est créé
+    /// qu'à l'enregistrement.
+    pub(super) fn add_bloc(&self, kind: &str) {
+        self.add_bloc_button.popdown();
+        if let Some(id) = self.new_bloc(kind) {
+            self.open_bloc(&id);
+        }
+    }
+
+    /// Ajoute un bloc vide à la liste, sous un identifiant de passage.
+    pub(super) fn new_bloc(&self, kind: &str) -> Option<String> {
+        let (_, project) = self.target()?;
+        let number = self.added.get() + 1;
+        self.added.set(number);
+        let draft = BlocDraft::new(&format!("nouveau-{number}"), kind, &self.languages());
+        let id = draft.id.clone();
+        self.keep_draft(&project, &id, Some(draft));
+        self.fill_blocs(&self.info.borrow().clone());
+        Some(id)
+    }
+
+    /// Ouvre la fenêtre d'un bloc, sur sa saisie gardée s'il y en a une.
+    pub(super) fn open_bloc(&self, id: &str) {
+        if let Some(dialog) = self.bloc_dialog(id) {
+            dialog.present(Some(&*self.obj()));
+        }
+    }
+
+    pub(super) fn bloc_dialog(&self, id: &str) -> Option<BlocDialog> {
+        let (projects, project) = self.target()?;
+        let saved = self
+            .info
+            .borrow()
+            .blocs
+            .iter()
+            .find(|bloc| bloc.id == id)
+            .cloned();
+        let draft = self.draft(id).or_else(|| {
+            saved
+                .as_ref()
+                .map(|bloc| BlocDraft::of(bloc, &self.languages()))
+        })?;
+        let dialog = BlocDialog::new(&projects, &project, draft, saved);
+
+        let (owner, bloc) = (project.clone(), id.to_owned());
+        dialog.connect_draft_changed(glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
+            move |draft, dirty| imp.keep_draft(&owner, &bloc, dirty.then(|| draft.clone()))
+        ));
+        let (owner, bloc) = (project.clone(), id.to_owned());
+        dialog.connect_done(glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
+            move |saved| {
+                imp.keep_draft(&owner, &bloc, None);
+                if saved && imp.shows(&owner) {
+                    imp.reload();
+                }
+            }
+        ));
+        // Fermée, la fenêtre laisse la liste dire ce qui n'est pas enregistré.
+        dialog.connect_closed(glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
+            move |_| {
+                if imp.shows(&project) {
+                    imp.fill_blocs(&imp.info.borrow().clone());
+                }
+            }
+        ));
+        Some(dialog)
+    }
+
     pub(super) fn fill_blocs(&self, info: &ProjectInfo) {
         clear(&self.blocs);
         for (rank, bloc) in info.blocs.iter().enumerate() {
-            self.blocs.append(&self.bloc_row(bloc, rank));
+            let draft = self.draft(&bloc.id);
+            let title = draft
+                .as_ref()
+                .map_or_else(|| bloc.title.clone(), BlocDraft::title);
+            let row = self.bloc_row(&bloc.id, &title, &bloc.kind, draft.is_some());
+            self.make_movable(&row, &bloc.id, rank);
+            self.blocs.append(&row);
         }
-        self.blocs_block.set_visible(!info.blocs.is_empty());
+        // Les blocs ajoutés et pas encore créés : à la suite, sans rang.
+        let project = self.project.borrow().clone();
+        let added: Vec<BlocDraft> = self
+            .drafts
+            .borrow()
+            .iter()
+            .filter(|(owner, draft)| Some(owner) == project.as_ref() && draft.new)
+            .map(|(_, draft)| draft.clone())
+            .collect();
+        for draft in added {
+            let row = self.bloc_row(&draft.id, &draft.title(), &draft.kind, true);
+            row.add_css_class("added");
+            self.blocs.append(&row);
+        }
     }
 
-    /// La ligne d'un bloc : sa poignée, son type, son titre et sa corbeille.
-    /// Elle se glisse sur une autre ligne pour prendre son rang.
-    fn bloc_row(&self, bloc: &ProjectBloc, rank: usize) -> gtk::Box {
-        let (icon, kind) = kind(&bloc.kind);
+    /// La ligne d'un bloc : sa poignée, son type, son titre qui ouvre sa
+    /// fenêtre, et sa corbeille. Un point dit qu'une saisie attend.
+    fn bloc_row(&self, id: &str, title: &str, kind: &str, unsaved: bool) -> gtk::Box {
+        let (icon, kind) = self::kind(kind);
         let handle = gtk::Image::from_icon_name("ph-dots-six-vertical-symbolic");
         handle.add_css_class("handle");
         handle.set_tooltip_text(Some("Glisser pour déplacer"));
-        let name = gtk::Label::builder()
-            .label(&bloc.title)
+        let label = gtk::Label::builder()
+            .label(title)
             .xalign(0.0)
-            .hexpand(true)
             .ellipsize(gtk::pango::EllipsizeMode::End)
             .build();
+        let name = gtk::Button::builder()
+            .child(&label)
+            .tooltip_text("Modifier le bloc")
+            .halign(gtk::Align::Start)
+            .build();
+        name.add_css_class("in-place");
         name.add_css_class("name");
+        // Le titre prend la place libre, son bouton seulement celle du texte.
+        let place = gtk::Box::builder().hexpand(true).build();
+        place.append(&name);
         let kind = gtk::Label::new(Some(kind));
         kind.add_css_class("t-caption");
         kind.add_css_class("muted");
@@ -138,31 +279,66 @@ impl InfosTab {
         remove.add_css_class("btn-quiet");
         remove.add_css_class("remove");
         remove.update_property(&[gtk::accessible::Property::Label(&format!(
-            "Supprimer {}",
-            bloc.title
+            "Supprimer {title}"
         ))]);
 
         let row = gtk::Box::default();
         row.add_css_class("bloc");
-        row.set_widget_name(&bloc.id);
+        row.set_widget_name(id);
         row.append(&handle);
         row.append(&gtk::Image::from_icon_name(icon));
-        row.append(&name);
+        row.append(&place);
+        if unsaved {
+            let dot = gtk::Box::builder()
+                .valign(gtk::Align::Center)
+                .tooltip_text("Non enregistré")
+                .accessible_role(gtk::AccessibleRole::Img)
+                .build();
+            dot.add_css_class("unsaved");
+            dot.update_property(&[gtk::accessible::Property::Label("Non enregistré")]);
+            row.append(&dot);
+        }
         row.append(&kind);
         row.append(&remove);
 
-        let id = bloc.id.clone();
+        let bloc = id.to_owned();
+        name.connect_clicked(glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
+            move |_| imp.open_bloc(&bloc)
+        ));
+        let bloc = id.to_owned();
         remove.connect_clicked(glib::clone!(
             #[weak(rename_to = imp)]
             self,
-            move |_| imp.delete_bloc(&id)
+            move |_| imp.remove_bloc(&bloc)
         ));
+        row
+    }
 
+    /// La corbeille d'une ligne : un bloc enregistré est supprimé, un bloc
+    /// seulement ajouté est abandonné avec sa saisie.
+    pub(super) fn remove_bloc(&self, id: &str) {
+        let saved = self.rank(id).is_some();
+        if let Some(project) = self.project.borrow().clone() {
+            self.keep_draft(&project, id, None);
+        }
+        if saved {
+            self.delete_bloc(id);
+        } else {
+            self.fill_blocs(&self.info.borrow().clone());
+        }
+    }
+
+    /// Un bloc enregistré se glisse sur une autre ligne pour prendre son rang.
+    fn make_movable(&self, row: &gtk::Box, id: &str, rank: usize) {
         let drag = gtk::DragSource::builder()
             .actions(gdk::DragAction::MOVE)
             .build();
-        let id = bloc.id.clone();
-        drag.connect_prepare(move |_, _, _| Some(gdk::ContentProvider::for_value(&id.to_value())));
+        let bloc = id.to_owned();
+        drag.connect_prepare(move |_, _, _| {
+            Some(gdk::ContentProvider::for_value(&bloc.to_value()))
+        });
         drag.connect_drag_begin(glib::clone!(
             #[weak]
             row,
@@ -223,7 +399,6 @@ impl InfosTab {
             }
         ));
         row.add_controller(drop);
-        row
     }
 }
 

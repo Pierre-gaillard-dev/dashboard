@@ -1,6 +1,7 @@
 //! La page d'un projet : ses onglets Infos, Tickets et Diagrammes
 //! ([décision 0006](../../../docs/decisions/0006-navigation-par-projet.md)).
 
+mod bloc;
 mod history;
 mod imp;
 mod infos;

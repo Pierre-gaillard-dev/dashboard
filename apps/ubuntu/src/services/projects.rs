@@ -12,7 +12,7 @@ use super::runtime;
 use super::session::Session;
 use crate::api;
 use crate::models::{
-    BlocText, Change, Project, ProjectBloc, ProjectInfo, ProjectText, Stack, color_at,
+    BlocDraft, BlocText, Change, Project, ProjectBloc, ProjectInfo, ProjectText, Stack, color_at,
 };
 
 /// La langue dans laquelle l'app nomme un projet.
@@ -526,8 +526,21 @@ impl Projects {
     /// textes : c'est un nouveau bloc, avec le même contenu. Un carrousel ne
     /// se recrée pas.
     pub async fn restore_bloc(&self, id: &str, bloc: &ProjectBloc, position: usize) -> bool {
-        let translations: Vec<api::ProjectBlocTranslation> = bloc
-            .texts
+        let address = bloc.integration_url.as_deref().unwrap_or_default();
+        self.create_bloc(id, &bloc.kind, address, &bloc.texts, Some(position))
+            .await
+    }
+
+    /// Crée un bloc avec ces textes, à ce rang ou en fin de page.
+    async fn create_bloc(
+        &self,
+        id: &str,
+        kind: &str,
+        address: &str,
+        texts: &[BlocText],
+        position: Option<usize>,
+    ) -> bool {
+        let translations: Vec<api::ProjectBlocTranslation> = texts
             .iter()
             .map(|text| api::ProjectBlocTranslation {
                 content: text.content.clone(),
@@ -535,19 +548,16 @@ impl Projects {
                 title: text.title.clone(),
             })
             .collect();
-        let address = bloc
-            .integration_url
-            .as_deref()
-            .and_then(|address| url::Url::parse(address).ok());
-        let request = match (bloc.kind.as_str(), address) {
+        let position = position.map(|position| position as i64);
+        let request = match (kind, web_address(address)) {
             ("text", _) => {
                 api::ProjectBlocCreate::ProjectBlocCreateVariant(api::ProjectBlocCreateVariant {
                     kind: api::ProjectBlocCreateVariantKind::Text,
-                    position: Some(position as i64),
+                    position,
                     translations,
                 })
             }
-            (kind @ ("demo" | "video"), Some(address)) => {
+            (kind @ ("demo" | "video"), Ok(Some(address))) => {
                 let kind = if kind == "demo" {
                     api::ProjectBlocCreateVariant2Kind::Demo
                 } else {
@@ -556,7 +566,7 @@ impl Projects {
                 api::ProjectBlocCreate::ProjectBlocCreateVariant2(api::ProjectBlocCreateVariant2 {
                     integration_url: address,
                     kind,
-                    position: Some(position as i64),
+                    position,
                     translations,
                 })
             }
@@ -571,6 +581,100 @@ impl Projects {
             })
             .await;
         heard(answer).is_some()
+    }
+
+    /// Enregistre ce qui a été saisi pour un bloc. Sans `saved`, le bloc est
+    /// créé en fin de page. Sinon l'API reçoit un appel par changement :
+    /// l'adresse intégrée, chaque langue écrite, puis chaque langue vidée.
+    /// Le premier refus arrête la suite.
+    pub async fn save_bloc(
+        &self,
+        project: &str,
+        draft: &BlocDraft,
+        saved: Option<&ProjectBloc>,
+    ) -> bool {
+        let written: Vec<BlocText> = draft
+            .texts
+            .iter()
+            .filter(|text| text.complete())
+            .map(|text| BlocText {
+                language: text.language.clone(),
+                title: text.title.trim().to_owned(),
+                content: text.content.trim().to_owned(),
+            })
+            .collect();
+        let Some(saved) = saved else {
+            return self
+                .create_bloc(project, &draft.kind, &draft.url, &written, None)
+                .await;
+        };
+
+        if draft.embeds() && Some(draft.url.trim()) != saved.integration_url.as_deref() {
+            let Ok(Some(address)) = web_address(&draft.url) else {
+                return false;
+            };
+            let bloc = saved.id.clone();
+            let answer = self
+                .session()
+                .call(move |client| {
+                    let (bloc, address) = (bloc.clone(), address.clone());
+                    async move {
+                        let request = api::ProjectBlocUpdate {
+                            integration_url: Some(address),
+                        };
+                        client.update_project_bloc(&bloc, request).await
+                    }
+                })
+                .await;
+            if heard(answer).is_none() {
+                return false;
+            }
+        }
+        for text in written.iter().filter(|text| !saved.texts.contains(text)) {
+            let (bloc, text) = (saved.id.clone(), text.clone());
+            let answer = self
+                .session()
+                .call(move |client| {
+                    let (bloc, text) = (bloc.clone(), text.clone());
+                    async move {
+                        let request = api::ProjectBlocTranslationUpsert {
+                            content: text.content,
+                            title: text.title,
+                        };
+                        client
+                            .upsert_project_bloc_translation(&bloc, &text.language, request)
+                            .await
+                    }
+                })
+                .await;
+            if heard(answer).is_none() {
+                return false;
+            }
+        }
+        // Les langues vidées partent en dernier : l'API refuse de retirer la
+        // seule langue d'un bloc.
+        let emptied = saved
+            .texts
+            .iter()
+            .filter(|old| !written.iter().any(|text| text.language == old.language));
+        for old in emptied {
+            let (bloc, language) = (saved.id.clone(), old.language.clone());
+            let answer = self
+                .session()
+                .call(move |client| {
+                    let (bloc, language) = (bloc.clone(), language.clone());
+                    async move {
+                        client
+                            .delete_project_bloc_translation(&bloc, &language)
+                            .await
+                    }
+                })
+                .await;
+            if heard(answer).is_none() {
+                return false;
+            }
+        }
+        true
     }
 }
 

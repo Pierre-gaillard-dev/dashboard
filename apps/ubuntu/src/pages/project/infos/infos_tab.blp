@@ -391,6 +391,150 @@ template $OverkillInfosTab: Box {
             Box blocs {
               orientation: vertical;
             }
+
+            MenuButton add_bloc_button {
+              halign: start;
+
+              styles [
+                "btn-quiet",
+                "add-bloc",
+              ]
+
+              child: Box {
+                Image {
+                  icon-name: "ph-plus-symbolic";
+                }
+
+                Label {
+                  label: "Ajouter un bloc";
+                }
+              };
+
+              popover: Popover {
+                has-arrow: false;
+                halign: start;
+
+                accessibility {
+                  label: "Type de bloc";
+                }
+
+                styles [
+                  "menu",
+                ]
+
+                child: Box {
+                  orientation: vertical;
+
+                  Button {
+                    action-name: "infos.add-bloc";
+                    action-target: "'text'";
+
+                    styles [
+                      "menu-row",
+                      "two-lines",
+                    ]
+
+                    child: Box {
+                      Image {
+                        icon-name: "ph-text-align-left-symbolic";
+                      }
+
+                      Box {
+                        orientation: vertical;
+                        valign: center;
+
+                        Label {
+                          label: "Texte";
+                          xalign: 0;
+                        }
+
+                        Label {
+                          label: "Un titre et du contenu";
+                          xalign: 0;
+
+                          styles [
+                            "t-caption",
+                            "muted",
+                          ]
+                        }
+                      }
+                    };
+                  }
+
+                  Button {
+                    action-name: "infos.add-bloc";
+                    action-target: "'demo'";
+
+                    styles [
+                      "menu-row",
+                      "two-lines",
+                    ]
+
+                    child: Box {
+                      Image {
+                        icon-name: "ph-browser-symbolic";
+                      }
+
+                      Box {
+                        orientation: vertical;
+                        valign: center;
+
+                        Label {
+                          label: "Démo";
+                          xalign: 0;
+                        }
+
+                        Label {
+                          label: "Une page intégrée";
+                          xalign: 0;
+
+                          styles [
+                            "t-caption",
+                            "muted",
+                          ]
+                        }
+                      }
+                    };
+                  }
+
+                  Button {
+                    action-name: "infos.add-bloc";
+                    action-target: "'video'";
+
+                    styles [
+                      "menu-row",
+                      "two-lines",
+                    ]
+
+                    child: Box {
+                      Image {
+                        icon-name: "ph-play-symbolic";
+                      }
+
+                      Box {
+                        orientation: vertical;
+                        valign: center;
+
+                        Label {
+                          label: "Vidéo";
+                          xalign: 0;
+                        }
+
+                        Label {
+                          label: "Une vidéo intégrée";
+                          xalign: 0;
+
+                          styles [
+                            "t-caption",
+                            "muted",
+                          ]
+                        }
+                      }
+                    };
+                  }
+                };
+              };
+            }
           }
         };
       }

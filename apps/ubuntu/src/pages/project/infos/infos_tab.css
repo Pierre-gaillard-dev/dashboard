@@ -282,3 +282,32 @@ popover.panel button.date-field image {
   color: var(--fg-muted);
   -gtk-icon-size: var(--icon-ui);
 }
+
+/* Un bloc ajouté n'a pas encore de rang : sa poignée ne sert pas. */
+infos-tab .bloc.added image.handle {
+  opacity: 0;
+}
+
+/* Une saisie attend dans la fenêtre du bloc. */
+infos-tab .bloc .unsaved {
+  min-width: 8px;
+  min-height: 8px;
+  border-radius: 50%;
+  background-color: var(--accent);
+}
+
+infos-tab menubutton.add-bloc > button {
+  min-height: 36px;
+  margin-left: calc(-1 * var(--space-6));
+  padding: 0 var(--space-10);
+  color: var(--fg-muted);
+  font-weight: 400;
+}
+
+infos-tab menubutton.add-bloc > button box {
+  border-spacing: var(--space-10);
+}
+
+infos-tab menubutton.add-bloc popover button.menu-row box > box > label:first-child {
+  font-weight: 600;
+}

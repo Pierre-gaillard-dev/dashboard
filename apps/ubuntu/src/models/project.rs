@@ -63,6 +63,22 @@ pub struct BlocText {
     pub content: String,
 }
 
+impl BlocText {
+    /// Un titre ne dépasse pas cette longueur, un contenu celle-ci.
+    pub const TITLE_MAX: i32 = 200;
+    pub const CONTENT_MAX: i32 = 100_000;
+
+    /// La langue a un titre ou un contenu.
+    pub fn started(&self) -> bool {
+        !self.title.trim().is_empty() || !self.content.trim().is_empty()
+    }
+
+    /// La langue a son titre et son contenu : elle peut être enregistrée.
+    pub fn complete(&self) -> bool {
+        !self.title.trim().is_empty() && !self.content.trim().is_empty()
+    }
+}
+
 /// Un bloc de la page de portfolio du projet.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ProjectBloc {
@@ -75,6 +91,81 @@ pub struct ProjectBloc {
     pub integration_url: Option<String>,
     /// Ses textes : de quoi le recréer après une suppression annulée.
     pub texts: Vec<BlocText>,
+}
+
+/// Ce qui est saisi dans la fenêtre d'un bloc : un texte par langue du
+/// projet, vide tant que la langue n'est pas écrite.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BlocDraft {
+    /// L'identifiant du bloc. Un bloc pas encore créé en porte un de
+    /// passage, que l'API ne connaît pas.
+    pub id: String,
+    /// Le bloc n'existe pas encore : il sera créé à l'enregistrement.
+    pub new: bool,
+    pub kind: String,
+    /// L'adresse intégrée d'une démo ou d'une vidéo.
+    pub url: String,
+    pub texts: Vec<BlocText>,
+}
+
+impl BlocDraft {
+    /// Un bloc vide de ce type, à écrire.
+    pub fn new(id: &str, kind: &str, languages: &[String]) -> Self {
+        Self {
+            id: id.to_owned(),
+            new: true,
+            kind: kind.to_owned(),
+            url: String::new(),
+            texts: languages
+                .iter()
+                .map(|language| BlocText {
+                    language: language.clone(),
+                    title: String::new(),
+                    content: String::new(),
+                })
+                .collect(),
+        }
+    }
+
+    /// Ce que la fenêtre montre à l'ouverture d'un bloc enregistré.
+    pub fn of(bloc: &ProjectBloc, languages: &[String]) -> Self {
+        let mut draft = Self::new(&bloc.id, &bloc.kind, languages);
+        draft.new = false;
+        draft.url = bloc.integration_url.clone().unwrap_or_default();
+        for text in &mut draft.texts {
+            if let Some(saved) = bloc
+                .texts
+                .iter()
+                .find(|saved| saved.language == text.language)
+            {
+                *text = saved.clone();
+            }
+        }
+        draft
+    }
+
+    /// Une démo ou une vidéo : le bloc intègre une page.
+    pub fn embeds(&self) -> bool {
+        matches!(self.kind.as_str(), "demo" | "video")
+    }
+
+    /// Le titre du bloc dans la liste : le premier titre écrit.
+    pub fn title(&self) -> String {
+        self.texts
+            .iter()
+            .map(|text| text.title.trim())
+            .find(|title| !title.is_empty())
+            .unwrap_or("Nouveau bloc")
+            .to_owned()
+    }
+
+    pub fn text(&self, language: &str) -> Option<&BlocText> {
+        self.texts.iter().find(|text| text.language == language)
+    }
+
+    pub fn text_mut(&mut self, language: &str) -> Option<&mut BlocText> {
+        self.texts.iter_mut().find(|text| text.language == language)
+    }
 }
 
 /// Une technologie du catalogue.

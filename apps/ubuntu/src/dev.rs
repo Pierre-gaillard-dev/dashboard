@@ -6,7 +6,8 @@
 //!   capturer une animation en cours (la capture part à 1200 ms). L'action
 //!   d'un écran s'écrit avec son préfixe : `tickets.finish::<id>`.
 //!   `menu::Changer de projet` ouvre le menu du bouton qui porte cette
-//!   infobulle ; la capture l'écrit à part, dans `capture-menu.png`.
+//!   infobulle, ou ce libellé s'il n'en a pas ; la capture l'écrit à part,
+//!   dans `capture-menu.png`.
 //! - `OVERKILL_ONBOARDING=connexion` : fige la bienvenue et la connexion sur une
 //!   étape (`demarrage`, `bienvenue`, `connexion`, `attente`, `reussi`, `expiree`,
 //!   `refus`, `interrompue`, `serveur`, `trousseau`, `sans-client`,
@@ -187,11 +188,27 @@ fn activate_in_tree(root: &gtk::Widget, name: &str, target: Option<&glib::Varian
     false
 }
 
-/// Le bouton de menu qui porte cette infobulle.
+/// Le libellé écrit dans un widget : le sien, ou celui d'un de ses enfants.
+fn label_in(root: &gtk::Widget) -> Option<glib::GString> {
+    if let Some(label) = root.downcast_ref::<gtk::Label>() {
+        return Some(label.label());
+    }
+    let mut child = root.first_child();
+    while let Some(widget) = child {
+        if let Some(found) = label_in(&widget) {
+            return Some(found);
+        }
+        child = widget.next_sibling();
+    }
+    None
+}
+
+/// Le bouton de menu qui porte cette infobulle, ou ce libellé.
 fn find_menu(root: &gtk::Widget, tooltip: &str) -> Option<gtk::MenuButton> {
     if let Some(button) = root.downcast_ref::<gtk::MenuButton>()
         && button.is_mapped()
-        && button.tooltip_text().as_deref() == Some(tooltip)
+        && (button.tooltip_text().as_deref() == Some(tooltip)
+            || button.child().and_then(|child| label_in(&child)).as_deref() == Some(tooltip))
     {
         return Some(button.clone());
     }

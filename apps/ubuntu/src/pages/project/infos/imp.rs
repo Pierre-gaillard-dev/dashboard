@@ -5,7 +5,7 @@ use gtk::prelude::*;
 use gtk::subclass::prelude::*;
 use gtk::{gdk, gio, glib};
 
-use crate::models::{Change, Project, ProjectBloc, ProjectInfo, ProjectText};
+use crate::models::{BlocDraft, Change, Project, ProjectBloc, ProjectInfo, ProjectText};
 use crate::services::projects::{Projects, SaveError, valid_slug, web_address};
 use crate::ui;
 
@@ -75,6 +75,8 @@ pub struct InfosTab {
     #[template_child]
     pub(super) blocs: TemplateChild<gtk::Box>,
     #[template_child]
+    pub(super) add_bloc_button: TemplateChild<gtk::MenuButton>,
+    #[template_child]
     public: TemplateChild<gtk::Switch>,
     #[template_child]
     featured: TemplateChild<gtk::Switch>,
@@ -130,6 +132,11 @@ pub struct InfosTab {
     language: RefCell<Option<String>>,
     /// Le code pose des valeurs : leurs signaux ne doivent rien enregistrer.
     pub(super) filling: Cell<bool>,
+    /// Les blocs en cours d'écriture, avec leur projet : une fenêtre fermée
+    /// sans enregistrer garde sa saisie ici.
+    pub(super) drafts: RefCell<Vec<(String, BlocDraft)>>,
+    /// Le numéro du prochain bloc ajouté, pour son identifiant de passage.
+    pub(super) added: Cell<u32>,
     /// Les choix à enregistrer, avec leur projet. Ils partent un par un,
     /// dans l'ordre : deux appels lancés ensemble pourraient se croiser.
     queue: RefCell<VecDeque<(String, Job)>>,
@@ -203,14 +210,7 @@ pub(super) fn clear(container: &gtk::Box) {
     }
 }
 
-/// Affiche ou efface l'erreur écrite sous un champ.
-pub(super) fn tell(error: &gtk::Label, text: Option<&str>) {
-    error.set_label(text.unwrap_or_default());
-    error.set_visible(text.is_some());
-    if let Some(text) = text {
-        error.announce(text, gtk::AccessibleAnnouncementPriority::Medium);
-    }
-}
+pub(super) use crate::ui::form::tell;
 
 impl InfosTab {
     pub(super) fn setup(&self, projects: &Projects) {
@@ -250,6 +250,21 @@ impl InfosTab {
         plain("save-links", Self::save_links);
         plain("close-panels", Self::close_panels);
         plain("ongoing", Self::set_ongoing);
+        let named = |name: &str, run: fn(&Self, &str)| {
+            let action = gio::SimpleAction::new(name, Some(glib::VariantTy::STRING));
+            action.connect_activate(glib::clone!(
+                #[weak(rename_to = imp)]
+                self,
+                move |_, target| {
+                    if let Some(target) = target.and_then(glib::Variant::str) {
+                        run(&imp, target);
+                    }
+                }
+            ));
+            actions.add_action(&action);
+        };
+        named("add-bloc", Self::add_bloc);
+        named("open-bloc", Self::open_bloc);
         self.obj().insert_action_group("infos", Some(&actions));
     }
 
@@ -862,6 +877,9 @@ mod tests {
                 ("POST", route) if route.ends_with("/blocs") => {
                     ResponseTemplate::new(201).set_body_json(bloc(9, "text", "Pourquoi"))
                 }
+                ("PUT", route) if route.contains("/blocs/") => {
+                    ResponseTemplate::new(200).set_body_json(bloc(0, "text", "Pourquoi"))
+                }
                 ("POST", _) => {
                     ResponseTemplate::new(200).set_body_json(bloc(2, "text", "Architecture"))
                 }
@@ -1428,6 +1446,148 @@ mod tests {
                     })
                 )
             );
+        });
+    }
+    /// La ligne d'un bloc dans la liste.
+    fn bloc_line(tab: &super::super::InfosTab, id: &str) -> Option<gtk::Widget> {
+        let mut row = tab.imp().blocs.first_child();
+        while let Some(widget) = row {
+            if widget.widget_name() == id {
+                return Some(widget);
+            }
+            row = widget.next_sibling();
+        }
+        None
+    }
+
+    /// Le titre affiché d'un bloc, et si un point le dit non enregistré.
+    fn shown_bloc(tab: &super::super::InfosTab, id: &str) -> Option<(String, bool)> {
+        let row = bloc_line(tab, id)?;
+        let (mut title, mut unsaved) = (String::new(), false);
+        let mut child = row.first_child();
+        while let Some(widget) = child {
+            child = widget.next_sibling();
+            unsaved |= widget.has_css_class("unsaved");
+            let label = widget
+                .first_child()
+                .and_downcast::<gtk::Button>()
+                .and_then(|name| name.child())
+                .and_downcast::<gtk::Label>();
+            if let Some(label) = label {
+                title = label.label().to_string();
+            }
+        }
+        Some((title, unsaved))
+    }
+
+    #[gtk::test]
+    fn a_bloc_keeps_what_was_typed_until_saved_or_cancelled() {
+        let api = prepare(project_server(
+            project(FRENCH),
+            &[("PUT", "/v1/blocs/[^/]+/translations/[a-z]+")],
+        ));
+        on_gtk_loop(async {
+            let tab = tab(&api).await;
+            let imp = tab.imp();
+            let id = bloc_id(0);
+            let refill = || imp.fill_blocs(&imp.info.borrow().clone());
+            let shown = || shown_bloc(&tab, &id);
+            assert_eq!(shown(), Some(("Pourquoi".to_owned(), false)));
+
+            let dialog = imp.bloc_dialog(&id).expect("le bloc s'ouvre");
+            assert_eq!(
+                dialog.written(),
+                ("Pourquoi".to_owned(), "Contenu.".to_owned())
+            );
+            assert_eq!(dialog.status(), "Enregistré");
+            dialog.write("Pourquoi ce projet", "Contenu **neuf**.");
+
+            // Fermée sans enregistrer, la fenêtre laisse sa saisie à la liste.
+            refill();
+            assert_eq!(shown(), Some(("Pourquoi ce projet".to_owned(), true)));
+            let dialog = imp.bloc_dialog(&id).expect("le bloc se rouvre");
+            assert_eq!(
+                dialog.written(),
+                (
+                    "Pourquoi ce projet".to_owned(),
+                    "Contenu **neuf**.".to_owned()
+                )
+            );
+            assert_eq!(dialog.status(), "Non enregistré");
+
+            // « Annuler » l'abandonne.
+            WidgetExt::activate_action(&dialog, "bloc.cancel", None).unwrap();
+            refill();
+            assert_eq!(shown(), Some(("Pourquoi".to_owned(), false)));
+            assert!(sent(&api, "PUT").await.is_empty());
+
+            // Enregistrée, la saisie part dans sa langue et n'est plus gardée.
+            let dialog = imp.bloc_dialog(&id).expect("le bloc se rouvre");
+            dialog.write("Pourquoi", "Contenu neuf.");
+            assert!(!imp.drafts.borrow().is_empty());
+            WidgetExt::activate_action(&dialog, "bloc.save", None).unwrap();
+            until(async || imp.drafts.borrow().is_empty()).await;
+            assert_eq!(
+                sent(&api, "PUT").await,
+                [(
+                    format!("/blocs/{id}/translations/fr"),
+                    json!({ "title": "Pourquoi", "content": "Contenu neuf." })
+                )]
+            );
+        });
+    }
+
+    #[gtk::test]
+    fn an_added_bloc_is_created_when_it_is_saved() {
+        let api = prepare(project_server(
+            project(FRENCH),
+            &[("POST", "/v1/projects/[^/]+/blocs")],
+        ));
+        on_gtk_loop(async {
+            let tab = tab(&api).await;
+            let imp = tab.imp();
+
+            // Un bloc ajouté est dans la liste, sans exister encore.
+            let first = imp.new_bloc("video").expect("un projet est affiché");
+            assert_eq!(first, "nouveau-1");
+            assert_eq!(
+                names(&imp.blocs),
+                [bloc_id(0), bloc_id(1), bloc_id(2), first.clone()]
+            );
+            assert_eq!(
+                shown_bloc(&tab, &first),
+                Some(("Nouveau bloc".to_owned(), true))
+            );
+            assert!(bloc_line(&tab, &first).is_some_and(|row| row.has_css_class("added")));
+
+            // Sa corbeille l'abandonne : l'API n'en a rien su.
+            imp.remove_bloc(&first);
+            assert_eq!(names(&imp.blocs), [bloc_id(0), bloc_id(1), bloc_id(2)]);
+            assert!(sent(&api, "DELETE").await.is_empty());
+
+            let second = imp.new_bloc("text").expect("un projet est affiché");
+            let dialog = imp.bloc_dialog(&second).expect("le bloc s'ouvre");
+            assert_eq!(dialog.status(), "Non enregistré");
+            dialog.write("Essai", "Un texte.");
+            imp.fill_blocs(&imp.info.borrow().clone());
+            assert_eq!(shown_bloc(&tab, &second), Some(("Essai".to_owned(), true)));
+
+            WidgetExt::activate_action(&dialog, "bloc.save", None).unwrap();
+            until(async || imp.drafts.borrow().is_empty()).await;
+            assert_eq!(
+                sent(&api, "POST").await,
+                [(
+                    format!("/projects/{PROJECT}/blocs"),
+                    json!({
+                        "kind": "text",
+                        "translations": [
+                            { "languageCode": "fr", "title": "Essai", "content": "Un texte." }
+                        ],
+                    })
+                )]
+            );
+            // La fiche relue ne montre plus que les blocs de l'API.
+            until(async || names(&imp.blocs).len() == 3).await;
         });
     }
 }

@@ -1,0 +1,343 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $OverkillBlocDialog: Adw.Dialog {
+  content-width: 1080;
+  content-height: 680;
+
+  styles [
+    "bloc",
+  ]
+
+  child: Box {
+    orientation: vertical;
+
+    styles [
+      "bloc-body",
+    ]
+
+    Box {
+      styles [
+        "bloc-head",
+      ]
+
+      Entry title_entry {
+        hexpand: true;
+        placeholder-text: "Titre du bloc";
+        max-length: 200;
+
+        accessibility {
+          label: "Titre du bloc";
+        }
+
+        styles [
+          "bloc-title",
+        ]
+      }
+
+      Box languages {
+        valign: center;
+
+        accessibility {
+          label: "Langue";
+        }
+
+        styles [
+          "tabs",
+        ]
+      }
+
+      Button {
+        icon-name: "ph-x-symbolic";
+        tooltip-text: "Fermer";
+        action-name: "bloc.close";
+        valign: center;
+
+        styles [
+          "btn-quiet",
+        ]
+      }
+    }
+
+    Label title_error {
+      visible: false;
+      xalign: 0;
+
+      styles [
+        "error",
+      ]
+    }
+
+    Box url_field {
+      orientation: vertical;
+      visible: false;
+
+      styles [
+        "form-field",
+      ]
+
+      Label {
+        label: "Adresse intégrée";
+        xalign: 0;
+      }
+
+      Entry url_entry {
+        placeholder-text: "https://…";
+        input-purpose: url;
+
+        accessibility {
+          label: "Adresse intégrée";
+        }
+      }
+
+      Label url_error {
+        visible: false;
+        xalign: 0;
+
+        styles [
+          "error",
+        ]
+      }
+    }
+
+    Box {
+      vexpand: true;
+      homogeneous: true;
+
+      styles [
+        "bloc-columns",
+      ]
+
+      Box {
+        orientation: vertical;
+
+        styles [
+          "bloc-column",
+        ]
+
+        Box {
+          accessible-role: toolbar;
+
+          accessibility {
+            label: "Mise en forme";
+          }
+
+          styles [
+            "bloc-tools",
+          ]
+
+          Button {
+            icon-name: "ph-text-h-two-symbolic";
+            tooltip-text: "Titre";
+            action-name: "bloc.format";
+            action-target: "'heading'";
+
+            styles [
+              "btn-quiet",
+            ]
+          }
+
+          Button {
+            icon-name: "ph-text-b-symbolic";
+            tooltip-text: "Gras";
+            action-name: "bloc.format";
+            action-target: "'bold'";
+
+            styles [
+              "btn-quiet",
+            ]
+          }
+
+          Button {
+            icon-name: "ph-text-italic-symbolic";
+            tooltip-text: "Italique";
+            action-name: "bloc.format";
+            action-target: "'italic'";
+
+            styles [
+              "btn-quiet",
+            ]
+          }
+
+          Button {
+            icon-name: "ph-list-bullets-symbolic";
+            tooltip-text: "Liste";
+            action-name: "bloc.format";
+            action-target: "'list'";
+
+            styles [
+              "btn-quiet",
+            ]
+          }
+
+          Button {
+            icon-name: "ph-link-symbolic";
+            tooltip-text: "Lien";
+            action-name: "bloc.format";
+            action-target: "'link'";
+
+            styles [
+              "btn-quiet",
+            ]
+          }
+
+          Button {
+            icon-name: "ph-code-symbolic";
+            tooltip-text: "Code";
+            action-name: "bloc.format";
+            action-target: "'code'";
+
+            styles [
+              "btn-quiet",
+            ]
+          }
+        }
+
+        Overlay {
+          vexpand: true;
+
+          child: ScrolledWindow {
+            hscrollbar-policy: never;
+
+            styles [
+              "in-place-field",
+            ]
+
+            child: TextView content_view {
+              wrap-mode: word_char;
+
+              accessibility {
+                label: "Contenu";
+              }
+            };
+          };
+
+          [overlay]
+          Label content_hint {
+            label: "Écrire en Markdown";
+            halign: start;
+            valign: start;
+            can-target: false;
+
+            styles [
+              "bloc-hint",
+            ]
+          }
+        }
+      }
+
+      Box {
+        orientation: vertical;
+
+        styles [
+          "bloc-column",
+        ]
+
+        Label {
+          label: "Aperçu";
+          xalign: 0;
+
+          styles [
+            "bloc-preview-title",
+          ]
+        }
+
+        Box embed {
+          orientation: vertical;
+          visible: false;
+          // Ses enfants s'étirent pour se centrer : lui garde sa hauteur.
+          vexpand: false;
+
+          styles [
+            "bloc-embed",
+          ]
+
+          Image embed_icon {
+            halign: center;
+            valign: end;
+            vexpand: true;
+          }
+
+          Label embed_address {
+            ellipsize: end;
+            halign: center;
+            valign: start;
+            vexpand: true;
+          }
+        }
+
+        ScrolledWindow {
+          vexpand: true;
+          hscrollbar-policy: never;
+
+          child: Box {
+            orientation: vertical;
+
+            styles [
+              "bloc-preview",
+            ]
+
+            $OverkillMarkdown preview {
+              accessibility {
+                label: "Aperçu";
+              }
+            }
+
+            Label preview_none {
+              label: "Rien à afficher pour l'instant.";
+              xalign: 0;
+
+              styles [
+                "muted",
+              ]
+            }
+          };
+        }
+      }
+    }
+
+    Label content_error {
+      visible: false;
+      xalign: 0;
+
+      styles [
+        "error",
+      ]
+    }
+
+    Box {
+      styles [
+        "bloc-foot",
+      ]
+
+      Label status {
+        hexpand: true;
+        xalign: 0;
+
+        styles [
+          "bloc-status",
+        ]
+      }
+
+      Button {
+        label: "Annuler";
+        action-name: "bloc.cancel";
+
+        styles [
+          "btn",
+          "btn-ghost",
+        ]
+      }
+
+      Button save_button {
+        label: "Enregistrer";
+        action-name: "bloc.save";
+
+        styles [
+          "btn",
+          "btn-primary",
+        ]
+      }
+    }
+  };
+}
