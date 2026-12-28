@@ -77,8 +77,50 @@ fn priority(value: Option<&api::TicketPriority>) -> Priority {
     }
 }
 
+/// Ce qu'il faut pour convertir un ticket de l'API et ses descendants.
+struct Tree<'a> {
+    statuses: HashMap<uuid::Uuid, (Category, i64)>,
+    features: HashMap<String, Feature>,
+    /// Les sous-tickets non archivés de chaque ticket, dans leur ordre.
+    children: HashMap<uuid::Uuid, Vec<&'a api::Ticket>>,
+}
+
+impl Tree<'_> {
+    fn build(&self, ticket: &api::Ticket) -> TicketData {
+        TicketData {
+            id: ticket.id.to_string(),
+            parent: ticket.parent_id.map(|id| id.to_string()),
+            name: ticket.name.clone(),
+            body: ticket.body.clone().filter(|body| !body.trim().is_empty()),
+            priority: priority(ticket.priority.as_ref()),
+            category: self
+                .statuses
+                .get(&ticket.status_id)
+                .map(|(category, _)| *category)
+                .unwrap_or_default(),
+            archived: ticket.is_archived,
+            // Un ticket n'affiche qu'une feature : la première de ses étiquettes.
+            feature: ticket
+                .label_ids
+                .iter()
+                .find_map(|id| self.features.get(id).cloned()),
+            started: ticket.start_date.map(dates::local_day),
+            ended: ticket.end_date.map(dates::local_day),
+            changed: dates::local_day(ticket.updated_at),
+            subs: self
+                .children
+                .get(&ticket.id)
+                .into_iter()
+                .flatten()
+                .map(|sub| self.build(sub))
+                .collect(),
+        }
+    }
+}
+
 /// Range les tickets d'un projet. Seuls ceux de premier niveau sont des
-/// lignes ; leurs enfants directs sont leurs sous-tickets.
+/// lignes ; chacun porte ses sous-tickets, à tous les niveaux. Un sous-ticket
+/// archivé quitte son parent et rejoint les archivés.
 pub fn arrange(
     tickets: &[api::Ticket],
     statuses: &[api::Status],
@@ -88,50 +130,39 @@ pub fn arrange(
         .iter()
         .map(|status| (status.id, (category(&status.category), status.position)))
         .collect();
-    let features: HashMap<_, _> = labels
-        .iter()
-        .map(|label| (label.id.to_string(), feature(label)))
-        .collect();
-
-    let convert = |ticket: &api::Ticket| TicketData {
-        id: ticket.id.to_string(),
-        name: ticket.name.clone(),
-        body: ticket.body.clone().filter(|body| !body.trim().is_empty()),
-        priority: priority(ticket.priority.as_ref()),
-        category: statuses
-            .get(&ticket.status_id)
-            .map(|(category, _)| *category)
-            .unwrap_or_default(),
-        archived: ticket.is_archived,
-        // Un ticket n'affiche qu'une feature : la première de ses étiquettes.
-        feature: ticket
-            .label_ids
-            .iter()
-            .find_map(|id| features.get(id).cloned()),
-        started: ticket.start_date.map(dates::local_day),
-        ended: ticket.end_date.map(dates::local_day),
-        changed: dates::local_day(ticket.updated_at),
-        subs: Vec::new(),
-    };
     // L'ordre d'une liste : la colonne du statut, puis la place dans la colonne.
     let rank = |ticket: &api::Ticket| {
         let column = statuses.get(&ticket.status_id).map_or(0, |(_, at)| *at);
         (column, ticket.position)
     };
-
     let mut sorted: Vec<&api::Ticket> = tickets.iter().collect();
     sorted.sort_by_key(|ticket| rank(ticket));
 
-    let mut arranged = Arranged::default();
-    for ticket in sorted.iter().filter(|ticket| ticket.parent_id.is_none()) {
-        let mut data = convert(ticket);
-        let mut subs: Vec<_> = tickets
-            .iter()
-            .filter(|sub| sub.parent_id == Some(ticket.id) && !sub.is_archived)
-            .collect();
+    let mut children: HashMap<uuid::Uuid, Vec<&api::Ticket>> = HashMap::new();
+    for ticket in tickets.iter().filter(|ticket| !ticket.is_archived) {
+        if let Some(parent) = ticket.parent_id {
+            children.entry(parent).or_default().push(ticket);
+        }
+    }
+    for subs in children.values_mut() {
         subs.sort_by_key(|sub| sub.position);
-        data.subs = subs.into_iter().map(convert).collect();
+    }
+    let tree = Tree {
+        features: labels
+            .iter()
+            .map(|label| (label.id.to_string(), feature(label)))
+            .collect(),
+        statuses,
+        children,
+    };
 
+    let mut arranged = Arranged::default();
+    for ticket in sorted {
+        let top = ticket.parent_id.is_none();
+        if !top && !ticket.is_archived {
+            continue;
+        }
+        let data = tree.build(ticket);
         let section = match (data.archived, data.category) {
             (true, _) => &mut arranged.archived,
             (false, Category::InProgress) => &mut arranged.doing,
@@ -152,11 +183,13 @@ pub fn arrange(
 /// Ce qu'il faut pour défaire la dernière action annulable.
 #[derive(Debug, Clone)]
 enum Undo {
-    /// Remettre le ticket dans son statut, à sa place.
+    /// Remettre le ticket dans son statut, à sa place. `parent` est le
+    /// parent à lui rendre, si l'action l'en a changé.
     Move {
         id: String,
         status_id: uuid::Uuid,
         position: i64,
+        parent: Option<Option<uuid::Uuid>>,
     },
     Unarchive {
         id: String,
@@ -276,13 +309,12 @@ impl Board {
         })
     }
 
-    /// Un ticket de premier niveau, où qu'il soit rangé.
+    /// Un ticket ou un sous-ticket, où qu'il soit rangé.
     pub fn find(&self, id: &str) -> Option<TicketData> {
         self.lists().iter().find_map(|list| {
             list.iter::<Ticket>()
                 .flatten()
-                .find(|ticket| ticket.id() == id)
-                .map(|ticket| ticket.data().clone())
+                .find_map(|ticket| ticket.data().find(id).cloned())
         })
     }
 
@@ -442,38 +474,168 @@ impl Board {
             .unwrap_or_default()
     }
 
-    async fn send_move(&self, id: &str, status_id: uuid::Uuid, position: Option<i64>) -> bool {
+    async fn send_move(&self, id: &str, request: api::TicketMove) -> bool {
         let id = id.to_owned();
         let moved = self
             .change(move |client| {
-                let id = id.clone();
-                let request = api::TicketMove {
-                    status_id: Some(status_id),
-                    position,
-                    ..Default::default()
-                };
+                let (id, request) = (id.clone(), request.clone());
                 async move { client.move_ticket(&id, request).await }
             })
             .await;
         moved.is_some()
     }
 
-    /// Change un ticket de section, à la place `index` (à la fin sans index).
-    /// Un ticket déjà dans la section y change seulement de place.
-    pub async fn move_to(&self, id: &str, wanted: Category, index: Option<u32>) -> bool {
+    /// Change un ticket de catégorie sans le changer de liste : il va à la
+    /// fin de sa nouvelle colonne, ou reste sous son parent.
+    pub async fn set_category(&self, id: &str, wanted: Category) -> bool {
         let Some(ticket) = self.raw(id) else {
             return false;
         };
-        let status_id = if self.category_of(&ticket) == wanted {
+        if self.category_of(&ticket) == wanted {
+            return true;
+        }
+        let Some(status_id) = self.status_of(wanted) else {
+            return false;
+        };
+        self.imp().undo.replace(None);
+        let request = api::TicketMove {
+            status_id: Some(status_id),
+            ..Default::default()
+        };
+        self.send_move(id, request).await
+    }
+
+    /// Dépose un ticket dans une section, au premier niveau, devant le ticket
+    /// `before` (à la fin sans lui). Un sous-ticket quitte alors son parent,
+    /// ce qui peut être défait par [`Self::undo`].
+    pub async fn place(&self, id: &str, section: Category, before: Option<&str>) -> bool {
+        let Some(ticket) = self.raw(id) else {
+            return false;
+        };
+        let status_id = if self.category_of(&ticket) == section {
             Some(ticket.status_id)
         } else {
-            self.status_of(wanted)
+            self.status_of(section)
         };
         let Some(status_id) = status_id else {
             return false;
         };
+        let request = api::TicketMove {
+            status_id: Some(status_id),
+            parent_id: ticket.parent_id.map(|_| None),
+            position: Some(self.position_before(&ticket, status_id, before)),
+        };
+        let undo = ticket.parent_id.map(|parent| Undo::Move {
+            id: id.to_owned(),
+            status_id: ticket.status_id,
+            position: ticket.position,
+            parent: Some(Some(parent)),
+        });
+        let placed = self.send_move(id, request).await;
+        self.imp().undo.replace(undo.filter(|_| placed));
+        placed
+    }
+
+    /// La place à demander à l'API pour qu'un ticket arrive devant `before`
+    /// dans la colonne `status_id` du premier niveau. L'API compte tous les
+    /// tickets de la colonne, archivés compris, sans celui qu'on déplace.
+    fn position_before(
+        &self,
+        moved: &api::Ticket,
+        status_id: uuid::Uuid,
+        before: Option<&str>,
+    ) -> i64 {
+        let tickets = self.imp().tickets.borrow();
+        let mut column: Vec<&api::Ticket> = tickets
+            .iter()
+            .filter(|ticket| ticket.parent_id.is_none() && ticket.status_id == status_id)
+            .filter(|ticket| ticket.id != moved.id)
+            .collect();
+        column.sort_by_key(|ticket| ticket.position);
+        let end = column.len();
+        let Some(before) = before.and_then(|id| tickets.iter().find(|t| t.id.to_string() == id))
+        else {
+            return end as i64;
+        };
+        let place = match column.iter().position(|ticket| ticket.id == before.id) {
+            Some(place) => place,
+            // Le ticket visé est dans une autre colonne de la même section :
+            // tout le début ou toute la fin de celle-ci.
+            None => {
+                let statuses = self.imp().statuses.borrow();
+                let at = |id: uuid::Uuid| {
+                    statuses
+                        .iter()
+                        .find(|status| status.id == id)
+                        .map_or(0, |status| status.position)
+                };
+                if at(before.status_id) > at(status_id) {
+                    end
+                } else {
+                    0
+                }
+            }
+        };
+        place as i64
+    }
+
+    /// Vrai si `id` peut devenir un sous-ticket de `parent_id` : ni lui-même,
+    /// ni déjà son enfant, ni l'un de ses propres descendants.
+    pub fn can_nest(&self, id: &str, parent_id: &str) -> bool {
+        let (Some(ticket), Some(parent)) = (self.raw(id), self.raw(parent_id)) else {
+            return false;
+        };
+        if ticket.id == parent.id || ticket.parent_id == Some(parent.id) {
+            return false;
+        }
+        let tickets = self.imp().tickets.borrow();
+        let mut ancestor = parent.parent_id;
+        while let Some(current) = ancestor {
+            if current == ticket.id {
+                return false;
+            }
+            ancestor = tickets
+                .iter()
+                .find(|ticket| ticket.id == current)
+                .and_then(|ticket| ticket.parent_id);
+        }
+        true
+    }
+
+    /// Fait d'un ticket le dernier sous-ticket d'un autre. Il garde son
+    /// statut. L'action peut être défaite par [`Self::undo`].
+    pub async fn nest(&self, id: &str, parent_id: &str) -> bool {
+        if !self.can_nest(id, parent_id) {
+            return false;
+        }
+        let (Some(ticket), Some(parent)) = (self.raw(id), self.raw(parent_id)) else {
+            return false;
+        };
+        let undo = Undo::Move {
+            id: id.to_owned(),
+            status_id: ticket.status_id,
+            position: ticket.position,
+            parent: Some(ticket.parent_id),
+        };
+        let request = api::TicketMove {
+            parent_id: Some(Some(parent.id)),
+            ..Default::default()
+        };
+        let nested = self.send_move(id, request).await;
+        self.imp().undo.replace(nested.then_some(undo));
+        nested
+    }
+
+    /// Supprime un ticket et tous ses sous-tickets. Rien ne le défait.
+    pub async fn delete(&self, id: &str) -> bool {
         self.imp().undo.replace(None);
-        self.send_move(id, status_id, index.map(i64::from)).await
+        let id = id.to_owned();
+        self.change(move |client| {
+            let id = id.clone();
+            async move { client.delete_ticket(&id).await }
+        })
+        .await
+        .is_some()
     }
 
     /// Termine un ticket. L'action peut être défaite par [`Self::undo`].
@@ -485,8 +647,13 @@ impl Board {
             id: id.to_owned(),
             status_id: ticket.status_id,
             position: ticket.position,
+            parent: None,
         };
-        let finished = self.send_move(id, done, None).await;
+        let request = api::TicketMove {
+            status_id: Some(done),
+            ..Default::default()
+        };
+        let finished = self.send_move(id, request).await;
         self.imp().undo.replace(finished.then_some(undo));
         finished
     }
@@ -589,7 +756,15 @@ impl Board {
                 id,
                 status_id,
                 position,
-            } => self.send_move(&id, status_id, Some(position)).await,
+                parent,
+            } => {
+                let request = api::TicketMove {
+                    status_id: Some(status_id),
+                    parent_id: parent,
+                    position: Some(position),
+                };
+                self.send_move(&id, request).await
+            }
             Undo::Unarchive { id } => {
                 let done = self.set_archived(&id, false).await;
                 self.imp().undo.replace(None);
@@ -607,10 +782,7 @@ impl Board {
             Category::Done => Category::Todo,
             _ => Category::Done,
         };
-        let Some(status_id) = self.status_of(wanted) else {
-            return false;
-        };
-        self.send_move(id, status_id, None).await
+        self.set_category(id, wanted).await
     }
 
     /// Crée un ticket à la fin d'une section. Renvoie son identifiant.
@@ -914,6 +1086,152 @@ pub mod tests {
 
             assert!(board.undo().await);
             assert!(!board.can_undo());
+        });
+    }
+
+    #[test]
+    fn sub_tickets_keep_their_own_sub_tickets() {
+        let mut all: Vec<Value> = decode(tickets());
+        // « Installation » reçoit un sous-ticket, et un autre qui est archivé.
+        all.push(ticket(
+            9,
+            "Paquet .deb",
+            TODO,
+            0,
+            json!({ "parentId": id(4) }),
+        ));
+        all.push(ticket(
+            10,
+            "Paquet Flatpak",
+            TODO,
+            1,
+            json!({ "parentId": id(4), "isArchived": true }),
+        ));
+        let arranged = arrange(
+            &decode::<Vec<api::Ticket>>(Value::Array(all)),
+            &decode::<Vec<api::Status>>(statuses()),
+            &decode::<Vec<api::Label>>(labels()),
+        );
+
+        let version = &arranged.todo[1];
+        let installation = version.find(&id(4)).expect("le sous-ticket est rangé");
+        assert_eq!(installation.parent.as_deref(), Some(id(2).as_str()));
+        assert_eq!(names(&installation.subs), ["Paquet .deb"]);
+        assert_eq!(version.descendants(), 3);
+
+        // Un sous-ticket archivé quitte son parent et rejoint les archivés.
+        assert!(version.find(&id(10)).is_none());
+        assert!(names(&arranged.archived).contains(&"Paquet Flatpak"));
+    }
+
+    /// Un faux serveur qui attend ces déplacements : le ticket `n`, puis le
+    /// corps exact.
+    async fn expect_moves(moves: Vec<(u32, Value)>) -> MockServer {
+        let api = server().await;
+        mount_project(&api).await;
+        for (n, body) in moves {
+            Mock::given(method("POST"))
+                .and(path(format!("/v1/tickets/{}/move", id(n))))
+                .and(body_json(body))
+                .respond_with(ResponseTemplate::new(200).set_body_json(ticket(
+                    n,
+                    "Déplacé",
+                    TODO,
+                    0,
+                    json!({}),
+                )))
+                .expect(1)
+                .mount(&api)
+                .await;
+        }
+        api
+    }
+
+    #[test]
+    fn a_ticket_is_placed_in_front_of_another_in_its_column() {
+        let api = runtime::block_on(expect_moves(vec![
+            // « Palette Ctrl K » devant « Version 1.0 », dans À faire.
+            (5, json!({ "statusId": TODO, "position": 1 })),
+            // « Pièces jointes » à la fin de sa section : l'API compte aussi
+            // le ticket archivé de la colonne.
+            (1, json!({ "statusId": TODO, "position": 2 })),
+        ]));
+        on_main_loop(|| async {
+            let session = session(api.uri(), MemoryStore::holding("renouv-1"), None);
+            session.restore().await;
+            let board = Board::new(&session);
+            board.open(PROJECT).await;
+
+            assert!(board.place(&id(5), Category::Todo, Some(&id(2))).await);
+            assert!(board.place(&id(1), Category::Todo, None).await);
+            assert!(!board.can_undo());
+        });
+    }
+
+    #[test]
+    fn a_ticket_enters_and_leaves_a_parent_and_both_can_be_undone() {
+        let api = runtime::block_on(expect_moves(vec![
+            // « Pièces jointes » devient un sous-ticket de « Version 1.0 ».
+            (1, json!({ "parentId": id(2) })),
+            (
+                1,
+                json!({ "statusId": TODO, "parentId": null, "position": 0 }),
+            ),
+            // « Installation » quitte « Version 1.0 » pour En cours.
+            (
+                4,
+                json!({ "statusId": DOING, "parentId": null, "position": 0 }),
+            ),
+            (
+                4,
+                json!({ "statusId": TODO, "parentId": id(2), "position": 0 }),
+            ),
+        ]));
+        on_main_loop(|| async {
+            let session = session(api.uri(), MemoryStore::holding("renouv-1"), None);
+            session.restore().await;
+            let board = Board::new(&session);
+            board.open(PROJECT).await;
+
+            // Ni dans lui-même, ni dans son propre sous-ticket, ni deux fois
+            // dans le même parent.
+            assert!(!board.can_nest(&id(2), &id(2)));
+            assert!(!board.can_nest(&id(2), &id(4)));
+            assert!(!board.can_nest(&id(4), &id(2)));
+            assert!(!board.nest(&id(2), &id(4)).await);
+
+            assert!(board.nest(&id(1), &id(2)).await);
+            assert!(board.undo().await);
+
+            assert!(
+                board
+                    .place(&id(4), Category::InProgress, Some(&id(5)))
+                    .await
+            );
+            assert!(board.undo().await);
+            assert!(!board.can_undo());
+        });
+    }
+
+    #[test]
+    fn deleting_a_ticket_is_sent_to_the_api() {
+        let api = runtime::block_on(async {
+            let api = server().await;
+            mount_project(&api).await;
+            Mock::given(method("DELETE"))
+                .and(path(format!("/v1/tickets/{}", id(5))))
+                .respond_with(ResponseTemplate::new(204))
+                .expect(1)
+                .mount(&api)
+                .await;
+            api
+        });
+        on_main_loop(|| async {
+            let session = session(api.uri(), MemoryStore::holding("renouv-1"), None);
+            session.restore().await;
+            let board = Board::new(&session);
+            board.open(PROJECT).await;
+            assert!(board.delete(&id(5)).await);
         });
     }
 

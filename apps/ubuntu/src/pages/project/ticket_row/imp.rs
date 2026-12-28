@@ -28,7 +28,7 @@ pub struct TicketRow {
     #[template_child]
     progress: TemplateChild<gtk::Label>,
     #[template_child]
-    subs: TemplateChild<gtk::Box>,
+    pub(super) subs: TemplateChild<gtk::Box>,
 
     pub(super) id: RefCell<String>,
 }

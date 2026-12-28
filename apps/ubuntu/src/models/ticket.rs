@@ -62,10 +62,13 @@ pub struct Feature {
     pub color: String,
 }
 
-/// Ce que l'interface sait d'un ticket. Un sous-ticket a la même forme.
+/// Ce que l'interface sait d'un ticket. Un sous-ticket a la même forme : il
+/// s'ouvre comme un ticket et peut avoir ses propres sous-tickets.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct TicketData {
     pub id: String,
+    /// Le ticket dont celui-ci est un sous-ticket.
+    pub parent: Option<String>,
     pub name: String,
     pub body: Option<String>,
     pub priority: Priority,
@@ -86,6 +89,19 @@ impl TicketData {
 
     pub fn subs_done(&self) -> usize {
         self.subs.iter().filter(|sub| sub.is_done()).count()
+    }
+
+    /// Ce ticket ou l'un de ses descendants.
+    pub fn find(&self, id: &str) -> Option<&TicketData> {
+        if self.id == id {
+            return Some(self);
+        }
+        self.subs.iter().find_map(|sub| sub.find(id))
+    }
+
+    /// Le nombre de ses descendants, à tous les niveaux.
+    pub fn descendants(&self) -> usize {
+        self.subs.iter().map(|sub| 1 + sub.descendants()).sum()
     }
 }
 

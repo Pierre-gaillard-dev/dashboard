@@ -115,12 +115,26 @@ template $OverkillTicketsTab: Adw.Bin {
                     }
                   }
 
-                  ListBox doing_list {
-                    selection-mode: none;
+                  // Le trait montre où la carte glissée sera déposée.
+                  Overlay {
+                    child: ListBox doing_list {
+                      selection-mode: none;
 
-                    styles [
-                      "tickets",
-                    ]
+                      styles [
+                        "tickets",
+                      ]
+                    };
+
+                    [overlay]
+                    Box doing_line {
+                      visible: false;
+                      valign: start;
+                      can-target: false;
+
+                      styles [
+                        "drop-line",
+                      ]
+                    }
                   }
 
                   Entry doing_entry {
@@ -174,12 +188,26 @@ template $OverkillTicketsTab: Adw.Bin {
                     }
                   }
 
-                  ListBox todo_list {
-                    selection-mode: none;
+                  // Le trait montre où la carte glissée sera déposée.
+                  Overlay {
+                    child: ListBox todo_list {
+                      selection-mode: none;
 
-                    styles [
-                      "tickets",
-                    ]
+                      styles [
+                        "tickets",
+                      ]
+                    };
+
+                    [overlay]
+                    Box todo_line {
+                      visible: false;
+                      valign: start;
+                      can-target: false;
+
+                      styles [
+                        "drop-line",
+                      ]
+                    }
                   }
 
                   Entry todo_entry {
@@ -244,6 +272,30 @@ template $OverkillTicketsTab: Adw.Bin {
                     "detail",
                   ]
 
+                  // Un sous-ticket rappelle son parent, qui s'ouvre d'un clic.
+                  Button parent_button {
+                    visible: false;
+                    halign: start;
+                    tooltip-text: "Ouvrir le ticket parent";
+                    action-name: "tickets.select";
+                    // Remplacée par l'identifiant du parent.
+                    action-target: "''";
+
+                    styles [
+                      "parent-crumb",
+                    ]
+
+                    child: Box {
+                      Label parent_label {
+                        ellipsize: end;
+                      }
+
+                      Image {
+                        icon-name: "ph-caret-right-symbolic";
+                      }
+                    };
+                  }
+
                   Box {
                     styles [
                       "detail-head",
@@ -295,18 +347,61 @@ template $OverkillTicketsTab: Adw.Bin {
                       }
                     }
 
-                    Button {
-                      icon-name: "ph-archive-symbolic";
-                      tooltip-text: "Archiver";
+                    // Les deux boutons discrets se touchent : le titre garde sa place.
+                    Box {
                       valign: start;
-                      action-name: "tickets.archive-selected";
 
-                      styles [
-                        "btn-quiet",
-                      ]
+                      Button {
+                        icon-name: "ph-archive-symbolic";
+                        tooltip-text: "Archiver";
+                        valign: start;
+                        action-name: "tickets.archive-selected";
+
+                        styles [
+                          "btn-quiet",
+                        ]
+                      }
+
+                      MenuButton more_button {
+                        icon-name: "ph-dots-three-outline-symbolic";
+                        tooltip-text: "Autres actions";
+                        valign: start;
+
+                        styles [
+                          "btn-quiet",
+                        ]
+
+                        popover: Popover {
+                          has-arrow: false;
+                          halign: end;
+
+                          styles [
+                            "menu",
+                            "compact",
+                          ]
+
+                          child: Box {
+                            orientation: vertical;
+
+                            Button {
+                              action-name: "tickets.delete-selected";
+
+                              styles [
+                                "menu-row",
+                                "danger",
+                              ]
+
+                              child: Label {
+                                label: "Supprimer le ticket";
+                                xalign: 0;
+                              };
+                            }
+                          };
+                        };
+                      }
                     }
 
-                    Button {
+                    Button finish_button {
                       valign: start;
                       action-name: "tickets.finish-selected";
 
@@ -515,7 +610,7 @@ template $OverkillTicketsTab: Adw.Bin {
                     StackPage {
                       name: "edit";
 
-                      child: Box {
+                      child: Box body_edit {
                         orientation: vertical;
 
                         styles [

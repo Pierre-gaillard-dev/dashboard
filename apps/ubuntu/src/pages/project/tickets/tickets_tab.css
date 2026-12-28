@@ -43,6 +43,16 @@ tickets-tab list.tickets > row {
 }
 
 /* La section survolée pendant un glisser-déposer. */
+/* Le trait qui montre où la carte glissée sera insérée. Sa hauteur dans la
+   liste est donnée par le code. */
+tickets-tab .drop-line {
+  min-height: 2px;
+  margin: 0 var(--space-6) 0 var(--space-10);
+  border-radius: 1px;
+  background-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
 tickets-tab .section.drop-target {
   border-radius: var(--radius-item);
   background-color: var(--accent-soft);
@@ -81,6 +91,32 @@ tickets-tab .no-ticket {
 tickets-tab .detail {
   padding: 22px 26px;
   border-spacing: 18px;
+}
+
+/* Le parent d'un sous-ticket, au-dessus de son titre. */
+tickets-tab button.parent-crumb {
+  min-height: 0;
+  margin-bottom: calc(-1 * var(--space-12));
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-label);
+  background: none;
+  box-shadow: none;
+  color: var(--fg-muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+tickets-tab button.parent-crumb > box {
+  border-spacing: var(--space-4);
+}
+
+tickets-tab button.parent-crumb image {
+  -gtk-icon-size: 12px;
+}
+
+tickets-tab button.parent-crumb:hover {
+  color: var(--accent-text);
 }
 
 tickets-tab .detail-head {
@@ -169,15 +205,16 @@ tickets-tab .subs-title {
   font-weight: 700;
 }
 
-tickets-tab .detail-subs button.sub-ticket {
+tickets-tab .detail-subs .sub-ticket {
   min-height: 34px;
+  /* Le survol déborde du texte sans le déplacer. */
+  margin: 0 calc(-1 * var(--space-6));
+  padding: 0 var(--space-6);
 }
 
-tickets-tab .detail-subs button.sub-ticket > box {
-  border-spacing: var(--space-10);
-}
-
-tickets-tab .detail-subs button.sub-ticket image {
+tickets-tab .detail-subs .sub-ticket button.check {
+  min-width: 30px;
+  min-height: 34px;
   -gtk-icon-size: 20px;
 }
 

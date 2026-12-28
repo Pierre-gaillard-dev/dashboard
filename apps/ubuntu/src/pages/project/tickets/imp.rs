@@ -2,8 +2,8 @@ use std::cell::{OnceCell, RefCell};
 use std::collections::HashSet;
 use std::time::Duration;
 
+use adw::prelude::*;
 use adw::subclass::prelude::*;
-use gtk::prelude::*;
 use gtk::{gdk, gio, glib, graphene};
 
 use crate::dates;
@@ -14,6 +14,49 @@ use crate::ui::{self, Split};
 
 /// Durée d'affichage d'une confirmation, le temps de l'annuler.
 const TOAST_SECONDS: u64 = 6;
+
+/// Le temps à tenir une carte immobile sur une autre pour qu'elle devienne
+/// son sous-ticket, et le jeu laissé au pointeur pendant ce temps.
+const DWELL_MS: u64 = 600;
+const DWELL_SLACK: f64 = 8.0;
+
+/// Où la carte glissée serait déposée.
+#[derive(Clone, Debug, PartialEq)]
+enum Landing {
+    /// Dans une section, au premier niveau, devant ce ticket (à la fin sans lui).
+    Before {
+        section: Category,
+        before: Option<String>,
+    },
+    /// Dans ce ticket, comme sous-ticket.
+    Inside(String),
+}
+
+/// La carte sur laquelle le pointeur s'attarde pendant un glisser.
+struct Dwell {
+    id: String,
+    x: f64,
+    y: f64,
+    /// Le délai en cours. Écoulé, la carte est prête à recevoir un sous-ticket.
+    timer: Option<glib::SourceId>,
+}
+
+/// Où tombe le pointeur parmi des lignes, données par leur haut et leur bas :
+/// l'indice de la ligne devant laquelle insérer (leur nombre pour la fin), et
+/// la ligne survolée. La moitié haute d'une ligne insère devant elle, sa
+/// moitié basse derrière.
+fn landing_at(spans: &[(f64, f64)], y: f64) -> (usize, Option<usize>) {
+    for (index, (top, bottom)) in spans.iter().enumerate() {
+        if y < *top {
+            return (index, None);
+        }
+        if y <= *bottom {
+            let upper = y < (top + bottom) / 2.0;
+            return (if upper { index } else { index + 1 }, Some(index));
+        }
+    }
+    (spans.len(), None)
+}
 
 #[derive(Default, gtk::CompositeTemplate)]
 #[template(resource = "/dev/overkill/Dashboard/ui/tickets_tab.ui")]
@@ -27,6 +70,8 @@ pub struct TicketsTab {
     #[template_child]
     doing_list: TemplateChild<gtk::ListBox>,
     #[template_child]
+    doing_line: TemplateChild<gtk::Box>,
+    #[template_child]
     doing_entry: TemplateChild<gtk::Entry>,
     #[template_child]
     todo_section: TemplateChild<gtk::Box>,
@@ -35,11 +80,21 @@ pub struct TicketsTab {
     #[template_child]
     todo_list: TemplateChild<gtk::ListBox>,
     #[template_child]
+    todo_line: TemplateChild<gtk::Box>,
+    #[template_child]
     todo_entry: TemplateChild<gtk::Entry>,
     #[template_child]
     drop_zone: TemplateChild<gtk::Box>,
     #[template_child]
     detail_stack: TemplateChild<gtk::Stack>,
+    #[template_child]
+    parent_button: TemplateChild<gtk::Button>,
+    #[template_child]
+    parent_label: TemplateChild<gtk::Label>,
+    #[template_child]
+    more_button: TemplateChild<gtk::MenuButton>,
+    #[template_child]
+    finish_button: TemplateChild<gtk::Button>,
     #[template_child]
     title_stack: TemplateChild<gtk::Stack>,
     #[template_child]
@@ -67,6 +122,8 @@ pub struct TicketsTab {
     #[template_child]
     body_stack: TemplateChild<gtk::Stack>,
     #[template_child]
+    body_edit: TemplateChild<gtk::Box>,
+    #[template_child]
     body_view: TemplateChild<gtk::TextView>,
     #[template_child]
     body_label: TemplateChild<gtk::Label>,
@@ -91,6 +148,14 @@ pub struct TicketsTab {
     /// Le ticket que le détail affichait au dernier rafraîchissement : une
     /// modification en cours ne survit pas à un changement de ticket.
     shown: RefCell<Option<String>>,
+    /// Le parent du ticket montré : il reprend la sélection si le ticket
+    /// disparaît (archivé, supprimé).
+    shown_parent: RefCell<Option<String>>,
+    /// Le ticket en cours de glisser, où il serait déposé, et la carte sur
+    /// laquelle il s'attarde.
+    dragged: RefCell<Option<String>>,
+    landing: RefCell<Option<Landing>>,
+    dwell: RefCell<Option<Dwell>>,
     /// Les tickets dont les sous-tickets sont dépliés.
     unfolded: RefCell<HashSet<String>>,
     toast_timer: RefCell<Option<glib::SourceId>>,
@@ -194,6 +259,9 @@ impl TicketsTab {
     pub(super) fn reset(&self) {
         self.selected.replace(None);
         self.shown.replace(None);
+        self.shown_parent.replace(None);
+        self.dragged.replace(None);
+        self.clear_landing();
         self.unfolded.borrow_mut().clear();
         self.hide_toast();
         for entry in [&*self.doing_entry, &*self.todo_entry, &*self.sub_entry] {
@@ -256,6 +324,12 @@ impl TicketsTab {
             }
         });
         plain("archive-selected", Self::archive_selected);
+        plain("delete-selected", Self::confirm_delete);
+        on_ticket("delete", |imp, id| imp.delete(id));
+        // Montre où une carte serait déposée, pour une capture d'écran :
+        // `before:<id>`, `end:doing` ou `inside:<id>`.
+        #[cfg(debug_assertions)]
+        on_ticket("show-landing", |imp, target| imp.preview_landing(&target));
         plain("edit-title", Self::edit_title);
         plain("edit-body", Self::edit_body);
         plain("save-body", Self::save_body);
@@ -333,6 +407,7 @@ impl TicketsTab {
     }
 
     /// Passe le ticket sélectionné de « À faire » à « En cours », ou l'inverse.
+    /// Un ticket terminé est remis à faire.
     fn swap_selected(&self) {
         let Some(ticket) = self.selected_ticket() else {
             return;
@@ -342,7 +417,54 @@ impl TicketsTab {
             _ => Category::Todo,
         };
         let board = self.board().clone();
-        glib::spawn_future_local(async move { board.move_to(&ticket.id, wanted, None).await });
+        glib::spawn_future_local(async move { board.set_category(&ticket.id, wanted).await });
+    }
+
+    /// Demande confirmation avant de supprimer le ticket sélectionné : rien
+    /// ne défait une suppression.
+    fn confirm_delete(&self) {
+        self.more_button.popdown();
+        let Some(ticket) = self.selected_ticket() else {
+            return;
+        };
+        let body = match ticket.descendants() {
+            0 => format!("« {} » sera supprimé définitivement.", ticket.name),
+            1 => format!(
+                "« {} » sera supprimé définitivement, avec son sous-ticket.",
+                ticket.name
+            ),
+            subs => format!(
+                "« {} » sera supprimé définitivement, avec ses {subs} sous-tickets.",
+                ticket.name
+            ),
+        };
+        let dialog = adw::AlertDialog::new(Some("Supprimer ce ticket ?"), Some(&body));
+        dialog.add_responses(&[("cancel", "Annuler"), ("delete", "Supprimer")]);
+        dialog.set_response_appearance("delete", adw::ResponseAppearance::Destructive);
+        dialog.set_default_response(Some("cancel"));
+        dialog.set_close_response("cancel");
+        dialog.connect_response(
+            Some("delete"),
+            glib::clone!(
+                #[weak(rename_to = imp)]
+                self,
+                move |_, _| imp.delete(ticket.id.clone())
+            ),
+        );
+        dialog.present(Some(&*self.obj()));
+    }
+
+    fn delete(&self, id: String) {
+        let board = self.board().clone();
+        glib::spawn_future_local(glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
+            async move {
+                if board.delete(&id).await {
+                    imp.show_toast("Ticket supprimé", false, true);
+                }
+            }
+        ));
     }
 
     /* ───────────── Modification sur place ───────────── */
@@ -371,7 +493,7 @@ impl TicketsTab {
 
     /// Entrée valide le titre, Échap l'annule. Quitter le champ le referme
     /// si rien n'a changé, et le garde ouvert sinon : rien n'est perdu ni
-    /// enregistré sans le dire.
+    /// enregistré sans le dire. Un titre refusé reste dans le champ.
     fn setup_title_entry(&self) {
         let entry = &*self.title_entry;
         entry.connect_activate(glib::clone!(
@@ -379,15 +501,31 @@ impl TicketsTab {
             self,
             move |entry| {
                 let name = entry.text().trim().to_owned();
-                imp.title_stack.set_visible_child_name("read");
                 let unchanged = imp
                     .selected_ticket()
                     .is_none_or(|ticket| ticket.name == name);
-                if !name.is_empty() && !unchanged {
-                    imp.change_selected(
-                        move |board, id| async move { board.rename(&id, &name).await },
-                    );
-                }
+                let id = imp.selected.borrow().clone();
+                let (false, false, Some(id)) = (name.is_empty(), unchanged, id) else {
+                    imp.title_stack.set_visible_child_name("read");
+                    return;
+                };
+                // Le champ ne se referme qu'une fois le titre accepté : un
+                // échec le laisse ouvert avec ce qui a été saisi.
+                entry.set_sensitive(false);
+                let board = imp.board().clone();
+                glib::spawn_future_local(glib::clone!(
+                    #[weak]
+                    imp,
+                    async move {
+                        let renamed = board.rename(&id, &name).await;
+                        imp.title_entry.set_sensitive(true);
+                        if renamed {
+                            imp.title_stack.set_visible_child_name("read");
+                        } else if imp.title_stack.visible_child_name().as_deref() == Some("edit") {
+                            imp.title_entry.grab_focus();
+                        }
+                    }
+                ));
             }
         ));
 
@@ -435,15 +573,33 @@ impl TicketsTab {
         self.body_view.grab_focus();
     }
 
+    /// Enregistre la description. Un échec laisse la zone de texte ouverte
+    /// avec ce qui a été saisi.
     fn save_body(&self) {
         let body = ui::text_edit::content(&self.body_view);
-        self.body_stack.set_visible_child_name("read");
         let unchanged = self
             .selected_ticket()
             .is_none_or(|ticket| ticket.body.unwrap_or_default() == body);
-        if !unchanged {
-            self.change_selected(move |board, id| async move { board.set_body(&id, &body).await });
-        }
+        let id = self.selected.borrow().clone();
+        let (false, Some(id)) = (unchanged, id) else {
+            self.body_stack.set_visible_child_name("read");
+            return;
+        };
+        self.body_edit.set_sensitive(false);
+        let board = self.board().clone();
+        glib::spawn_future_local(glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
+            async move {
+                let saved = board.set_body(&id, &body).await;
+                imp.body_edit.set_sensitive(true);
+                if saved {
+                    imp.body_stack.set_visible_child_name("read");
+                } else if imp.body_stack.visible_child_name().as_deref() == Some("edit") {
+                    imp.body_view.grab_focus();
+                }
+            }
+        ));
     }
 
     /// Ctrl Entrée enregistre la description, Échap l'annule.
@@ -604,28 +760,47 @@ impl TicketsTab {
 
     /* ───────────── Liste ───────────── */
 
-    /// La ligne d'un ticket, qu'on peut glisser vers une autre section.
+    /// La ligne d'un ticket. Elle se glisse, et ses sous-tickets aussi.
     fn row(&self, object: &glib::Object) -> gtk::ListBoxRow {
         let ticket = object
             .downcast_ref::<Ticket>()
             .expect("la liste ne contient que des tickets");
         let unfolded = self.unfolded.borrow().contains(ticket.id());
         let content = TicketRow::new(ticket, unfolded);
-        content.set_selected(self.selected.borrow().as_deref() == Some(ticket.id()));
+        self.make_draggable(&content, ticket.id());
+        for (id, line) in content.sub_lines() {
+            self.make_draggable(&line, &id);
+        }
+        self.mark_row(&content);
 
+        gtk::ListBoxRow::builder()
+            .child(&content)
+            .activatable(false)
+            .focusable(false)
+            .build()
+    }
+
+    /// Rend un ticket ou un sous-ticket glissable. Le geste porte son
+    /// identifiant.
+    fn make_draggable(&self, widget: &impl IsA<gtk::Widget>, id: &str) {
+        let widget = widget.as_ref();
         let drag = gtk::DragSource::builder()
             .actions(gdk::DragAction::MOVE)
             .build();
-        let id = ticket.id().to_owned();
-        drag.connect_prepare(move |_, _, _| Some(gdk::ContentProvider::for_value(&id.to_value())));
+        let id = id.to_owned();
+        drag.connect_prepare({
+            let id = id.clone();
+            move |_, _, _| Some(gdk::ContentProvider::for_value(&id.to_value()))
+        });
         drag.connect_drag_begin(glib::clone!(
             #[weak(rename_to = imp)]
             self,
             #[weak]
-            content,
+            widget,
             move |drag, _| {
-                drag.set_icon(Some(&gtk::WidgetPaintable::new(Some(&content))), 24, 24);
-                content.add_css_class("dragging");
+                drag.set_icon(Some(&gtk::WidgetPaintable::new(Some(&widget))), 24, 24);
+                widget.add_css_class("dragging");
+                imp.dragged.replace(Some(id.clone()));
                 imp.drop_zone.set_visible(true);
             }
         ));
@@ -633,19 +808,15 @@ impl TicketsTab {
             #[weak(rename_to = imp)]
             self,
             #[weak]
-            content,
+            widget,
             move |_, _, _| {
-                content.remove_css_class("dragging");
+                widget.remove_css_class("dragging");
+                imp.dragged.replace(None);
+                imp.clear_landing();
                 imp.drop_zone.set_visible(false);
             }
         ));
-        content.add_controller(drag);
-
-        gtk::ListBoxRow::builder()
-            .child(&content)
-            .activatable(false)
-            .focusable(false)
-            .build()
+        widget.add_controller(drag);
     }
 
     fn rows(&self) -> Vec<TicketRow> {
@@ -678,14 +849,76 @@ impl TicketsTab {
         }
     }
 
-    /// Une section reçoit un ticket : il y prend la place de la ligne visée,
-    /// ou la dernière.
+    /// Les lignes d'une section, avec l'identifiant de leur ticket.
+    fn section_rows(&self, section: Category) -> Vec<(String, gtk::ListBoxRow)> {
+        let mut rows = Vec::new();
+        let mut child = self.list(section).first_child();
+        while let Some(widget) = child {
+            child = widget.next_sibling();
+            let Ok(row) = widget.downcast::<gtk::ListBoxRow>() else {
+                continue;
+            };
+            if let Some(ticket) = row.child().and_downcast::<TicketRow>() {
+                rows.push((ticket.ticket_id(), row));
+            }
+        }
+        rows
+    }
+
+    /// Le haut et le bas de chaque ligne d'une section, dans sa liste.
+    fn spans(&self, section: Category, rows: &[(String, gtk::ListBoxRow)]) -> Vec<(f64, f64)> {
+        let list = self.list(section);
+        rows.iter()
+            .map(|(_, row)| {
+                row.compute_bounds(list).map_or((0.0, 0.0), |bounds| {
+                    let top = f64::from(bounds.y());
+                    (top, top + f64::from(bounds.height()))
+                })
+            })
+            .collect()
+    }
+
+    /// Une section reçoit un ticket. Pendant le geste, un trait montre où il
+    /// sera inséré ; tenu immobile sur une carte, il en devient le sous-ticket.
     fn accept_drops(&self, section: Category) {
         let widget = match section {
             Category::InProgress => &*self.doing_section,
             _ => &*self.todo_section,
         };
         let target = gtk::DropTarget::new(glib::Type::STRING, gdk::DragAction::MOVE);
+        target.connect_enter(glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
+            #[weak]
+            widget,
+            #[upgrade_or]
+            gdk::DragAction::empty(),
+            move |_, x, y| {
+                widget.add_css_class("drop-target");
+                imp.hover(section, x, y);
+                gdk::DragAction::MOVE
+            }
+        ));
+        target.connect_motion(glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
+            #[upgrade_or]
+            gdk::DragAction::empty(),
+            move |_, x, y| {
+                imp.hover(section, x, y);
+                gdk::DragAction::MOVE
+            }
+        ));
+        target.connect_leave(glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
+            #[weak]
+            widget,
+            move |_| {
+                widget.remove_css_class("drop-target");
+                imp.clear_landing();
+            }
+        ));
         target.connect_drop(glib::clone!(
             #[weak(rename_to = imp)]
             self,
@@ -698,18 +931,207 @@ impl TicketsTab {
                 let Ok(id) = value.get::<String>() else {
                     return false;
                 };
-                let list = imp.list(section);
-                let index = widget
-                    .compute_point(list, &graphene::Point::new(x as f32, y as f32))
-                    .and_then(|point| list.row_at_y(point.y() as i32))
-                    .and_then(|row| u32::try_from(row.index()).ok());
-                let board = imp.board().clone();
-                glib::spawn_future_local(async move { board.move_to(&id, section, index).await });
+                imp.dragged.replace(Some(id.clone()));
+                imp.hover(section, x, y);
+                let landing = imp.landing.borrow().clone().unwrap_or(Landing::Before {
+                    section,
+                    before: None,
+                });
+                imp.clear_landing();
+                imp.dragged.replace(None);
+                imp.land(id, landing);
                 true
             }
         ));
-        mark_hovered(&target, widget);
         widget.add_controller(target);
+    }
+
+    /// Le pointeur survole une section pendant un glisser, en `x`, `y` dans
+    /// cette section : met à jour ce que le dépôt ferait, et le montre.
+    fn hover(&self, section: Category, x: f64, y: f64) {
+        let Some(dragged) = self.dragged.borrow().clone() else {
+            return;
+        };
+        let widget = match section {
+            Category::InProgress => &*self.doing_section,
+            _ => &*self.todo_section,
+        };
+        let list = self.list(section);
+        let y = widget
+            .compute_point(list, &graphene::Point::new(x as f32, y as f32))
+            .map_or(y, |point| f64::from(point.y()));
+        let rows = self.section_rows(section);
+        let spans = self.spans(section, &rows);
+        let (index, over) = landing_at(&spans, y);
+
+        let over = over
+            .map(|over| rows[over].0.clone())
+            .filter(|id| self.board().can_nest(&dragged, id));
+        if let Some(parent) = self.dwell_on(over, x, y) {
+            self.show_landing(Some(Landing::Inside(parent)), None);
+            return;
+        }
+        // Le ticket glissé ne compte pas : il n'est pas déposé devant lui-même.
+        let before = rows[index..]
+            .iter()
+            .map(|(id, _)| id)
+            .find(|id| **id != dragged)
+            .cloned();
+        let line = spans
+            .get(index)
+            .map(|(top, _)| *top)
+            .or(spans.last().map(|(_, bottom)| *bottom))
+            .unwrap_or(0.0);
+        self.show_landing(
+            Some(Landing::Before { section, before }),
+            Some((section, line)),
+        );
+    }
+
+    /// Suit la carte survolée. Rend celle qui va recevoir le ticket glissé :
+    /// le pointeur y est resté immobile assez longtemps.
+    fn dwell_on(&self, over: Option<String>, x: f64, y: f64) -> Option<String> {
+        let mut dwell = self.dwell.borrow_mut();
+        if let (Some(current), Some(id)) = (dwell.as_ref(), over.as_ref())
+            && current.id == *id
+            && (x - current.x).hypot(y - current.y) <= DWELL_SLACK
+        {
+            return current.timer.is_none().then(|| id.clone());
+        }
+        if let Some(timer) = dwell.take().and_then(|dwell| dwell.timer) {
+            timer.remove();
+        }
+        let id = over?;
+        let timer = glib::timeout_add_local_once(
+            Duration::from_millis(DWELL_MS),
+            glib::clone!(
+                #[weak(rename_to = imp)]
+                self,
+                move || imp.dwelt()
+            ),
+        );
+        *dwell = Some(Dwell {
+            id,
+            x,
+            y,
+            timer: Some(timer),
+        });
+        None
+    }
+
+    /// Le pointeur est resté immobile sur une carte : elle se prépare à
+    /// recevoir le ticket glissé.
+    fn dwelt(&self) {
+        let parent = {
+            let mut dwell = self.dwell.borrow_mut();
+            let Some(dwell) = dwell.as_mut() else {
+                return;
+            };
+            dwell.timer = None;
+            dwell.id.clone()
+        };
+        self.show_landing(Some(Landing::Inside(parent)), None);
+    }
+
+    /// Montre où la carte glissée serait déposée : un trait entre deux
+    /// lignes d'une section, ou la carte qui la recevrait.
+    fn show_landing(&self, landing: Option<Landing>, line: Option<(Category, f64)>) {
+        for (section, widget) in [
+            (Category::InProgress, &*self.doing_line),
+            (Category::Todo, &*self.todo_line),
+        ] {
+            match line {
+                Some((at, y)) if at == section => {
+                    widget.set_margin_top((y.round() as i32 - 1).max(0));
+                    widget.set_visible(true);
+                }
+                _ => widget.set_visible(false),
+            }
+        }
+        let inside = match &landing {
+            Some(Landing::Inside(id)) => Some(id.as_str()),
+            _ => None,
+        };
+        for row in self.rows() {
+            if Some(row.ticket_id().as_str()) == inside {
+                row.add_css_class("drop-inside");
+            } else {
+                row.remove_css_class("drop-inside");
+            }
+        }
+        self.landing.replace(landing);
+    }
+
+    fn clear_landing(&self) {
+        if let Some(timer) = self.dwell.take().and_then(|dwell| dwell.timer) {
+            timer.remove();
+        }
+        self.show_landing(None, None);
+    }
+
+    /// Dépose un ticket : à sa place dans une section, ou dans une carte.
+    /// Sortir d'un parent ou y entrer peut être annulé.
+    fn land(&self, id: String, landing: Landing) {
+        let board = self.board().clone();
+        let name = |id: &str| board.find(id).map(|ticket| ticket.name);
+        let left = board
+            .find(&id)
+            .and_then(|ticket| ticket.parent)
+            .and_then(|parent| name(&parent));
+        let entered = match &landing {
+            Landing::Inside(parent) => {
+                // La carte se déplie pour montrer ce qu'elle vient de recevoir.
+                self.unfolded.borrow_mut().insert(parent.clone());
+                name(parent)
+            }
+            Landing::Before { .. } => None,
+        };
+        glib::spawn_future_local(glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
+            async move {
+                match landing {
+                    Landing::Before { section, before } => {
+                        let placed = board.place(&id, section, before.as_deref()).await;
+                        if let (true, Some(parent)) = (placed, left) {
+                            imp.show_toast(&format!("Ticket sorti de « {parent} »"), true, true);
+                        }
+                    }
+                    Landing::Inside(parent) => {
+                        if board.nest(&id, &parent).await {
+                            let parent = entered.unwrap_or_default();
+                            imp.show_toast(&format!("Ticket rangé dans « {parent} »"), true, true);
+                        }
+                    }
+                }
+            }
+        ));
+    }
+
+    /// Montre un dépôt sans geste, pour une capture d'écran.
+    #[cfg(debug_assertions)]
+    fn preview_landing(&self, target: &str) {
+        let Some((kind, id)) = target.split_once(':') else {
+            return;
+        };
+        match kind {
+            "inside" => self.show_landing(Some(Landing::Inside(id.to_owned())), None),
+            "end" => {
+                let section = section_named(id);
+                let rows = self.section_rows(section);
+                let line = self.spans(section, &rows).last().map_or(0.0, |span| span.1);
+                self.show_landing(None, Some((section, line)));
+            }
+            _ => {
+                for section in [Category::InProgress, Category::Todo] {
+                    let rows = self.section_rows(section);
+                    let spans = self.spans(section, &rows);
+                    if let Some(index) = rows.iter().position(|(row, _)| row == id) {
+                        self.show_landing(None, Some((section, spans[index].0)));
+                    }
+                }
+            }
+        }
     }
 
     fn accept_finish_drop(&self) {
@@ -736,7 +1158,18 @@ impl TicketsTab {
 
     fn selected_ticket(&self) -> Option<TicketData> {
         let id = self.selected.borrow().clone()?;
-        self.open_tickets().find(|ticket| ticket.id == id)
+        self.find_open(&id)
+    }
+
+    /// Un ticket ouvert ou l'un de ses sous-tickets, à tous les niveaux.
+    fn find_open(&self, id: &str) -> Option<TicketData> {
+        self.open_tickets()
+            .find_map(|ticket| ticket.find(id).cloned())
+    }
+
+    /// La carte du premier niveau qui est ce ticket, ou qui le contient.
+    fn card_of(&self, id: &str) -> Option<TicketData> {
+        self.open_tickets().find(|ticket| ticket.find(id).is_some())
     }
 
     /// Les tickets des deux sections, « En cours » d'abord.
@@ -749,12 +1182,39 @@ impl TicketsTab {
     }
 
     fn select(&self, id: Option<String>) {
+        // Ouvrir un sous-ticket déplie la carte qui le contient.
+        if let Some(card) = id.as_deref().and_then(|id| self.card_of(id))
+            && Some(&card.id) != id.as_ref()
+            && self.unfolded.borrow_mut().insert(card.id.clone())
+        {
+            for row in self.rows().iter().filter(|row| row.ticket_id() == card.id) {
+                row.set_unfolded(true);
+            }
+        }
         self.selected.replace(id);
         self.refresh();
     }
 
+    /// Marque la ligne du ticket ouvert dans le détail : sa carte, ou la
+    /// ligne du sous-ticket qui est ce ticket ou qui le contient.
+    fn mark_row(&self, row: &TicketRow) {
+        let id = row.ticket_id();
+        let selected = self.selected.borrow().clone();
+        row.set_selected(selected.as_deref() == Some(id.as_str()));
+        let sub = selected
+            .as_deref()
+            .filter(|selected| *selected != id)
+            .and_then(|selected| {
+                let card = self.find_open(&id)?;
+                let sub = card.subs.iter().find(|sub| sub.find(selected).is_some())?;
+                Some(sub.id.clone())
+            });
+        row.set_selected_sub(sub.as_deref());
+    }
+
     /// Met à jour les compteurs, la sélection et le détail. Si le ticket
-    /// sélectionné n'est plus ouvert, le premier de la liste prend sa place.
+    /// sélectionné n'est plus ouvert, son parent prend sa place, sinon le
+    /// premier de la liste.
     fn refresh(&self) {
         let board = self.board();
         self.doing_count
@@ -762,14 +1222,15 @@ impl TicketsTab {
         self.todo_count
             .set_label(&board.todo().n_items().to_string());
 
+        let parent = self.shown_parent.borrow().clone();
         let ticket = self
             .selected_ticket()
+            .or_else(|| parent.and_then(|parent| self.find_open(&parent)))
             .or_else(|| self.open_tickets().next());
         self.selected
             .replace(ticket.as_ref().map(|ticket| ticket.id.clone()));
         for row in self.rows() {
-            let selected = ticket.as_ref().is_some_and(|t| t.id == row.ticket_id());
-            row.set_selected(selected);
+            self.mark_row(&row);
         }
         match ticket {
             Some(ticket) => {
@@ -787,6 +1248,17 @@ impl TicketsTab {
             self.body_stack.set_visible_child_name("read");
         }
         self.fill_menus(ticket);
+        self.shown_parent.replace(ticket.parent.clone());
+        let parent = ticket
+            .parent
+            .as_deref()
+            .and_then(|parent| self.find_open(parent));
+        if let Some(parent) = &parent {
+            self.parent_label.set_label(&parent.name);
+            self.parent_button
+                .set_action_target_value(Some(&parent.id.to_variant()));
+        }
+        self.parent_button.set_visible(parent.is_some());
         self.detail_title.set_label(&ticket.name);
         self.status_label.set_label(ticket.category.label());
         self.status_button
@@ -794,6 +1266,8 @@ impl TicketsTab {
                 Category::Todo => "Passer en cours",
                 _ => "Remettre à faire",
             }));
+        // Un sous-ticket coché s'ouvre aussi : il n'est plus à terminer.
+        self.finish_button.set_visible(!ticket.is_done());
 
         self.priority_label.set_label(ticket.priority.label());
         if ticket.priority == Priority::Urgent {
@@ -831,7 +1305,9 @@ impl TicketsTab {
 
         clear(&self.subs_box);
         for sub in &ticket.subs {
-            self.subs_box.append(&sub_ticket(sub));
+            let line = sub_ticket(sub);
+            self.make_draggable(&line, &sub.id);
+            self.subs_box.append(&line);
         }
     }
 
@@ -916,6 +1392,7 @@ mod tests {
     use crate::services::session::tests::{MemoryStore, on_gtk_loop, prepare, server, session};
 
     const TODO: &str = "00000000-0000-4000-8000-000000000001";
+    const DOING: &str = "00000000-0000-4000-8000-000000000002";
     const KANBAN: &str = "00000000-0000-4000-8000-0000000000a1";
 
     /// L'onglet d'un projet ouvert, sur le faux serveur.
@@ -1106,11 +1583,8 @@ mod tests {
             act(&tab, "tickets.edit-title", None);
             imp.title_entry.set_text(" Palette de commandes ");
             imp.title_entry.emit_activate();
-            assert_eq!(
-                imp.title_stack.visible_child_name().as_deref(),
-                Some("read")
-            );
-            until(async || !updates(&api).await.is_empty()).await;
+            // Le champ se referme une fois le titre accepté.
+            until(async || imp.title_stack.visible_child_name().as_deref() == Some("read")).await;
             assert_eq!(
                 updates(&api).await,
                 [json!({ "name": "Palette de commandes" })]
@@ -1143,8 +1617,7 @@ mod tests {
                 .buffer()
                 .set_text("Ouvre un projet ou un ticket.\n");
             act(&tab, "tickets.save-body", None);
-            assert_eq!(imp.body_stack.visible_child_name().as_deref(), Some("read"));
-            until(async || !updates(&api).await.is_empty()).await;
+            until(async || imp.body_stack.visible_child_name().as_deref() == Some("read")).await;
             assert_eq!(
                 updates(&api).await,
                 [json!({ "body": "Ouvre un projet ou un ticket." })]
@@ -1192,6 +1665,195 @@ mod tests {
                     json!({ "labelIds": [KANBAN] })
                 ]
             );
+        });
+    }
+
+    #[gtk::test]
+    fn a_refused_change_keeps_what_was_typed() {
+        // Aucune route n'accepte la modification.
+        let api = prepare(async {
+            let api = server().await;
+            mount_project(&api).await;
+            api
+        });
+        on_gtk_loop(async {
+            let tab = tab(&api).await;
+            let imp = tab.imp();
+
+            act(&tab, "tickets.edit-title", None);
+            imp.title_entry.set_text("Refusé");
+            imp.title_entry.emit_activate();
+            assert!(!imp.title_entry.is_sensitive());
+            until(async || imp.title_entry.is_sensitive()).await;
+            assert_eq!(
+                imp.title_stack.visible_child_name().as_deref(),
+                Some("edit")
+            );
+            assert_eq!(imp.title_entry.text(), "Refusé");
+
+            act(&tab, "tickets.edit-body", None);
+            imp.body_view.buffer().set_text("Refusée aussi.");
+            act(&tab, "tickets.save-body", None);
+            until(async || imp.body_edit.is_sensitive()).await;
+            assert_eq!(imp.body_stack.visible_child_name().as_deref(), Some("edit"));
+            assert_eq!(ui::text_edit::content(&imp.body_view), "Refusée aussi.");
+        });
+    }
+
+    #[test]
+    fn the_pointer_lands_before_or_after_the_row_it_is_over() {
+        let spans = [(0.0, 40.0), (40.0, 100.0), (100.0, 140.0)];
+        // La moitié haute d'une ligne insère devant elle, la basse derrière.
+        assert_eq!(landing_at(&spans, 10.0), (0, Some(0)));
+        assert_eq!(landing_at(&spans, 30.0), (1, Some(0)));
+        assert_eq!(landing_at(&spans, 60.0), (1, Some(1)));
+        assert_eq!(landing_at(&spans, 90.0), (2, Some(1)));
+        // Sous la dernière ligne : à la fin. Sans ligne : au début.
+        assert_eq!(landing_at(&spans, 200.0), (3, None));
+        assert_eq!(landing_at(&[], 12.0), (0, None));
+    }
+
+    /// Les corps des déplacements reçus par le faux serveur.
+    async fn moves(api: &MockServer) -> Vec<serde_json::Value> {
+        let requests = api.received_requests().await.unwrap_or_default();
+        requests
+            .iter()
+            .filter(|request| request.url.path().ends_with("/move"))
+            .filter_map(|request| request.body_json().ok())
+            .collect()
+    }
+
+    /// Un faux serveur qui accepte tout déplacement et toute suppression.
+    async fn movable_server() -> MockServer {
+        let api = server().await;
+        mount_project(&api).await;
+        Mock::given(method("POST"))
+            .and(wiremock::matchers::path_regex("^/v1/tickets/[^/]+/move$"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(ticket(
+                1,
+                "Déplacé",
+                TODO,
+                0,
+                json!({}),
+            )))
+            .mount(&api)
+            .await;
+        Mock::given(method("DELETE"))
+            .and(wiremock::matchers::path_regex("^/v1/tickets/[^/]+$"))
+            .respond_with(ResponseTemplate::new(204))
+            .mount(&api)
+            .await;
+        api
+    }
+
+    #[gtk::test]
+    fn a_sub_ticket_opens_like_a_ticket() {
+        let api = prepare(movable_server());
+        on_gtk_loop(async {
+            let tab = tab(&api).await;
+            let imp = tab.imp();
+            assert!(!imp.parent_button.is_visible());
+
+            // « Installation », sous-ticket de « Version 1.0 ».
+            act(&tab, "tickets.select", Some(&id(4)));
+            assert_eq!(imp.detail_title.label(), "Installation");
+            assert!(imp.parent_button.is_visible());
+            assert_eq!(imp.parent_label.label(), "Version 1.0");
+            assert_eq!(imp.status_label.label(), "À faire");
+
+            // Sa carte se déplie et marque sa ligne, pas elle-même.
+            assert!(imp.unfolded.borrow().contains(&id(2)));
+            let card = imp
+                .rows()
+                .into_iter()
+                .find(|row| row.ticket_id() == id(2))
+                .expect("la carte du parent est affichée");
+            assert!(!card.has_css_class("selected"));
+            let marked: Vec<_> = card
+                .sub_lines()
+                .into_iter()
+                .filter(|(_, line)| line.has_css_class("selected"))
+                .map(|(sub, _)| sub)
+                .collect();
+            assert_eq!(marked, [id(4)]);
+
+            // Un sous-ticket coché s'ouvre aussi, sans bouton « Terminer ».
+            act(&tab, "tickets.select", Some(&id(3)));
+            assert_eq!(imp.status_label.label(), "Terminé");
+            assert!(!imp.finish_button.is_visible());
+
+            // Le rappel du parent y ramène.
+            act(&tab, "tickets.select", Some(&id(2)));
+            assert_eq!(imp.detail_title.label(), "Version 1.0");
+            assert!(!imp.parent_button.is_visible());
+        });
+    }
+
+    #[gtk::test]
+    fn a_card_lands_in_a_section_or_inside_another_card() {
+        let api = prepare(movable_server());
+        on_gtk_loop(async {
+            let tab = tab(&api).await;
+            let imp = tab.imp();
+
+            // « Pièces jointes » devant « Palette Ctrl K », dans En cours.
+            imp.land(
+                id(1),
+                Landing::Before {
+                    section: Category::InProgress,
+                    before: Some(id(5)),
+                },
+            );
+            until(async || moves(&api).await.len() == 1).await;
+            assert!(!imp.toast.is_visible());
+
+            // Tenue sur « Version 1.0 », elle en devient un sous-ticket.
+            imp.land(id(1), Landing::Inside(id(2)));
+            until(async || imp.toast.is_visible()).await;
+            assert_eq!(imp.toast_label.label(), "Ticket rangé dans « Version 1.0 »");
+            assert!(imp.toast_undo.is_visible());
+            assert!(imp.unfolded.borrow().contains(&id(2)));
+
+            // Un sous-ticket déposé dans une section quitte son parent.
+            imp.land(
+                id(4),
+                Landing::Before {
+                    section: Category::Todo,
+                    before: None,
+                },
+            );
+            until(async || imp.toast_label.label() == "Ticket sorti de « Version 1.0 »").await;
+
+            assert_eq!(
+                moves(&api).await,
+                [
+                    json!({ "statusId": DOING, "position": 0 }),
+                    json!({ "parentId": id(2) }),
+                    json!({ "statusId": TODO, "parentId": null, "position": 3 }),
+                ]
+            );
+        });
+    }
+
+    #[gtk::test]
+    fn deleting_a_ticket_is_sent_once_confirmed() {
+        let api = prepare(movable_server());
+        on_gtk_loop(async {
+            let tab = tab(&api).await;
+            let imp = tab.imp();
+
+            act(&tab, "tickets.delete", Some(&id(5)));
+            until(async || imp.toast.is_visible()).await;
+            assert_eq!(imp.toast_label.label(), "Ticket supprimé");
+            assert!(!imp.toast_undo.is_visible());
+
+            let requests = api.received_requests().await.unwrap_or_default();
+            let deleted: Vec<_> = requests
+                .iter()
+                .filter(|request| request.method.as_str() == "DELETE")
+                .map(|request| request.url.path().to_owned())
+                .collect();
+            assert_eq!(deleted, [format!("/v1/tickets/{}", id(5))]);
         });
     }
 

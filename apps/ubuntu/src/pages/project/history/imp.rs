@@ -200,7 +200,7 @@ impl HistoryDialog {
                         if archived {
                             board.set_archived(&id, false).await
                         } else {
-                            board.move_to(&id, Category::InProgress, None).await
+                            board.set_category(&id, Category::InProgress).await
                         }
                     });
                 }
