@@ -144,8 +144,10 @@ pub fn arrange(
             children.entry(parent).or_default().push(ticket);
         }
     }
+    // Les sous-tickets suivent le même ordre : ceux qui sont cochés
+    // descendent sous ceux qui restent.
     for subs in children.values_mut() {
-        subs.sort_by_key(|sub| sub.position);
+        subs.sort_by_key(|sub| rank(sub));
     }
     let tree = Tree {
         features: labels
@@ -523,7 +525,7 @@ impl Board {
         let request = api::TicketMove {
             status_id: Some(status_id),
             parent_id: ticket.parent_id.map(|_| None),
-            position: Some(self.position_before(&ticket, status_id, before)),
+            position: Some(self.position_before(&ticket, None, status_id, before)),
         };
         let undo = ticket.parent_id.map(|parent| Undo::Move {
             id: id.to_owned(),
@@ -537,18 +539,20 @@ impl Board {
     }
 
     /// La place à demander à l'API pour qu'un ticket arrive devant `before`
-    /// dans la colonne `status_id` du premier niveau. L'API compte tous les
-    /// tickets de la colonne, archivés compris, sans celui qu'on déplace.
+    /// dans la colonne `status_id` de la liste de `parent` (le premier niveau
+    /// sans lui). L'API compte tous les tickets de la colonne, archivés
+    /// compris, sans celui qu'on déplace.
     fn position_before(
         &self,
         moved: &api::Ticket,
+        parent: Option<uuid::Uuid>,
         status_id: uuid::Uuid,
         before: Option<&str>,
     ) -> i64 {
         let tickets = self.imp().tickets.borrow();
         let mut column: Vec<&api::Ticket> = tickets
             .iter()
-            .filter(|ticket| ticket.parent_id.is_none() && ticket.status_id == status_id)
+            .filter(|ticket| ticket.parent_id == parent && ticket.status_id == status_id)
             .filter(|ticket| ticket.id != moved.id)
             .collect();
         column.sort_by_key(|ticket| ticket.position);
@@ -559,17 +563,10 @@ impl Board {
         };
         let place = match column.iter().position(|ticket| ticket.id == before.id) {
             Some(place) => place,
-            // Le ticket visé est dans une autre colonne de la même section :
+            // Le ticket visé est dans une autre colonne de la même liste :
             // tout le début ou toute la fin de celle-ci.
             None => {
-                let statuses = self.imp().statuses.borrow();
-                let at = |id: uuid::Uuid| {
-                    statuses
-                        .iter()
-                        .find(|status| status.id == id)
-                        .map_or(0, |status| status.position)
-                };
-                if at(before.status_id) > at(status_id) {
+                if self.column(before.status_id) > self.column(status_id) {
                     end
                 } else {
                     0
@@ -579,13 +576,33 @@ impl Board {
         place as i64
     }
 
-    /// Vrai si `id` peut devenir un sous-ticket de `parent_id` : ni lui-même,
-    /// ni déjà son enfant, ni l'un de ses propres descendants.
+    /// Le rang de la colonne d'un statut.
+    fn column(&self, status_id: uuid::Uuid) -> i64 {
+        let statuses = self.imp().statuses.borrow();
+        statuses
+            .iter()
+            .find(|status| status.id == status_id)
+            .map_or(0, |status| status.position)
+    }
+
+    /// Vrai si `id` peut devenir un sous-ticket de `parent_id` : ni déjà son
+    /// enfant, ni lui-même, ni l'un de ses propres descendants.
     pub fn can_nest(&self, id: &str, parent_id: &str) -> bool {
+        let already = self.raw(id).is_some_and(|ticket| {
+            ticket
+                .parent_id
+                .is_some_and(|at| at.to_string() == parent_id)
+        });
+        !already && self.fits(id, parent_id)
+    }
+
+    /// Vrai si `id` a sa place parmi les sous-tickets de `parent_id` : il
+    /// n'est ni ce ticket, ni l'un de ses ancêtres.
+    fn fits(&self, id: &str, parent_id: &str) -> bool {
         let (Some(ticket), Some(parent)) = (self.raw(id), self.raw(parent_id)) else {
             return false;
         };
-        if ticket.id == parent.id || ticket.parent_id == Some(parent.id) {
+        if ticket.id == parent.id {
             return false;
         }
         let tickets = self.imp().tickets.borrow();
@@ -600,6 +617,81 @@ impl Board {
                 .and_then(|ticket| ticket.parent_id);
         }
         true
+    }
+
+    /// Où un ticket arriverait parmi les sous-tickets affichés de
+    /// `parent_id`, déposé devant `before` (à la fin sans lui) : devant le
+    /// sous-ticket rendu, ou à la fin. Les sous-tickets sont rangés par
+    /// statut et le ticket garde le sien : il ne quitte pas son groupe.
+    /// `None` s'il ne peut pas y entrer.
+    pub fn slot_under(
+        &self,
+        id: &str,
+        parent_id: &str,
+        before: Option<&str>,
+    ) -> Option<Option<String>> {
+        if !self.fits(id, parent_id) {
+            return None;
+        }
+        let ticket = self.raw(id)?;
+        let tickets = self.imp().tickets.borrow();
+        let mut siblings: Vec<&api::Ticket> = tickets
+            .iter()
+            .filter(|sub| sub.parent_id.is_some_and(|at| at.to_string() == parent_id))
+            .filter(|sub| !sub.is_archived && sub.id != ticket.id)
+            .collect();
+        siblings.sort_by_key(|sub| (self.column(sub.status_id), sub.position));
+
+        let end = siblings.len();
+        let group = self.column(ticket.status_id);
+        let first = |test: &dyn Fn(i64) -> bool| {
+            siblings
+                .iter()
+                .position(|sub| test(self.column(sub.status_id)))
+                .unwrap_or(end)
+        };
+        let wanted = before
+            .and_then(|before| siblings.iter().position(|sub| sub.id.to_string() == before))
+            .unwrap_or(end);
+        let at = wanted.clamp(
+            first(&|column| column >= group),
+            first(&|column| column > group),
+        );
+        Some(siblings.get(at).map(|sub| sub.id.to_string()))
+    }
+
+    /// Dépose un ticket parmi les sous-tickets de `parent_id`, devant
+    /// `before` (à la fin sans lui), à la place que donne
+    /// [`Self::slot_under`]. Il garde son statut. Y entrer peut être défait
+    /// par [`Self::undo`] ; changer de place sous le même parent, non.
+    pub async fn place_under(&self, id: &str, parent_id: &str, before: Option<&str>) -> bool {
+        let Some(before) = self.slot_under(id, parent_id, before) else {
+            return false;
+        };
+        let (Some(ticket), Some(parent)) = (self.raw(id), self.raw(parent_id)) else {
+            return false;
+        };
+        let entering = ticket.parent_id != Some(parent.id);
+        let place = self.position_before(
+            &ticket,
+            Some(parent.id),
+            ticket.status_id,
+            before.as_deref(),
+        );
+        let request = api::TicketMove {
+            parent_id: entering.then_some(Some(parent.id)),
+            position: Some(place),
+            ..Default::default()
+        };
+        let undo = entering.then(|| Undo::Move {
+            id: id.to_owned(),
+            status_id: ticket.status_id,
+            position: ticket.position,
+            parent: Some(ticket.parent_id),
+        });
+        let placed = self.send_move(id, request).await;
+        self.imp().undo.replace(undo.filter(|_| placed));
+        placed
     }
 
     /// Fait d'un ticket le dernier sous-ticket d'un autre. Il garde son
@@ -1210,6 +1302,48 @@ pub mod tests {
             );
             assert!(board.undo().await);
             assert!(!board.can_undo());
+        });
+    }
+
+    #[test]
+    fn a_ticket_takes_a_place_among_the_sub_tickets_of_another() {
+        let api = runtime::block_on(expect_moves(vec![
+            // « Pièces jointes » devant « Installation », dans « Version 1.0 ».
+            (1, json!({ "parentId": id(2), "position": 0 })),
+            (
+                1,
+                json!({ "statusId": TODO, "parentId": null, "position": 0 }),
+            ),
+            // Visé devant « Sauvegardes », qui est coché : après « Installation ».
+            (1, json!({ "parentId": id(2), "position": 1 })),
+            // « Installation » change de place sous son propre parent.
+            (4, json!({ "position": 0 })),
+        ]));
+        on_main_loop(|| async {
+            let session = session(api.uri(), MemoryStore::holding("renouv-1"), None);
+            session.restore().await;
+            let board = Board::new(&session);
+            board.open(PROJECT).await;
+
+            // Un ticket reste parmi ceux de son statut : devant les cochés
+            // s'il ne l'est pas, à la fin s'il l'est.
+            let slot = |moved: u32, before: Option<u32>| {
+                board.slot_under(&id(moved), &id(2), before.map(id).as_deref())
+            };
+            assert_eq!(slot(1, Some(4)), Some(Some(id(4))));
+            assert_eq!(slot(1, Some(3)), Some(Some(id(3))));
+            assert_eq!(slot(1, None), Some(Some(id(3))));
+            assert_eq!(slot(3, Some(4)), Some(None));
+            // Ni dans lui-même, ni dans l'un de ses sous-tickets.
+            assert_eq!(slot(2, None), None);
+            assert_eq!(board.slot_under(&id(2), &id(4), None), None);
+
+            assert!(board.place_under(&id(1), &id(2), Some(&id(4))).await);
+            assert!(board.undo().await);
+            assert!(board.place_under(&id(1), &id(2), Some(&id(3))).await);
+            assert!(board.place_under(&id(4), &id(2), None).await);
+            assert!(!board.can_undo());
+            assert!(!board.place_under(&id(2), &id(4), None).await);
         });
     }
 

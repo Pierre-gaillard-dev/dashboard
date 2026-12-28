@@ -28,8 +28,22 @@ enum Landing {
         section: Category,
         before: Option<String>,
     },
-    /// Dans ce ticket, comme sous-ticket.
+    /// Dans ce ticket, comme dernier sous-ticket.
     Inside(String),
+    /// Parmi les sous-tickets de `parent`, devant celui-ci (à la fin sans lui).
+    Under {
+        parent: String,
+        before: Option<String>,
+    },
+}
+
+/// Le trait qui montre où la carte glissée sera insérée : sa hauteur dans la
+/// liste d'une section, et son retrait quand il est entre des sous-tickets.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Line {
+    section: Category,
+    y: f64,
+    indent: f64,
 }
 
 /// La carte sur laquelle le pointeur s'attarde pendant un glisser.
@@ -327,7 +341,7 @@ impl TicketsTab {
         plain("delete-selected", Self::confirm_delete);
         on_ticket("delete", |imp, id| imp.delete(id));
         // Montre où une carte serait déposée, pour une capture d'écran :
-        // `before:<id>`, `end:doing` ou `inside:<id>`.
+        // `before:<id>`, `end:doing`, `inside:<id>` ou `under:<id>`.
         #[cfg(debug_assertions)]
         on_ticket("show-landing", |imp, target| imp.preview_landing(&target));
         plain("edit-title", Self::edit_title);
@@ -1000,6 +1014,14 @@ impl TicketsTab {
         let spans = self.spans(section, &rows);
         let (index, over) = landing_at(&spans, y);
 
+        // Dans une carte dépliée, le trait passe entre ses sous-tickets.
+        if let Some((landing, line)) =
+            over.and_then(|over| self.landing_under(section, &dragged, &rows[over], y))
+        {
+            self.dwell_on(None, x, y);
+            self.show_landing(Some(landing), Some(line));
+            return;
+        }
         let over = over
             .map(|over| rows[over].0.clone())
             .filter(|id| self.board().can_nest(&dragged, id));
@@ -1020,8 +1042,66 @@ impl TicketsTab {
             .unwrap_or(0.0);
         self.show_landing(
             Some(Landing::Before { section, before }),
-            Some((section, line)),
+            Some(Line {
+                section,
+                y: line,
+                indent: 0.0,
+            }),
         );
+    }
+
+    /// Le dépôt parmi les sous-tickets d'une carte dépliée, quand le pointeur
+    /// a passé la moitié de son en-tête : le trait se place entre deux de ses
+    /// lignes, là où le ticket arriverait vraiment. Rien si la carte est
+    /// repliée, ou si le ticket glissé ne peut pas y entrer.
+    fn landing_under(
+        &self,
+        section: Category,
+        dragged: &str,
+        (parent, row): &(String, gtk::ListBoxRow),
+        y: f64,
+    ) -> Option<(Landing, Line)> {
+        let list = self.list(section);
+        let card = row.child().and_downcast::<TicketRow>()?;
+        let lines: Vec<(String, graphene::Rect)> = card
+            .sub_lines()
+            .into_iter()
+            .filter(|(_, line)| line.is_mapped())
+            .filter_map(|(id, line)| Some((id, line.compute_bounds(list)?)))
+            .collect();
+        let spans: Vec<(f64, f64)> = lines
+            .iter()
+            .map(|(_, bounds)| {
+                let top = f64::from(bounds.y());
+                (top, top + f64::from(bounds.height()))
+            })
+            .collect();
+        let (first, last) = (*spans.first()?, *spans.last()?);
+        let top = f64::from(row.compute_bounds(list)?.y());
+        if y < (top + first.0) / 2.0 {
+            return None;
+        }
+
+        let (index, _) = landing_at(&spans, y);
+        // Le ticket glissé ne compte pas : il n'est pas déposé devant lui-même.
+        let wanted = lines[index..]
+            .iter()
+            .map(|(id, _)| id.as_str())
+            .find(|id| *id != dragged);
+        let before = self.board().slot_under(dragged, parent, wanted)?;
+        let at = before
+            .as_ref()
+            .and_then(|before| lines.iter().position(|(id, _)| id == before));
+        let line = Line {
+            section,
+            y: at.map_or(last.1, |at| spans[at].0),
+            indent: f64::from(lines[0].1.x()),
+        };
+        let landing = Landing::Under {
+            parent: parent.clone(),
+            before,
+        };
+        Some((landing, line))
     }
 
     /// Suit la carte survolée. Rend celle qui va recevoir le ticket glissé :
@@ -1071,14 +1151,15 @@ impl TicketsTab {
 
     /// Montre où la carte glissée serait déposée : un trait entre deux
     /// lignes d'une section, ou la carte qui la recevrait.
-    fn show_landing(&self, landing: Option<Landing>, line: Option<(Category, f64)>) {
+    fn show_landing(&self, landing: Option<Landing>, line: Option<Line>) {
         for (section, widget) in [
             (Category::InProgress, &*self.doing_line),
             (Category::Todo, &*self.todo_line),
         ] {
             match line {
-                Some((at, y)) if at == section => {
-                    widget.set_margin_top((y.round() as i32 - 1).max(0));
+                Some(line) if line.section == section => {
+                    widget.set_margin_top((line.y.round() as i32 - 1).max(0));
+                    widget.set_margin_start(line.indent.round() as i32);
                     widget.set_visible(true);
                 }
                 _ => widget.set_visible(false),
@@ -1110,35 +1191,37 @@ impl TicketsTab {
     fn land(&self, id: String, landing: Landing) {
         let board = self.board().clone();
         let name = |id: &str| board.find(id).map(|ticket| ticket.name);
-        let left = board
-            .find(&id)
-            .and_then(|ticket| ticket.parent)
-            .and_then(|parent| name(&parent));
-        let entered = match &landing {
-            Landing::Inside(parent) => {
-                // La carte se déplie pour montrer ce qu'elle vient de recevoir.
-                self.unfolded.borrow_mut().insert(parent.clone());
-                name(parent)
-            }
+        let from = board.find(&id).and_then(|ticket| ticket.parent);
+        let into = match &landing {
+            Landing::Inside(parent) | Landing::Under { parent, .. } => Some(parent.clone()),
             Landing::Before { .. } => None,
+        };
+        // Le toast dit ce qui peut être annulé : entrer dans un ticket, ou en
+        // sortir. Changer de place dans la même liste ne dit rien.
+        let told = match (&from, &into) {
+            (from, Some(into)) if from.as_ref() != Some(into) => {
+                // La carte se déplie pour montrer ce qu'elle vient de recevoir.
+                self.unfolded.borrow_mut().insert(into.clone());
+                name(into).map(|parent| format!("Ticket rangé dans « {parent} »"))
+            }
+            (Some(from), None) => name(from).map(|parent| format!("Ticket sorti de « {parent} »")),
+            _ => None,
         };
         glib::spawn_future_local(glib::clone!(
             #[weak(rename_to = imp)]
             self,
             async move {
-                match landing {
+                let landed = match landing {
                     Landing::Before { section, before } => {
-                        let placed = board.place(&id, section, before.as_deref()).await;
-                        if let (true, Some(parent)) = (placed, left) {
-                            imp.show_toast(&format!("Ticket sorti de « {parent} »"), true, true);
-                        }
+                        board.place(&id, section, before.as_deref()).await
                     }
-                    Landing::Inside(parent) => {
-                        if board.nest(&id, &parent).await {
-                            let parent = entered.unwrap_or_default();
-                            imp.show_toast(&format!("Ticket rangé dans « {parent} »"), true, true);
-                        }
+                    Landing::Inside(parent) => board.nest(&id, &parent).await,
+                    Landing::Under { parent, before } => {
+                        board.place_under(&id, &parent, before.as_deref()).await
                     }
+                };
+                if let (true, Some(told)) = (landed, told) {
+                    imp.show_toast(&told, true, true);
                 }
             }
         ));
@@ -1155,15 +1238,46 @@ impl TicketsTab {
             "end" => {
                 let section = section_named(id);
                 let rows = self.section_rows(section);
-                let line = self.spans(section, &rows).last().map_or(0.0, |span| span.1);
-                self.show_landing(None, Some((section, line)));
+                let y = self.spans(section, &rows).last().map_or(0.0, |span| span.1);
+                let line = Line {
+                    section,
+                    y,
+                    indent: 0.0,
+                };
+                self.show_landing(None, Some(line));
+            }
+            // Devant ce sous-ticket, dans sa carte dépliée.
+            "under" => {
+                for section in [Category::InProgress, Category::Todo] {
+                    let list = self.list(section);
+                    for row in self.rows() {
+                        let lines = row.sub_lines();
+                        let bounds = lines
+                            .iter()
+                            .find(|(sub, line)| sub == id && line.is_ancestor(list))
+                            .and_then(|(_, line)| line.compute_bounds(list));
+                        if let Some(bounds) = bounds {
+                            let line = Line {
+                                section,
+                                y: f64::from(bounds.y()),
+                                indent: f64::from(bounds.x()),
+                            };
+                            self.show_landing(None, Some(line));
+                        }
+                    }
+                }
             }
             _ => {
                 for section in [Category::InProgress, Category::Todo] {
                     let rows = self.section_rows(section);
                     let spans = self.spans(section, &rows);
                     if let Some(index) = rows.iter().position(|(row, _)| row == id) {
-                        self.show_landing(None, Some((section, spans[index].0)));
+                        let line = Line {
+                            section,
+                            y: spans[index].0,
+                            indent: 0.0,
+                        };
+                        self.show_landing(None, Some(line));
                     }
                 }
             }
@@ -1868,6 +1982,83 @@ mod tests {
                     json!({ "statusId": TODO, "parentId": null, "position": 3 }),
                 ]
             );
+        });
+    }
+
+    #[gtk::test]
+    fn a_card_lands_between_the_sub_tickets_of_a_card() {
+        let api = prepare(movable_server());
+        on_gtk_loop(async {
+            let tab = tab(&api).await;
+            let imp = tab.imp();
+
+            // « Installation » change de place dans « Version 1.0 » : rien à dire.
+            imp.land(
+                id(4),
+                Landing::Under {
+                    parent: id(2),
+                    before: None,
+                },
+            );
+            until(async || moves(&api).await.len() == 1).await;
+            assert!(!imp.toast.is_visible());
+
+            // « Pièces jointes » y entre, devant « Installation ».
+            imp.land(
+                id(1),
+                Landing::Under {
+                    parent: id(2),
+                    before: Some(id(4)),
+                },
+            );
+            until(async || imp.toast.is_visible()).await;
+            assert_eq!(imp.toast_label.label(), "Ticket rangé dans « Version 1.0 »");
+            assert!(imp.toast_undo.is_visible());
+            assert!(imp.unfolded.borrow().contains(&id(2)));
+            assert_eq!(
+                moves(&api).await,
+                [
+                    json!({ "position": 0 }),
+                    json!({ "parentId": id(2), "position": 0 }),
+                ]
+            );
+        });
+    }
+
+    #[gtk::test]
+    fn the_end_of_a_drag_leaves_no_mark() {
+        let api = prepare(movable_server());
+        on_gtk_loop(async {
+            let tab = tab(&api).await;
+            let imp = tab.imp();
+            act(&tab, "tickets.unfold", Some(&id(2)));
+            let card = imp
+                .rows()
+                .into_iter()
+                .find(|row| row.ticket_id() == id(2))
+                .expect("la carte est affichée");
+            let lines = card.sub_lines();
+
+            // Un glisser resté en plan : la carte, sa ligne, la zone et le trait.
+            imp.dragged.replace(Some(id(4)));
+            card.add_css_class("dragging");
+            lines[0].1.add_css_class("dragging");
+            imp.drop_zone.set_visible(true);
+            imp.show_landing(
+                Some(Landing::Inside(id(2))),
+                Some(Line {
+                    section: Category::Todo,
+                    y: 40.0,
+                    indent: 0.0,
+                }),
+            );
+            assert!(imp.todo_line.is_visible() && card.has_css_class("drop-inside"));
+
+            imp.end_drag();
+            assert!(imp.dragged.borrow().is_none() && imp.landing.borrow().is_none());
+            assert!(!card.has_css_class("dragging") && !card.has_css_class("drop-inside"));
+            assert!(!lines[0].1.has_css_class("dragging"));
+            assert!(!imp.todo_line.is_visible() && !imp.drop_zone.is_visible());
         });
     }
 
