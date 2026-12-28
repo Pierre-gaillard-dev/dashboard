@@ -1,8 +1,8 @@
 use std::cell::{OnceCell, RefCell};
 
 use adw::prelude::*;
-use gtk::glib;
 use gtk::subclass::prelude::*;
+use gtk::{gdk, glib};
 
 use super::history::HistoryDialog;
 use super::infos::InfosTab;
@@ -10,7 +10,8 @@ use super::tickets::TicketsTab;
 use super::timeline::Timeline;
 use crate::models::Project;
 use crate::services::board::Board;
-use crate::services::projects::Projects;
+use crate::services::projects::{Projects, SaveError};
+use crate::ui;
 
 /// L'onglet sur lequel un projet s'ouvre.
 const DEFAULT_TAB: &str = "tickets";
@@ -35,11 +36,21 @@ pub struct ProjectPage {
     #[template_child]
     planet: TemplateChild<gtk::Box>,
     #[template_child]
+    name_stack: TemplateChild<gtk::Stack>,
+    #[template_child]
+    name_entry: TemplateChild<gtk::Entry>,
+    #[template_child]
+    more_button: TemplateChild<gtk::MenuButton>,
+    #[template_child]
+    delete_hint: TemplateChild<gtk::Label>,
+    #[template_child]
     views: TemplateChild<gtk::Box>,
     #[template_child]
     history_button: TemplateChild<gtk::Button>,
     #[template_child]
     done_count: TemplateChild<gtk::Label>,
+    #[template_child]
+    body: TemplateChild<gtk::Overlay>,
     #[template_child]
     tabs: TemplateChild<gtk::Stack>,
     #[template_child]
@@ -49,8 +60,10 @@ pub struct ProjectPage {
     #[template_child]
     timeline: TemplateChild<Timeline>,
 
+    projects: OnceCell<Projects>,
     board: OnceCell<Board>,
     project: RefCell<Option<Project>>,
+    toast: ui::Toast,
 }
 
 #[glib::object_subclass]
@@ -70,6 +83,12 @@ impl ObjectSubclass for ProjectPage {
         klass.install_action("project.history", None, |page, _, _| {
             page.imp().show_history();
         });
+        klass.install_action("project.rename", None, |page, _, _| {
+            page.imp().edit_name();
+        });
+        klass.install_action("project.delete", None, |page, _, _| {
+            page.imp().confirm_delete();
+        });
     }
 
     fn instance_init(obj: &glib::subclass::InitializingObject<Self>) {
@@ -81,6 +100,7 @@ impl ObjectSubclass for ProjectPage {
 impl ObjectImpl for ProjectPage {
     fn constructed(&self) {
         self.parent_constructed();
+        self.body.add_overlay(self.toast.widget());
         self.view.replace(DEFAULT_VIEW.to_owned());
         self.obj().set_tab(DEFAULT_TAB);
     }
@@ -94,9 +114,13 @@ impl ProjectPage {
         self.board
             .set(board.clone())
             .expect("la page n'est configurée qu'une fois");
+        self.projects
+            .set(projects.clone())
+            .expect("la page n'est configurée qu'une fois");
         self.tickets.setup(board);
         self.timeline.setup(board);
         self.infos.setup(projects);
+        self.setup_name_entry();
 
         board.connect_changed(glib::clone!(
             #[weak(rename_to = imp)]
@@ -104,6 +128,169 @@ impl ProjectPage {
             move |board| {
                 imp.done_count
                     .set_label(&board.done().n_items().to_string());
+                imp.allow_delete();
+            }
+        ));
+    }
+
+    /* ───────────── Nom modifié sur place ───────────── */
+
+    fn edit_name(&self) {
+        self.name_entry.set_text(&self.obj().title());
+        self.name_stack.set_visible_child_name("edit");
+        self.name_entry.grab_focus();
+    }
+
+    fn close_name(&self) {
+        self.name_stack.set_visible_child_name("read");
+    }
+
+    /// Entrée valide, Échap annule, quitter le champ aussi. Un nom vide ou
+    /// refusé laisse le champ ouvert.
+    fn setup_name_entry(&self) {
+        let entry = &*self.name_entry;
+        entry.connect_activate(glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
+            move |_| imp.save_name()
+        ));
+        let keys = gtk::EventControllerKey::new();
+        keys.connect_key_pressed(glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
+            #[upgrade_or]
+            glib::Propagation::Proceed,
+            move |_, key, _, _| {
+                if key == gdk::Key::Escape {
+                    imp.close_name();
+                    return glib::Propagation::Stop;
+                }
+                glib::Propagation::Proceed
+            }
+        ));
+        entry.add_controller(keys);
+        let focus = gtk::EventControllerFocus::new();
+        focus.connect_leave(glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
+            move |_| {
+                // Pendant l'enregistrement, le champ est grisé et perd le focus.
+                if imp.name_entry.is_sensitive() {
+                    imp.close_name();
+                }
+            }
+        ));
+        entry.add_controller(focus);
+    }
+
+    fn save_name(&self) {
+        let (Some(projects), Some(project)) =
+            (self.projects.get().cloned(), self.project.borrow().clone())
+        else {
+            return;
+        };
+        let name = self.name_entry.text().trim().to_owned();
+        if name.is_empty() {
+            return;
+        }
+        if name == project.name() {
+            self.close_name();
+            return;
+        }
+        self.name_entry.set_sensitive(false);
+        glib::spawn_future_local(glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
+            async move {
+                let renamed = projects.rename(&project.id(), &name).await;
+                imp.name_entry.set_sensitive(true);
+                let shown = imp
+                    .project
+                    .borrow()
+                    .as_ref()
+                    .is_some_and(|shown| shown.id() == project.id());
+                if !shown {
+                    return;
+                }
+                if renamed {
+                    imp.obj().set_title(name);
+                    imp.close_name();
+                } else if imp.name_stack.visible_child_name().as_deref() == Some("edit") {
+                    imp.name_entry.grab_focus();
+                }
+            }
+        ));
+    }
+
+    /* ───────────── Suppression du projet ───────────── */
+
+    /// Un projet ne se supprime pas tant qu'il a des tickets : le menu le dit.
+    fn allow_delete(&self) {
+        let Some(board) = self.board.get() else {
+            return;
+        };
+        // Un sous-ticket a toujours un ticket au-dessus de lui : compter le
+        // premier niveau suffit.
+        let tickets = [board.todo(), board.doing(), board.done(), board.archived()]
+            .iter()
+            .map(|list| list.n_items())
+            .sum::<u32>();
+        self.obj()
+            .action_set_enabled("project.delete", tickets == 0);
+        self.delete_hint.set_label(if tickets == 0 {
+            "Définitif"
+        } else {
+            "Impossible tant qu'il a des tickets"
+        });
+    }
+
+    fn confirm_delete(&self) {
+        let Some(project) = self.project.borrow().clone() else {
+            return;
+        };
+        self.more_button.popdown();
+        let body = format!("« {} » sera supprimé définitivement.", project.name());
+        let dialog = adw::AlertDialog::new(Some("Supprimer ce projet ?"), Some(&body));
+        dialog.add_responses(&[("cancel", "Annuler"), ("delete", "Supprimer")]);
+        dialog.set_response_appearance("delete", adw::ResponseAppearance::Destructive);
+        dialog.set_default_response(Some("cancel"));
+        dialog.set_close_response("cancel");
+        dialog.connect_response(
+            Some("delete"),
+            glib::clone!(
+                #[weak(rename_to = imp)]
+                self,
+                move |_, _| imp.delete(project.id())
+            ),
+        );
+        dialog.present(Some(&*self.obj()));
+    }
+
+    /// Supprime le projet, puis revient à la liste des projets.
+    pub(super) fn delete(&self, id: String) {
+        let Some(projects) = self.projects.get().cloned() else {
+            return;
+        };
+        glib::spawn_future_local(glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
+            async move {
+                match projects.delete(&id).await {
+                    Ok(()) => {
+                        imp.project.replace(None);
+                        imp.obj()
+                            .activate_action("win.navigate", Some(&"projects".to_variant()))
+                            .ok();
+                    }
+                    Err(SaveError::InUse) => imp.toast.show(
+                        "Le projet a encore des tickets ou des features",
+                        false,
+                        false,
+                    ),
+                    Err(_) => imp
+                        .toast
+                        .show("La suppression n'a pas abouti", false, false),
+                }
             }
         ));
     }
@@ -111,6 +298,7 @@ impl ProjectPage {
     fn set_tab(&self, tab: String) {
         self.views.set_visible(tab == "tickets");
         self.history_button.set_visible(tab == "tickets");
+        self.more_button.set_visible(tab == "infos");
         if tab == "infos" {
             self.infos.load();
         }
@@ -140,6 +328,7 @@ impl ProjectPage {
             .borrow()
             .as_ref()
             .is_some_and(|shown| shown.id() == project.id());
+        self.close_name();
         if !same {
             self.tickets.reset();
             self.timeline.reset();
@@ -172,5 +361,222 @@ impl ProjectPage {
             return;
         };
         HistoryDialog::new(board).present(Some(&*self.obj()));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use serde_json::{Value, json};
+    use wiremock::matchers::{method, path, path_regex};
+    use wiremock::{Mock, MockServer, ResponseTemplate};
+
+    use super::*;
+    use crate::services::board::tests::{PROJECT, labels, statuses, tickets};
+    use crate::services::session::tests::{MemoryStore, on_gtk_loop, prepare, server, session};
+
+    /// Le projet « Overkill », dont l'anglais a gardé un autre titre.
+    fn project() -> Value {
+        json!({
+            "id": PROJECT,
+            "coverUrl": null,
+            "githubUrl": null,
+            "prodUrl": null,
+            "isPublic": false,
+            "isFeatured": false,
+            "position": 0,
+            "startDate": null,
+            "endDate": null,
+            "stackIds": [],
+            "translations": [
+                { "languageCode": "de", "slug": "overkill", "title": "Overkill", "metaTitle": null, "metaDescription": null },
+                { "languageCode": "en", "slug": "the-dashboard", "title": "The dashboard", "metaTitle": null, "metaDescription": null },
+                { "languageCode": "fr", "slug": "overkill", "title": "Overkill", "metaTitle": "Un titre", "metaDescription": null },
+            ],
+            "createdAt": "2026-01-01T00:00:00.000Z",
+            "updatedAt": "2026-01-01T00:00:00.000Z",
+            "blocs": [],
+        })
+    }
+
+    /// Un faux serveur avec ce projet et ces tickets.
+    async fn project_server(tickets: Value) -> MockServer {
+        let api = server().await;
+        for (route, body) in [
+            ("/v1/statuses".to_owned(), statuses()),
+            ("/v1/stacks".to_owned(), json!([])),
+            ("/v1/projects".to_owned(), json!([project()])),
+            (format!("/v1/projects/{PROJECT}"), project()),
+            (format!("/v1/projects/{PROJECT}/labels"), labels()),
+            (format!("/v1/projects/{PROJECT}/tickets"), tickets),
+        ] {
+            Mock::given(method("GET"))
+                .and(path(route))
+                .respond_with(ResponseTemplate::new(200).set_body_json(body))
+                .mount(&api)
+                .await;
+        }
+        Mock::given(method("PUT"))
+            .and(path_regex("^/v1/projects/[^/]+/translations/[a-z]+$"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(project()))
+            .mount(&api)
+            .await;
+        Mock::given(method("DELETE"))
+            .and(path(format!("/v1/projects/{PROJECT}")))
+            .respond_with(ResponseTemplate::new(204))
+            .mount(&api)
+            .await;
+        api
+    }
+
+    async fn until(done: impl AsyncFn() -> bool) {
+        for _ in 0..200 {
+            if done().await {
+                return;
+            }
+            glib::timeout_future(Duration::from_millis(10)).await;
+        }
+        panic!("l'attente a expiré");
+    }
+
+    /// La page du projet ouvert, ses tickets lus.
+    async fn page(api: &MockServer) -> (super::super::ProjectPage, Projects) {
+        crate::testing::init_widgets();
+        let session = session(api.uri(), MemoryStore::holding("renouv-1"), None);
+        session.restore().await;
+        let projects = Projects::new(&session);
+        projects.load().await;
+        let board = Board::new(&session);
+        let page = super::super::ProjectPage::new(&projects, &board);
+        let project = projects.find(PROJECT).expect("le projet est dans la liste");
+        page.open(&project);
+        until(async || board.project().as_deref() == Some(PROJECT)).await;
+        until(async || !page.imp().delete_hint.label().is_empty()).await;
+        (page, projects)
+    }
+
+    async fn sent(api: &MockServer, verb: &str) -> Vec<(String, Value)> {
+        let requests = api.received_requests().await.unwrap_or_default();
+        requests
+            .iter()
+            .filter(|request| request.method.as_str() == verb)
+            .filter(|request| request.url.path().starts_with("/v1/projects"))
+            .map(|request| {
+                let path = request.url.path().to_owned();
+                (path, request.body_json().unwrap_or(Value::Null))
+            })
+            .collect()
+    }
+
+    #[gtk::test]
+    fn the_tickets_tab_has_two_views() {
+        let api = prepare(project_server(tickets()));
+        on_gtk_loop(async {
+            let (page, _) = page(&api).await;
+            let imp = page.imp();
+            let shown = || imp.tabs.visible_child_name().unwrap_or_default();
+            assert_eq!(shown(), "tickets");
+            assert!(imp.views.is_visible() && !imp.more_button.is_visible());
+
+            page.set_view("timeline");
+            assert_eq!(shown(), "timeline");
+            // Un autre onglet n'a ni les deux affichages ni « Terminés ».
+            page.set_tab("infos");
+            assert_eq!(shown(), "infos");
+            assert!(!imp.views.is_visible() && !imp.history_button.is_visible());
+            assert!(imp.more_button.is_visible());
+            page.set_tab("tickets");
+            assert_eq!(shown(), "timeline");
+
+            // Un nouveau ticket se saisit dans la liste.
+            page.start_new_ticket();
+            assert_eq!(shown(), "tickets");
+        });
+    }
+
+    #[gtk::test]
+    fn the_name_is_edited_in_place() {
+        let api = prepare(project_server(tickets()));
+        on_gtk_loop(async {
+            let (page, projects) = page(&api).await;
+            let imp = page.imp();
+            let editing = || imp.name_stack.visible_child_name().as_deref() == Some("edit");
+
+            WidgetExt::activate_action(&page, "project.rename", None).unwrap();
+            assert!(editing());
+            assert_eq!(imp.name_entry.text(), "Overkill");
+            // Un nom inchangé referme le champ, un nom vide le laisse ouvert.
+            imp.name_entry.emit_activate();
+            assert!(!editing());
+            WidgetExt::activate_action(&page, "project.rename", None).unwrap();
+            imp.name_entry.set_text("  ");
+            imp.name_entry.emit_activate();
+            assert!(editing());
+
+            imp.name_entry.set_text(" Dashboard Overkill ");
+            imp.name_entry.emit_activate();
+            until(async || !editing()).await;
+            assert_eq!(page.title(), "Dashboard Overkill");
+            assert_eq!(
+                projects
+                    .find(PROJECT)
+                    .map(|project| project.name())
+                    .as_deref(),
+                Some("Dashboard Overkill")
+            );
+            // Le nom change là où il était encore le titre : l'anglais garde le sien.
+            let page_of = |language: &str, slug: &str, meta: Value| {
+                (
+                    format!("/v1/projects/{PROJECT}/translations/{language}"),
+                    json!({
+                        "slug": slug,
+                        "title": "Dashboard Overkill",
+                        "metaTitle": meta,
+                        "metaDescription": null,
+                    }),
+                )
+            };
+            assert_eq!(
+                sent(&api, "PUT").await,
+                [
+                    page_of("de", "overkill", Value::Null),
+                    page_of("fr", "overkill", json!("Un titre")),
+                ]
+            );
+        });
+    }
+
+    #[gtk::test]
+    fn a_project_with_tickets_is_not_deleted() {
+        let api = prepare(project_server(tickets()));
+        on_gtk_loop(async {
+            let (page, _) = page(&api).await;
+            let imp = page.imp();
+            assert_eq!(
+                imp.delete_hint.label(),
+                "Impossible tant qu'il a des tickets"
+            );
+            // L'action est désactivée : rien ne part.
+            WidgetExt::activate_action(&page, "project.delete", None).ok();
+            assert!(sent(&api, "DELETE").await.is_empty());
+        });
+    }
+
+    #[gtk::test]
+    fn an_empty_project_is_deleted() {
+        let api = prepare(project_server(json!([])));
+        on_gtk_loop(async {
+            let (page, projects) = page(&api).await;
+            let imp = page.imp();
+            assert_eq!(imp.delete_hint.label(), "Définitif");
+
+            imp.delete(PROJECT.to_owned());
+            until(async || projects.find(PROJECT).is_none()).await;
+            assert_eq!(
+                sent(&api, "DELETE").await,
+                [(format!("/v1/projects/{PROJECT}"), Value::Null)]
+            );
+        });
     }
 }

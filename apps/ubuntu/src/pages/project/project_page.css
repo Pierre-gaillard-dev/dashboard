@@ -40,3 +40,21 @@ project-page button.view:checked {
   background-color: var(--accent-selected);
   color: var(--accent-strong);
 }
+
+/* Le nom du projet en cours de saisie garde la taille du titre. */
+project-page entry.project-name {
+  min-height: 40px;
+  margin: -2px 0;
+  padding: 0 var(--space-10);
+  border-radius: var(--radius-item);
+}
+
+/* « Supprimer le projet », et pourquoi ce n'est pas possible. */
+popover.menu button.menu-row.two-lines {
+  min-height: 52px;
+}
+
+popover.menu button.menu-row.two-lines:disabled {
+  color: var(--fg-muted);
+  opacity: 1;
+}

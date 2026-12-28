@@ -27,14 +27,51 @@ template $OverkillProjectPage: Box {
         ]
       }
 
-      Label {
-        label: bind template.title;
-        xalign: 0;
-        ellipsize: end;
+      // Le nom se modifie sur place : un clic le remplace par un champ.
+      Stack name_stack {
+        hhomogeneous: false;
 
-        styles [
-          "t-page-title",
-        ]
+        StackPage {
+          name: "read";
+
+          child: Button {
+            tooltip-text: "Renommer";
+            action-name: "project.rename";
+
+            styles [
+              "in-place",
+            ]
+
+            child: Label {
+              label: bind template.title;
+              xalign: 0;
+              ellipsize: end;
+
+              styles [
+                "t-page-title",
+              ]
+            };
+          };
+        }
+
+        StackPage {
+          name: "edit";
+
+          child: Entry name_entry {
+            valign: center;
+            width-request: 310;
+            max-length: 200;
+
+            accessibility {
+              label: "Nom du projet";
+            }
+
+            styles [
+              "t-page-title",
+              "project-name",
+            ]
+          };
+        }
       }
     }
 
@@ -117,6 +154,65 @@ template $OverkillProjectPage: Box {
       }
     }
 
+    // Les actions du projet, sur son onglet Infos.
+    MenuButton more_button {
+      icon-name: "ph-dots-three-outline-symbolic";
+      tooltip-text: "Plus d'actions";
+      valign: center;
+      visible: false;
+
+      styles [
+        "btn-quiet",
+      ]
+
+      popover: Popover {
+        has-arrow: false;
+        halign: end;
+
+        styles [
+          "menu",
+        ]
+
+        child: Box {
+          orientation: vertical;
+
+          Button {
+            action-name: "project.delete";
+
+            styles [
+              "menu-row",
+              "danger",
+              "two-lines",
+            ]
+
+            child: Box {
+              Image {
+                icon-name: "ph-trash-symbolic";
+              }
+
+              Box {
+                orientation: vertical;
+
+                Label {
+                  label: "Supprimer le projet";
+                  xalign: 0;
+                }
+
+                Label delete_hint {
+                  xalign: 0;
+
+                  styles [
+                    "t-caption",
+                    "muted",
+                  ]
+                }
+              }
+            };
+          }
+        };
+      };
+    }
+
     Button history_button {
       valign: center;
       tooltip-text: "Tickets terminés et archivés";
@@ -141,39 +237,42 @@ template $OverkillProjectPage: Box {
     }
   }
 
-  Stack tabs {
+  // Les confirmations de la page se posent en bas de l'onglet affiché.
+  Overlay body {
     vexpand: true;
 
-    StackPage {
-      name: "infos";
+    child: Stack tabs {
+      StackPage {
+        name: "infos";
 
-      child: $OverkillInfosTab infos {};
-    }
+        child: $OverkillInfosTab infos {};
+      }
 
-    StackPage {
-      name: "tickets";
+      StackPage {
+        name: "tickets";
 
-      child: $OverkillTicketsTab tickets {};
-    }
+        child: $OverkillTicketsTab tickets {};
+      }
 
-    StackPage {
-      name: "timeline";
+      StackPage {
+        name: "timeline";
 
-      child: $OverkillTimeline timeline {};
-    }
+        child: $OverkillTimeline timeline {};
+      }
 
-    StackPage {
-      name: "diagrams";
+      StackPage {
+        name: "diagrams";
 
-      child: Label {
-        label: "Aucun diagramme dans ce projet.";
-        xalign: 0;
-        valign: start;
+        child: Label {
+          label: "Aucun diagramme dans ce projet.";
+          xalign: 0;
+          valign: start;
 
-        styles [
-          "muted",
-        ]
-      };
-    }
+          styles [
+            "muted",
+          ]
+        };
+      }
+    };
   }
 }
