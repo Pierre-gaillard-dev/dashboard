@@ -436,11 +436,7 @@ impl TicketsTab {
     }
 
     fn save_body(&self) {
-        let buffer = self.body_view.buffer();
-        let body = buffer
-            .text(&buffer.start_iter(), &buffer.end_iter(), false)
-            .trim()
-            .to_owned();
+        let body = ui::text_edit::content(&self.body_view);
         self.body_stack.set_visible_child_name("read");
         let unchanged = self
             .selected_ticket()
@@ -452,26 +448,19 @@ impl TicketsTab {
 
     /// Ctrl Entrée enregistre la description, Échap l'annule.
     fn setup_body_view(&self) {
-        let keys = gtk::EventControllerKey::new();
-        keys.connect_key_pressed(glib::clone!(
-            #[weak(rename_to = imp)]
-            self,
-            #[upgrade_or]
-            glib::Propagation::Proceed,
-            move |_, key, _, modifiers| {
-                let enter = matches!(key, gdk::Key::Return | gdk::Key::KP_Enter);
-                if enter && modifiers.contains(gdk::ModifierType::CONTROL_MASK) {
-                    imp.save_body();
-                    return glib::Propagation::Stop;
-                }
-                if key == gdk::Key::Escape {
-                    imp.body_stack.set_visible_child_name("read");
-                    return glib::Propagation::Stop;
-                }
-                glib::Propagation::Proceed
-            }
-        ));
-        self.body_view.add_controller(keys);
+        ui::text_edit::connect_keys(
+            &self.body_view,
+            glib::clone!(
+                #[weak(rename_to = imp)]
+                self,
+                move || imp.save_body()
+            ),
+            glib::clone!(
+                #[weak(rename_to = imp)]
+                self,
+                move || imp.body_stack.set_visible_child_name("read")
+            ),
+        );
     }
 
     /// Une ligne d'un menu du détail : son contenu, puis une coche si c'est

@@ -1,0 +1,57 @@
+/* Un texte qui se modifie sur place : un bouton sans habillage, dont le
+   survol déborde du texte sans le déplacer. Son conteneur doit lui laisser
+   cette marge, sinon le survol est rogné. */
+button.in-place {
+  min-height: 0;
+  margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-8));
+  padding: var(--space-4) var(--space-8);
+  border: none;
+  border-radius: var(--radius-item);
+  background: none;
+  box-shadow: none;
+  font-weight: inherit;
+}
+
+button.in-place:hover {
+  background-color: var(--accent-hover-bg);
+}
+
+/* La zone de texte qui remplace un texte long, puis ses boutons. */
+.in-place-edit {
+  border-spacing: var(--space-10);
+}
+
+.in-place-field {
+  padding: var(--space-10) var(--space-12);
+  border: 1.5px solid var(--control-border);
+  border-radius: var(--radius-item);
+  background-color: var(--field-bg);
+}
+
+.in-place-field:focus-within {
+  border-color: var(--focus-ring);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.in-place-field textview,
+.in-place-field textview text {
+  background: none;
+  line-height: 1.6;
+}
+
+/* Le champ porte déjà son contour de focus. */
+.in-place-field textview:focus:focus-visible {
+  outline: none;
+}
+
+.in-place-actions {
+  border-spacing: var(--space-8);
+}
+
+.in-place-actions button {
+  min-height: 32px;
+}
+
+.in-place-actions .failure {
+  color: var(--danger);
+}

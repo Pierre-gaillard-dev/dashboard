@@ -4,6 +4,7 @@
 mod dot;
 pub mod nav_item;
 mod split;
+pub mod text_edit;
 
 pub use dot::dot;
 pub use split::Split;
