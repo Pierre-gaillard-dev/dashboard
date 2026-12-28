@@ -68,9 +68,22 @@ pub struct ProjectBloc {
 pub struct ProjectText {
     /// Code de la langue : `fr`, `en`.
     pub language: String,
+    /// Le nom du projet et son adresse dans cette langue.
+    pub title: String,
+    pub slug: String,
+    /// Titre de la page pour les moteurs de recherche.
+    pub meta_title: Option<String>,
     pub description: Option<String>,
+}
+
+impl ProjectText {
+    /// La description d'une page de portfolio ne dépasse pas cette longueur.
+    pub const DESCRIPTION_MAX: i32 = 500;
+
     /// Titre et description renseignés : la page est publiable dans cette langue.
-    pub complete: bool,
+    pub fn complete(&self) -> bool {
+        self.meta_title.is_some() && self.description.is_some()
+    }
 }
 
 /// La fiche d'un projet, pour son onglet Infos.

@@ -3,7 +3,14 @@ infos-tab {
   border-spacing: 32px;
 }
 
+/* La marge laisse déborder le survol et le halo de la présentation, que la
+   zone défilante rognerait ; elle est reprise pour garder l'alignement. */
+infos-tab > scrolledwindow {
+  margin: 0 calc(-1 * var(--space-8));
+}
+
 infos-tab .infos-main {
+  padding: 0 var(--space-8);
   border-spacing: 22px;
 }
 
@@ -41,7 +48,8 @@ infos-tab .tabs button.tab {
   min-height: 28px;
 }
 
-infos-tab .description {
+infos-tab .description,
+infos-tab .in-place-field textview {
   font-size: 15px;
   line-height: 1.55;
 }

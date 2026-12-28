@@ -1,5 +1,6 @@
 //! L'onglet Infos d'un projet : sa page de portfolio, ses liens, ses
-//! technologies et sa période. Première version, en lecture seule.
+//! technologies et sa période. Première version : seule la présentation se
+//! modifie, sur place.
 
 mod imp;
 

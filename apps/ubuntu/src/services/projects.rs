@@ -41,9 +41,10 @@ fn info(detail: api::ProjectDetail, stacks: &[api::Stack]) -> ProjectInfo {
             .iter()
             .map(|translation| ProjectText {
                 language: translation.language_code.clone(),
+                title: translation.title.clone(),
+                slug: translation.slug.clone(),
+                meta_title: translation.meta_title.clone(),
                 description: translation.meta_description.clone(),
-                complete: translation.meta_title.is_some()
-                    && translation.meta_description.is_some(),
             })
             .collect(),
         public: detail.is_public,
@@ -226,6 +227,28 @@ impl Projects {
             .call(|client| async move { client.list_stacks().await })
             .await;
         Some(info(heard(detail)?, &heard(stacks)?))
+    }
+
+    /// Change la description d'un projet dans une langue. Vide, elle est
+    /// retirée. L'API remplace la page entière : le reste est renvoyé tel quel.
+    pub async fn set_description(&self, id: &str, text: &ProjectText, description: &str) -> bool {
+        let description = Some(description.trim().to_owned()).filter(|text| !text.is_empty());
+        let mut page = api::ProjectTranslationUpsert::new(text.slug.clone(), text.title.clone());
+        page.meta_title = Some(text.meta_title.clone());
+        page.meta_description = Some(description);
+        let (id, language) = (id.to_owned(), text.language.clone());
+        let answer = self
+            .session()
+            .call(move |client| {
+                let (id, language, page) = (id.clone(), language.clone(), page.clone());
+                async move {
+                    client
+                        .upsert_project_translation(&id, &language, page)
+                        .await
+                }
+            })
+            .await;
+        heard(answer).is_some()
     }
 }
 

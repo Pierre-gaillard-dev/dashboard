@@ -1,6 +1,7 @@
 using Gtk 4.0;
 using Adw 1;
-// Première version, à comparer : la fiche du projet, en lecture seule.
+// Première version, à comparer : la fiche du projet. Seule la présentation
+// se modifie, sur place.
 template $OverkillInfosTab: Box {
   styles [
     "infos",
@@ -62,15 +63,102 @@ template $OverkillInfosTab: Box {
           }
         }
 
-        Label description {
-          xalign: 0;
-          wrap: true;
-          wrap-mode: word_char;
-          selectable: true;
+        // La présentation se modifie sur place, comme la description d'un ticket.
+        Stack description_stack {
+          vhomogeneous: false;
 
-          styles [
-            "description",
-          ]
+          StackPage {
+            name: "read";
+
+            child: Button {
+              tooltip-text: "Modifier la présentation";
+              action-name: "infos.edit-description";
+
+              styles [
+                "in-place",
+              ]
+
+              child: Label description {
+                xalign: 0;
+                wrap: true;
+                wrap-mode: word_char;
+
+                styles [
+                  "description",
+                ]
+              };
+            };
+          }
+
+          StackPage {
+            name: "edit";
+
+            child: Box description_edit {
+              orientation: vertical;
+
+              styles [
+                "in-place-edit",
+              ]
+
+              ScrolledWindow {
+                hscrollbar-policy: never;
+                min-content-height: 132;
+                max-content-height: 320;
+                propagate-natural-height: true;
+
+                styles [
+                  "in-place-field",
+                ]
+
+                child: TextView description_view {
+                  wrap-mode: word_char;
+                  accepts-tab: false;
+
+                  accessibility {
+                    label: "Présentation du projet";
+                  }
+                };
+              }
+
+              Box {
+                styles [
+                  "in-place-actions",
+                ]
+
+                Button {
+                  label: "Enregistrer";
+                  action-name: "infos.save-description";
+
+                  styles [
+                    "btn",
+                    "btn-primary",
+                    "small",
+                  ]
+                }
+
+                Button {
+                  label: "Annuler";
+                  action-name: "infos.cancel-description";
+
+                  styles [
+                    "btn-quiet",
+                    "text",
+                  ]
+                }
+
+                Label description_hint {
+                  xalign: 1;
+                  hexpand: true;
+                  ellipsize: end;
+
+                  styles [
+                    "t-caption",
+                    "muted",
+                  ]
+                }
+              }
+            };
+          }
         }
       }
 
