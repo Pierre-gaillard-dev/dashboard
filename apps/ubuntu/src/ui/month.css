@@ -1,0 +1,71 @@
+/* Un mois de calendrier : titre, flèches, puis une grille de jours. */
+month {
+  border-spacing: var(--space-6);
+}
+
+month .month-head {
+  min-height: 28px;
+  padding-left: var(--space-6);
+  border-spacing: var(--space-2);
+}
+
+month .month-title {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+month .month-head button {
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  -gtk-icon-size: 14px;
+}
+
+month .month-head button.previous image {
+  -gtk-icon-transform: rotate(180deg);
+}
+
+month .weekday {
+  min-height: 26px;
+  color: var(--fg-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+month button.day {
+  min-width: 34px;
+  min-height: 28px;
+  margin: 1px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-label);
+  background: none;
+  box-shadow: none;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+month button.day:hover {
+  background-color: var(--accent-hover-bg);
+}
+
+month button.day.outside,
+month button.day:disabled {
+  color: var(--fg-muted);
+}
+
+month button.day:disabled {
+  opacity: 0.55;
+}
+
+month button.day.today {
+  border-color: var(--accent-text);
+  font-weight: 600;
+}
+
+month button.day.selected {
+  border-color: transparent;
+  background-color: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}

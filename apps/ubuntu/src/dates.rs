@@ -71,6 +71,26 @@ pub fn short(day: NaiveDate, today: NaiveDate) -> String {
     )
 }
 
+/// « 15 décembre 2026 » : l'année est toujours écrite.
+pub fn long_dated(day: NaiveDate) -> String {
+    format!(
+        "{} {} {}",
+        day_number(day),
+        MONTHS[month_index(day)],
+        day.year()
+    )
+}
+
+/// « 15 déc. 2026 » : l'année est toujours écrite.
+pub fn short_dated(day: NaiveDate) -> String {
+    format!(
+        "{} {} {}",
+        day_number(day),
+        SHORT_MONTHS[month_index(day)],
+        day.year()
+    )
+}
+
 /// Le lundi de la semaine d'un jour.
 pub fn monday(day: NaiveDate) -> NaiveDate {
     day - chrono::Days::new(u64::from(day.weekday().num_days_from_monday()))

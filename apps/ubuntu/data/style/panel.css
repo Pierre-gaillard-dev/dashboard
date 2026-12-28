@@ -1,0 +1,31 @@
+/* Panneau flottant : un petit formulaire ouvert sous la valeur qu'il
+   modifie. Il reprend le fond d'un menu. */
+popover.menu.panel > contents {
+  min-width: 280px;
+  padding: var(--space-12);
+}
+
+popover.menu.panel > contents > box {
+  border-spacing: var(--space-12);
+}
+
+/* Un champ et son libellé, puis son erreur. */
+.form-field {
+  border-spacing: var(--space-6);
+}
+
+.form-field > label,
+.form-field > box > label {
+  color: var(--fg-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.form-field entry {
+  min-height: var(--field-height);
+  border-radius: var(--radius-item);
+}
+
+.form-field > label.error {
+  color: var(--danger);
+}
