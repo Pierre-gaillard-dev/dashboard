@@ -71,6 +71,23 @@ pub fn short(day: NaiveDate, today: NaiveDate) -> String {
     )
 }
 
+/// Le lundi de la semaine d'un jour.
+pub fn monday(day: NaiveDate) -> NaiveDate {
+    day - chrono::Days::new(u64::from(day.weekday().num_days_from_monday()))
+}
+
+/// Du premier au dernier jour : « 3 – 12 nov. » dans un même mois,
+/// « 16 nov. – 2 déc. » sinon, et « 24 nov. » pour un jour seul.
+pub fn span(start: Option<NaiveDate>, end: NaiveDate, today: NaiveDate) -> String {
+    match start.filter(|start| *start < end) {
+        None => short(end, today),
+        Some(start) if (start.year(), start.month()) == (end.year(), end.month()) => {
+            format!("{} – {}", start.day(), short(end, today))
+        }
+        Some(start) => format!("{} – {}", short(start, today), short(end, today)),
+    }
+}
+
 /// Le titre d'un mois : « Décembre », ou « Décembre 2025 » pour une autre année.
 pub fn month(day: NaiveDate, today: NaiveDate) -> String {
     let name = MONTHS[month_index(day)];
@@ -96,6 +113,30 @@ mod tests {
         assert_eq!(long(day(2026, 12, 17), today), "17 décembre");
         assert_eq!(short(day(2026, 12, 22), today), "22 déc.");
         assert_eq!(month(day(2026, 11, 3), today), "Novembre");
+    }
+
+    #[test]
+    fn a_span_writes_its_month_once() {
+        let today = day(2026, 12, 28);
+        assert_eq!(
+            span(Some(day(2026, 11, 3)), day(2026, 11, 12), today),
+            "3 – 12 nov."
+        );
+        assert_eq!(
+            span(Some(day(2026, 11, 16)), day(2026, 12, 2), today),
+            "16 nov. – 2 déc."
+        );
+        assert_eq!(
+            span(Some(day(2026, 11, 24)), day(2026, 11, 24), today),
+            "24 nov."
+        );
+        assert_eq!(span(None, day(2026, 12, 1), today), "1er déc.");
+    }
+
+    #[test]
+    fn a_week_starts_on_monday() {
+        assert_eq!(monday(day(2026, 12, 28)), day(2026, 12, 28));
+        assert_eq!(monday(day(2027, 1, 3)), day(2026, 12, 28));
     }
 
     #[test]

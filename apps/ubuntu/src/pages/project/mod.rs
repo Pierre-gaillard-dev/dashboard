@@ -6,6 +6,7 @@ mod imp;
 mod infos;
 mod ticket_row;
 mod tickets;
+mod timeline;
 
 use gtk::glib;
 use gtk::subclass::prelude::*;

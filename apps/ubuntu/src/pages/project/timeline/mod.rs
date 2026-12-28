@@ -1,0 +1,33 @@
+//! La frise des terminés : le travail fini d'un projet, dans le temps
+//! ([projets-et-tickets.md](../../../../docs/projets-et-tickets.md)).
+
+mod imp;
+mod plan;
+mod row;
+
+use gtk::glib;
+use gtk::subclass::prelude::*;
+
+use crate::services::board::Board;
+
+glib::wrapper! {
+    pub struct Timeline(ObjectSubclass<imp::Timeline>)
+        @extends gtk::Box, gtk::Widget,
+        @implements gtk::Accessible, gtk::Buildable, gtk::ConstraintTarget, gtk::Orientable;
+}
+
+impl Timeline {
+    pub fn ensure_type() {
+        <Self as glib::prelude::StaticType>::static_type();
+    }
+
+    /// Branche la frise sur les tickets du projet ouvert.
+    pub fn setup(&self, board: &Board) {
+        self.imp().setup(board);
+    }
+
+    /// Un autre projet : la période en cours, tout replié.
+    pub fn reset(&self) {
+        self.imp().reset();
+    }
+}

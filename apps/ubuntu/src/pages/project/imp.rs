@@ -7,12 +7,15 @@ use gtk::subclass::prelude::*;
 use super::history::HistoryDialog;
 use super::infos::InfosTab;
 use super::tickets::TicketsTab;
+use super::timeline::Timeline;
 use crate::models::Project;
 use crate::services::board::Board;
 use crate::services::projects::Projects;
 
 /// L'onglet sur lequel un projet s'ouvre.
 const DEFAULT_TAB: &str = "tickets";
+/// L'affichage sur lequel l'onglet Tickets s'ouvre.
+const DEFAULT_VIEW: &str = "list";
 
 #[derive(Default, glib::Properties, gtk::CompositeTemplate)]
 #[properties(wrapper_type = super::ProjectPage)]
@@ -24,9 +27,15 @@ pub struct ProjectPage {
     /// L'onglet affiché : `infos`, `tickets` ou `diagrams`.
     #[property(get, set = Self::set_tab)]
     tab: RefCell<String>,
+    /// L'affichage de l'onglet Tickets : `list` ou `timeline`, la frise des
+    /// terminés.
+    #[property(get, set = Self::set_view)]
+    view: RefCell<String>,
 
     #[template_child]
     planet: TemplateChild<gtk::Box>,
+    #[template_child]
+    views: TemplateChild<gtk::Box>,
     #[template_child]
     history_button: TemplateChild<gtk::Button>,
     #[template_child]
@@ -37,6 +46,8 @@ pub struct ProjectPage {
     infos: TemplateChild<InfosTab>,
     #[template_child]
     tickets: TemplateChild<TicketsTab>,
+    #[template_child]
+    timeline: TemplateChild<Timeline>,
 
     board: OnceCell<Board>,
     project: RefCell<Option<Project>>,
@@ -51,9 +62,11 @@ impl ObjectSubclass for ProjectPage {
     fn class_init(klass: &mut Self::Class) {
         InfosTab::ensure_type();
         TicketsTab::ensure_type();
+        Timeline::ensure_type();
         klass.bind_template();
         klass.set_css_name("project-page");
         klass.install_property_action("project.tab", "tab");
+        klass.install_property_action("project.view", "view");
         klass.install_action("project.history", None, |page, _, _| {
             page.imp().show_history();
         });
@@ -68,6 +81,7 @@ impl ObjectSubclass for ProjectPage {
 impl ObjectImpl for ProjectPage {
     fn constructed(&self) {
         self.parent_constructed();
+        self.view.replace(DEFAULT_VIEW.to_owned());
         self.obj().set_tab(DEFAULT_TAB);
     }
 }
@@ -81,6 +95,7 @@ impl ProjectPage {
             .set(board.clone())
             .expect("la page n'est configurée qu'une fois");
         self.tickets.setup(board);
+        self.timeline.setup(board);
         self.infos.setup(projects);
 
         board.connect_changed(glib::clone!(
@@ -94,12 +109,28 @@ impl ProjectPage {
     }
 
     fn set_tab(&self, tab: String) {
-        self.tabs.set_visible_child_name(&tab);
+        self.views.set_visible(tab == "tickets");
         self.history_button.set_visible(tab == "tickets");
         if tab == "infos" {
             self.infos.load();
         }
         self.tab.replace(tab);
+        self.show_tab();
+    }
+
+    fn set_view(&self, view: String) {
+        self.view.replace(view);
+        self.show_tab();
+    }
+
+    /// Affiche l'onglet choisi. Celui des tickets a deux affichages.
+    fn show_tab(&self) {
+        let tab = self.tab.borrow();
+        let shown = match (tab.as_str(), self.view.borrow().as_str()) {
+            ("tickets", "timeline") => "timeline",
+            (tab, _) => tab,
+        };
+        self.tabs.set_visible_child_name(shown);
     }
 
     pub(super) fn open(&self, project: &Project) {
@@ -111,6 +142,7 @@ impl ProjectPage {
             .is_some_and(|shown| shown.id() == project.id());
         if !same {
             self.tickets.reset();
+            self.timeline.reset();
             self.infos.show(project);
             self.project.replace(Some(project.clone()));
         }
@@ -120,6 +152,7 @@ impl ProjectPage {
         }
         self.planet
             .add_css_class(&format!("planet-{}", project.color()));
+        obj.set_view(DEFAULT_VIEW);
         obj.set_tab(DEFAULT_TAB);
 
         // Rouvrir le même projet relit ses tickets.
@@ -129,6 +162,7 @@ impl ProjectPage {
     }
 
     pub(super) fn start_new_ticket(&self) {
+        self.obj().set_view(DEFAULT_VIEW);
         self.obj().set_tab("tickets");
         self.tickets.start_adding();
     }

@@ -947,9 +947,9 @@ pub mod tests {
     use crate::services::session::tests::{MemoryStore, on_main_loop, server, session};
 
     pub const PROJECT: &str = "78844650-e452-4b06-8d9b-e66828be14aa";
-    const TODO: &str = "00000000-0000-4000-8000-000000000001";
+    pub const TODO: &str = "00000000-0000-4000-8000-000000000001";
     const DOING: &str = "00000000-0000-4000-8000-000000000002";
-    const DONE: &str = "00000000-0000-4000-8000-000000000003";
+    pub const DONE: &str = "00000000-0000-4000-8000-000000000003";
     const KANBAN: &str = "00000000-0000-4000-8000-0000000000a1";
     const SERVER: &str = "00000000-0000-4000-8000-0000000000a2";
 

@@ -1,0 +1,106 @@
+using Gtk 4.0;
+
+template $OverkillTimeline: Box {
+  orientation: vertical;
+  // La période : quatre semaines plus tôt, plus tard, ou retour au départ.
+  Box {
+    styles [
+      "period",
+    ]
+
+    Button {
+      icon-name: "ph-caret-right-symbolic";
+      tooltip-text: "Quatre semaines plus tôt";
+      action-name: "timeline.earlier";
+
+      styles [
+        "btn-quiet",
+        "earlier",
+      ]
+    }
+
+    Button {
+      label: "Aujourd'hui";
+      valign: center;
+      tooltip-text: "Revenir à la période en cours";
+      action-name: "timeline.today";
+
+      styles [
+        "now",
+      ]
+    }
+
+    Button {
+      icon-name: "ph-caret-right-symbolic";
+      tooltip-text: "Quatre semaines plus tard";
+      action-name: "timeline.later";
+
+      styles [
+        "btn-quiet",
+      ]
+    }
+  }
+
+  // Les traits des lundis et du jour passent derrière les lignes.
+  Overlay frame {
+    vexpand: true;
+
+    child: $OverkillRail lines {
+      accessible-role: presentation;
+
+      styles [
+        "lines",
+      ]
+    };
+
+    [overlay]
+    Box content {
+      orientation: vertical;
+      // Les mois et les dates restent en place quand les lignes défilent.
+      $OverkillRail months {
+        accessible-role: presentation;
+
+        styles [
+          "months",
+        ]
+      }
+
+      $OverkillRail weeks {
+        accessible-role: presentation;
+
+        styles [
+          "weeks",
+        ]
+      }
+
+      ScrolledWindow {
+        vexpand: true;
+        hscrollbar-policy: never;
+
+        child: Box {
+          orientation: vertical;
+          valign: start;
+
+          Label empty {
+            label: "Aucun ticket terminé sur cette période.";
+            xalign: 0;
+            visible: false;
+
+            styles [
+              "empty",
+              "muted",
+            ]
+          }
+
+          Box rows {
+            orientation: vertical;
+
+            styles [
+              "rows",
+            ]
+          }
+        };
+      }
+    }
+  }
+}

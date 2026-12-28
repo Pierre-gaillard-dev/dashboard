@@ -81,6 +81,42 @@ template $OverkillProjectPage: Box {
       hexpand: true;
     }
 
+    // Les deux affichages de l'onglet Tickets.
+    Box views {
+      valign: center;
+      accessible-role: group;
+
+      accessibility {
+        label: "Affichage";
+      }
+
+      styles [
+        "views",
+      ]
+
+      ToggleButton {
+        icon-name: "ph-list-bullets-symbolic";
+        tooltip-text: "Liste";
+        action-name: "project.view";
+        action-target: "'list'";
+
+        styles [
+          "view",
+        ]
+      }
+
+      ToggleButton {
+        icon-name: "ph-chart-bar-horizontal-symbolic";
+        tooltip-text: "Frise des terminés";
+        action-name: "project.view";
+        action-target: "'timeline'";
+
+        styles [
+          "view",
+        ]
+      }
+    }
+
     Button history_button {
       valign: center;
       tooltip-text: "Tickets terminés et archivés";
@@ -118,6 +154,12 @@ template $OverkillProjectPage: Box {
       name: "tickets";
 
       child: $OverkillTicketsTab tickets {};
+    }
+
+    StackPage {
+      name: "timeline";
+
+      child: $OverkillTimeline timeline {};
     }
 
     StackPage {

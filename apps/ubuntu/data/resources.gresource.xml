@@ -16,6 +16,7 @@
     <file alias="ui/ticket_row.ui">ui/pages/project/ticket_row/ticket_row.ui</file>
     <file alias="ui/history_dialog.ui">ui/pages/project/history/history_dialog.ui</file>
     <file alias="ui/infos_tab.ui">ui/pages/project/infos/infos_tab.ui</file>
+    <file alias="ui/timeline.ui">ui/pages/project/timeline/timeline.ui</file>
     <file>fonts/Inter-Variable.ttf</file>
     <file>fonts/Montserrat-Variable.ttf</file>
     <file>icons/overkill-mark.svg</file>
@@ -24,6 +25,8 @@
     <file>illustrations/systeme-solaire.svg</file>
     <file>illustrations/systeme-solaire-nuit.svg</file>
     <file>icons/scalable/actions/ph-bell-symbolic.svg</file>
+    <file>icons/scalable/actions/ph-list-bullets-symbolic.svg</file>
+    <file>icons/scalable/actions/ph-chart-bar-horizontal-symbolic.svg</file>
     <file>icons/scalable/actions/ph-archive-symbolic.svg</file>
     <file>icons/scalable/actions/ph-arrow-counter-clockwise-symbolic.svg</file>
     <file>icons/scalable/actions/ph-arrow-square-out-symbolic.svg</file>

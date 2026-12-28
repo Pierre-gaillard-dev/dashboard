@@ -1,0 +1,176 @@
+/* La frise des terminés : une barre par ticket fini, sur dix semaines. */
+timeline {
+  border-spacing: var(--space-4);
+}
+
+timeline .period {
+  margin-left: calc(-1 * var(--space-6));
+  border-spacing: var(--space-2);
+}
+
+timeline .period button.btn-quiet {
+  min-width: 30px;
+  min-height: 30px;
+  color: var(--fg-nav);
+  -gtk-icon-size: 14px;
+}
+
+timeline .period button.earlier image {
+  -gtk-icon-transform: rotate(180deg);
+}
+
+timeline .period button.now {
+  min-height: 28px;
+  padding: 0 var(--space-12);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-pill);
+  background: none;
+  box-shadow: none;
+  color: var(--fg);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+timeline .period button.now:hover {
+  background-color: var(--accent-hover-bg);
+}
+
+/* Les repères : le mois au-dessus, le jour de chaque lundi en dessous. */
+timeline rail.months,
+timeline rail.weeks {
+  min-height: 24px;
+}
+
+timeline .month,
+timeline .week {
+  padding-left: 5px;
+}
+
+timeline .month {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+timeline .week {
+  color: var(--fg-muted);
+  font-size: 12px;
+}
+
+timeline .week.today {
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+/* Les traits commencent sous le nom des mois. */
+timeline rail.lines {
+  margin-top: 24px;
+}
+
+timeline .week-line {
+  min-width: 1px;
+  background-color: var(--line);
+}
+
+timeline .today-line {
+  min-width: 2px;
+  border-radius: 2px;
+  background-color: var(--accent);
+}
+
+timeline .rows {
+  border-spacing: var(--space-4);
+}
+
+timeline .empty {
+  padding: var(--space-20) var(--space-10);
+}
+
+/* Une ligne : 40 px pour un ticket, 30 px pour un sous-ticket. */
+timeline-row {
+  min-height: 40px;
+}
+
+timeline-row.sub,
+timeline-row.deep {
+  min-height: 30px;
+}
+
+timeline-row .bar {
+  min-height: 22px;
+  border-radius: 7px;
+  background-color: var(--accent);
+}
+
+/* Les barres des sous-tickets : claires, plus fines à chaque niveau. */
+timeline-row.sub .bar,
+timeline-row.deep .bar {
+  min-height: 12px;
+  border: 1px solid var(--accent-text);
+  border-radius: 5px;
+  background-color: var(--accent-selected);
+}
+
+timeline-row.deep .bar {
+  min-height: 6px;
+}
+
+/* Un ticket sans date de début : un point sur son jour de fin. */
+timeline-row .point {
+  min-width: 8px;
+  min-height: 8px;
+  border: 2px solid var(--accent-text);
+  border-radius: 6px;
+  background-color: var(--accent);
+}
+
+timeline-row.sub .point,
+timeline-row.deep .point {
+  background-color: var(--accent-selected);
+}
+
+/* Le titre et les dates, posés à côté de la barre. */
+timeline-row .title {
+  min-height: 30px;
+  padding: 0 var(--space-8);
+  border: none;
+  border-radius: 8px;
+  background: none;
+  box-shadow: none;
+  color: var(--fg);
+  font-weight: 400;
+}
+
+timeline-row .title,
+timeline-row .title > box {
+  border-spacing: var(--space-6);
+}
+
+timeline-row button.title:hover {
+  background-color: var(--accent-hover-bg);
+}
+
+timeline-row .title image {
+  -gtk-icon-size: 14px;
+}
+
+timeline-row .title .name {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+timeline-row.sub .title .name,
+timeline-row.deep .title .name {
+  font-size: 13px;
+  font-weight: 400;
+}
+
+timeline-row .title .when {
+  opacity: 0.85;
+  font-size: 12px;
+}
+
+/* Posé dans la barre d'un ticket, le titre prend la couleur du texte sur
+   l'accent. */
+timeline-row.top .title.inside {
+  color: var(--on-accent);
+}
