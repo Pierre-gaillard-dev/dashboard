@@ -33,6 +33,7 @@ apps/ubuntu/
 │   ├── ui/                       # Design system, sans métier
 │   │   ├── nav_item/             # Un dossier par widget (voir plus bas)
 │   │   ├── split.rs              # Partage la largeur entre une liste et son détail
+│   │   ├── text_edit.rs          # Zone de texte d'un texte modifié sur place (touches, contenu)
 │   │   └── dot.rs                # Point de couleur (feature d'un ticket)
 │   ├── shell/                    # Barre latérale, en-tête ; plus tard palette Ctrl K, menu du compte
 │   ├── pages/                    # Un dossier par écran : onboarding (bienvenue et connexion), projects (liste),
@@ -231,6 +232,8 @@ Conventions de style :
 - **`:focus-visible` remonte aux parents.** Après une touche du clavier, GTK pose cet état sur l'élément actif et sur tous ses conteneurs. Un style de focus s'écrit donc `:focus:focus-visible`, sinon chaque conteneur a son anneau. Un champ fait exception : le focus est sur son texte, et l'anneau se dessine sur le champ avec `:focus-within` (`data/style/base.css`).
 - **Un menu (`Popover`) est une autre surface.** Il ne peut pas flouter la fenêtre derrière lui (`backdrop-filter` ne voit que sa propre surface) et ne reprend pas la police de la fenêtre. `data/style/menu.css` lui donne un fond opaque et la police de l'app. Une surface flottante en vrai verre doit être dessinée dans la fenêtre, comme le toast ou une `Adw.Dialog`.
 - **L'accent de libadwaita est celui du système.** Il colore la sélection de texte, le curseur et le contour des champs : `data/style/base.css` le remplace par l'accent de l'app.
+- **Un texte modifié sur place déborde de sa place.** Le survol de `button.in-place` et le halo de `.in-place-field` (`data/style/in-place.css`) dépassent du texte : dans une zone défilante, qui rogne son contenu, il faut leur laisser cette marge (voir `infos_tab.css`).
+- **Ne pas modifier un `TextBuffer` dans son signal `changed`.** L'insertion en cours garde un itérateur que la modification invalide (avertissement GTK). Le faire au prochain tour de boucle (`glib::idle_add_local_once`).
 - **Le nom CSS d'un widget GTK n'est pas toujours son nom de classe.** `GtkCenterBox` s'appelle `box` en CSS : en cas de doute, lui donner une classe.
 
 ## À définir

@@ -4,13 +4,13 @@ Les écrans d'un projet dans l'app desktop, selon la [décision 0006](decisions/
 
 > Les images de cette page sont des maquettes. Version interactive sur le [canevas](https://claude.ai/artifact/Wmv3VyLGPRLLebF2PrC7yB#page-projets) (artefact privé). Ce qui est codé, et ce qui s'en écarte, est dans [Dans le code](#dans-le-code).
 
-| Écran              | Maquette                     | Code                                |
-| ------------------ | ---------------------------- | ----------------------------------- |
-| Onglet Tickets     | Validée                      | Branché sur l'API                   |
-| Terminés, archivés | Validée                      | Branché sur l'API                   |
-| Onglet Infos       | Première version, à comparer | Lecture seule                       |
-| Onglet Diagrammes  | Première version, à comparer | État vide : l'API n'a pas de routes |
-| Liste des projets  | Première version, à comparer | Lecture seule                       |
+| Écran              | Maquette                     | Code                                 |
+| ------------------ | ---------------------------- | ------------------------------------ |
+| Onglet Tickets     | Validée                      | Branché sur l'API                    |
+| Terminés, archivés | Validée                      | Branché sur l'API                    |
+| Onglet Infos       | Première version, à comparer | Présentation modifiable, le reste lu |
+| Onglet Diagrammes  | Première version, à comparer | État vide : l'API n'a pas de routes  |
+| Liste des projets  | Première version, à comparer | Lecture seule                        |
 
 ## Navigation
 
@@ -54,6 +54,10 @@ Un ticket se modifie **sur place**, là où chaque valeur est affichée (proposi
 | Description       | Un clic la remplace par une zone de texte. « Enregistrer » ou Ctrl Entrée valide, Échap annule |
 | Priorité, feature | Un menu sous la valeur, avec une coche sur la valeur du ticket. « Aucune » retire la feature   |
 | Statut            | Un clic passe de « À faire » à « En cours », ou l'inverse                                      |
+
+## Onglet Infos
+
+Première version, à comparer. La **présentation** du projet se modifie sur place, avec le geste de la description d'un ticket : un clic la remplace par une zone de texte, « Enregistrer » ou Ctrl Entrée valide, Échap annule. Elle s'écrit dans la langue de l'onglet choisi (FR, EN). Le reste de la fiche est en lecture seule.
 
 ## Terminés et archivés
 
@@ -107,7 +111,8 @@ Ce que le code fait autrement que les maquettes, ou ne fait pas encore :
 - **Description** : affichée et saisie en texte brut, le Markdown n'est pas rendu.
 - **Sous-tickets** : un seul niveau est affiché.
 - **Date d'un ticket archivé** : celle de sa dernière modification, l'API ne date pas l'archivage.
-- **Infos** : rien ne se modifie. « Modifier » n'existe pas et « Visible en ligne » est inactif.
+- **Infos** : seule la présentation se modifie. « Visible en ligne », les liens, les technologies, la période, le contenu de la page et le nom du projet sont en lecture seule : leur modification n'est pas dessinée.
+- **Présentation d'un projet** : c'est la description de sa page de portfolio (`metaDescription`), 500 caractères au plus. La saisie s'arrête à cette longueur. Si l'enregistrement échoue, la zone de texte reste ouverte avec ce qui a été saisi et le dit sous elle. Changer de langue ou de projet abandonne la saisie en cours.
 - **Bouton primaire de l'en-tête** : actif dans l'onglet Tickets seulement, « + Projet » et « + Diagramme » sont inactifs.
 
 Captures avec les données de démonstration de l'API ([development.md](../../api/docs/development.md)) : voir les variables de développement du [README](../README.md#lancer-lapp).
@@ -115,6 +120,8 @@ Captures avec les données de démonstration de l'API ([development.md](../../ap
 ## À définir
 
 - **Infos, Diagrammes et liste des projets** : comparer plusieurs propositions.
+- **Modifier la fiche d'un projet** : « Visible en ligne », liens, technologies, période, contenu de la page, nom du projet. Les liens s'ouvrent déjà au clic, les dates et les technologies demandent un sélecteur.
+- **Texte modifiable sur place** : rien ne le signale avant le survol.
 - **Menus en verre** : garder le fond opaque, ou dessiner les menus dans la fenêtre pour retrouver le flou.
 - **Description en Markdown** : rendu, et aide à la saisie.
 - **Rafraîchissement** : quand relire les tickets d'un projet resté ouvert.
