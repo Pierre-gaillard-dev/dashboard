@@ -126,6 +126,22 @@
         "usage": "Bas du dégradé de la palette et des dialogues."
       },
       {
+        "name": "glass-form-top",
+        "value": {
+          "clair": "rgba(255,255,255,.80)",
+          "nuit": "rgba(38,40,72,.74)"
+        },
+        "usage": "Haut du dégradé des fenêtres où l'on saisit du texte (nouveau projet, contenu d'un bloc) : plus dense que la palette, lisible devant une image. Avec `blur-form`."
+      },
+      {
+        "name": "glass-form-bottom",
+        "value": {
+          "clair": "rgba(255,255,255,.66)",
+          "nuit": "rgba(20,22,46,.70)"
+        },
+        "usage": "Bas du dégradé des fenêtres de saisie."
+      },
+      {
         "name": "glass-border",
         "value": {
           "clair": "rgba(255,255,255,.90)",
@@ -786,6 +802,16 @@
         "name": "blur-float-nuit",
         "value": "blur(14px) saturate(1.6)",
         "usage": "Flou des surfaces flottantes et de la palette, thème nuit spatiale."
+      },
+      {
+        "name": "blur-form",
+        "value": "blur(28px) saturate(1.7)",
+        "usage": "Flou des fenêtres de saisie, thème clair."
+      },
+      {
+        "name": "blur-form-nuit",
+        "value": "blur(28px) saturate(1.6)",
+        "usage": "Flou des fenêtres de saisie, thème nuit spatiale."
       }
     ]
   },
