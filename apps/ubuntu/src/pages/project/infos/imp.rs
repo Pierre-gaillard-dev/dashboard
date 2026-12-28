@@ -351,12 +351,14 @@ impl InfosTab {
         clear(&self.links);
         self.links.append(&link(
             "ph-github-logo-symbolic",
-            "Dépôt GitHub",
+            "Ouvrir le dépôt GitHub",
+            "Aucun dépôt GitHub",
             info.github_url.as_deref(),
         ));
         self.links.append(&link(
             "ph-globe-symbolic",
-            "Site en ligne",
+            "Ouvrir le site",
+            "Aucun lien vers le site",
             info.site_url.as_deref(),
         ));
 
@@ -429,38 +431,35 @@ impl InfosTab {
     }
 }
 
-/// Un lien du projet : il s'ouvre dans le navigateur, ou n'est pas renseigné.
-fn link(icon: &str, label: &str, url: Option<&str>) -> gtk::Widget {
-    let content = gtk::Box::default();
-    content.append(&gtk::Image::from_icon_name(icon));
-    content.append(
-        &gtk::Label::builder()
-            .label(label)
-            .xalign(0.0)
-            .hexpand(true)
-            .build(),
-    );
-    let Some(url) = url else {
-        let none = gtk::Label::new(Some("Non renseigné"));
-        none.add_css_class("t-caption");
-        content.append(&none);
-        content.add_css_class("line");
-        content.add_css_class("none");
-        return content.upcast();
-    };
-
-    content.append(&gtk::Image::from_icon_name("ph-arrow-square-out-symbolic"));
+/// Un lien du projet : un bouton carré, son icône seule, qui l'ouvre. Son
+/// nom est dans l'infobulle et pour les lecteurs d'écran. Sans adresse, un
+/// « + » en pointillés tient sa place : rien n'ajoute encore un lien.
+fn link(icon: &str, open: &str, missing: &str, url: Option<&str>) -> gtk::Button {
     let button = gtk::Button::builder()
-        .child(&content)
-        .tooltip_text(url)
+        .icon_name(if url.is_some() {
+            icon
+        } else {
+            "ph-plus-symbolic"
+        })
+        .tooltip_text(if url.is_some() { open } else { missing })
+        .sensitive(url.is_some())
         .build();
-    button.add_css_class("link");
+    button.add_css_class("link-tile");
+    button.update_property(&[gtk::accessible::Property::Label(if url.is_some() {
+        open
+    } else {
+        missing
+    })]);
+    let Some(url) = url else {
+        button.add_css_class("missing");
+        return button;
+    };
     let url = url.to_owned();
     button.connect_clicked(move |button| {
         let window = button.root().and_downcast::<gtk::Window>();
         gtk::UriLauncher::new(&url).launch(window.as_ref(), gtk::gio::Cancellable::NONE, |_| {});
     });
-    button.upcast()
+    button
 }
 
 #[cfg(test)]

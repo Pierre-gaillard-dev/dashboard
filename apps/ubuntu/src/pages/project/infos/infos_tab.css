@@ -54,18 +54,8 @@ infos-tab .in-place-field textview {
   line-height: 1.55;
 }
 
-infos-tab .description.none,
-infos-tab .line.none {
+infos-tab .description.none {
   color: var(--fg-muted);
-}
-
-infos-tab .line {
-  min-height: 28px;
-  border-spacing: var(--space-10);
-}
-
-infos-tab .line image {
-  -gtk-icon-size: var(--icon-nav);
 }
 
 infos-tab .bloc {
@@ -82,22 +72,37 @@ infos-tab .bloc .name {
   font-weight: 500;
 }
 
-infos-tab button.link {
-  min-height: 28px;
+/* Un lien : un carré de 44 px, son icône seule. */
+infos-tab .links {
+  border-spacing: var(--space-8);
+}
+
+infos-tab button.link-tile {
+  min-width: 42px;
+  min-height: 42px;
   padding: 0;
-  border: none;
-  background: none;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background-color: var(--control-bg);
   box-shadow: none;
   color: var(--fg);
-  font-weight: 400;
+  -gtk-icon-size: 22px;
 }
 
-infos-tab button.link > box {
-  border-spacing: var(--space-10);
+infos-tab button.link-tile:hover {
+  border-color: var(--accent-text);
+  background-color: var(--accent-hover-bg);
 }
 
-infos-tab button.link:hover {
-  color: var(--accent-text);
+/* Un lien manquant. */
+infos-tab button.link-tile.missing,
+infos-tab button.link-tile.missing:disabled {
+  border-style: dashed;
+  border-color: var(--control-border);
+  background: none;
+  color: var(--fg-muted);
+  opacity: 1;
+  -gtk-icon-size: 18px;
 }
 
 infos-tab .stack-chip {
