@@ -1,8 +1,12 @@
 //! L'onglet Infos d'un projet : sa page de portfolio, ses liens, ses
-//! technologies et sa période. Première version : seule la présentation se
-//! modifie, sur place.
+//! technologies et sa période. La fiche se modifie sur place, section par
+//! section.
 
+mod blocs;
 mod imp;
+mod links;
+mod period;
+mod stacks;
 
 use gtk::glib;
 use gtk::subclass::prelude::*;

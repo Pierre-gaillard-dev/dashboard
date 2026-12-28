@@ -4,5 +4,7 @@
 mod project;
 mod ticket;
 
-pub use project::{Project, ProjectBloc, ProjectInfo, ProjectText, color_at};
+pub use project::{
+    BlocText, Change, Project, ProjectBloc, ProjectInfo, ProjectText, Stack, color_at,
+};
 pub use ticket::{Category, Feature, Priority, Ticket, TicketData};

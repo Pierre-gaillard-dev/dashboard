@@ -1,344 +1,870 @@
 using Gtk 4.0;
 using Adw 1;
-// Première version, à comparer : la fiche du projet. Seule la présentation
-// se modifie, sur place.
+// La fiche du projet, qui se modifie sur place, section par section.
 template $OverkillInfosTab: Box {
-  styles [
-    "infos",
-  ]
-
-  ScrolledWindow {
-    hscrollbar-policy: never;
+  Overlay frame {
     hexpand: true;
 
     child: Box {
-      orientation: vertical;
-
       styles [
-        "infos-main",
+        "infos",
       ]
 
-      Overlay cover {
-        overflow: hidden;
+      ScrolledWindow {
+        hscrollbar-policy: never;
+        hexpand: true;
 
-        styles [
-          "project-cover",
-        ]
-
-        child: Box {};
-
-        [overlay]
-        Box cover_planet {
-          halign: end;
-          valign: start;
+        child: Box {
+          orientation: vertical;
 
           styles [
-            "planet",
+            "infos-main",
           ]
-        }
+
+          Overlay cover {
+            overflow: hidden;
+
+            styles [
+              "project-cover",
+            ]
+
+            child: Picture cover_picture {
+              content-fit: cover;
+              can-shrink: true;
+              accessible-role: presentation;
+            };
+
+            [overlay]
+            Box cover_planet {
+              halign: end;
+              valign: start;
+
+              styles [
+                "planet",
+              ]
+            }
+
+            [overlay]
+            MenuButton image_button {
+              halign: start;
+              valign: end;
+
+              styles [
+                "cover-button",
+              ]
+
+              child: Box {
+                Image {
+                  icon-name: "ph-image-symbolic";
+                }
+
+                Label image_label {
+                  label: "Ajouter une image";
+                }
+              };
+
+              popover: Popover image_panel {
+                has-arrow: false;
+                halign: start;
+
+                styles [
+                  "menu",
+                  "panel",
+                ]
+
+                child: Box {
+                  orientation: vertical;
+
+                  Box {
+                    orientation: vertical;
+
+                    styles [
+                      "form-field",
+                    ]
+
+                    Label {
+                      label: "Adresse de l'image";
+                      xalign: 0;
+                    }
+
+                    Entry image_entry {
+                      placeholder-text: "https://…";
+                      input-purpose: url;
+                      max-length: 2048;
+
+                      accessibility {
+                        label: "Adresse de l'image";
+                      }
+                    }
+
+                    Label image_error {
+                      visible: false;
+                      xalign: 0;
+                      wrap: true;
+
+                      styles [
+                        "error",
+                      ]
+                    }
+                  }
+
+                  Box {
+                    styles [
+                      "in-place-actions",
+                    ]
+
+                    Button {
+                      label: "Enregistrer";
+                      action-name: "infos.save-image";
+
+                      styles [
+                        "btn",
+                        "btn-primary",
+                        "small",
+                      ]
+                    }
+
+                    Button {
+                      label: "Annuler";
+                      action-name: "infos.close-panels";
+
+                      styles [
+                        "btn-quiet",
+                        "text",
+                      ]
+                    }
+                  }
+                };
+              };
+            }
+          }
+
+          Box {
+            orientation: vertical;
+
+            styles [
+              "block",
+            ]
+
+            Box {
+              Label {
+                label: "Présentation";
+                xalign: 0;
+                hexpand: true;
+
+                styles [
+                  "block-title",
+                ]
+              }
+
+              Box languages {
+                styles [
+                  "tabs",
+                ]
+              }
+            }
+
+            // La page du portfolio dans une langue : son titre, son texte, son adresse.
+            Stack page_stack {
+              vhomogeneous: false;
+
+              StackPage {
+                name: "read";
+
+                child: Button {
+                  tooltip-text: "Modifier la présentation";
+                  action-name: "infos.edit-page";
+
+                  styles [
+                    "in-place",
+                  ]
+
+                  child: Box {
+                    orientation: vertical;
+
+                    styles [
+                      "page-text",
+                    ]
+
+                    Label meta_title {
+                      xalign: 0;
+                      wrap: true;
+                      wrap-mode: word_char;
+
+                      styles [
+                        "meta-title",
+                      ]
+                    }
+
+                    Label description {
+                      xalign: 0;
+                      wrap: true;
+                      wrap-mode: word_char;
+
+                      styles [
+                        "description",
+                      ]
+                    }
+
+                    Box {
+                      styles [
+                        "address",
+                      ]
+
+                      Label {
+                        label: "Adresse :";
+
+                        styles [
+                          "muted",
+                        ]
+                      }
+
+                      Label slug {
+                        xalign: 0;
+                        ellipsize: end;
+                      }
+                    }
+                  };
+                };
+              }
+
+              StackPage {
+                name: "edit";
+
+                child: Box page_edit {
+                  orientation: vertical;
+
+                  styles [
+                    "in-place-edit",
+                  ]
+
+                  Box {
+                    orientation: vertical;
+
+                    styles [
+                      "form-field",
+                    ]
+
+                    Label {
+                      label: "Titre de la page";
+                      xalign: 0;
+                    }
+
+                    Entry meta_entry {
+                      placeholder-text: "Titre affiché par le portfolio";
+                      max-length: 200;
+
+                      accessibility {
+                        label: "Titre de la page";
+                      }
+                    }
+                  }
+
+                  Box {
+                    orientation: vertical;
+
+                    styles [
+                      "form-field",
+                    ]
+
+                    Box {
+                      Label {
+                        label: "Présentation";
+                        xalign: 0;
+                        hexpand: true;
+                      }
+
+                      Label description_count {}
+                    }
+
+                    ScrolledWindow {
+                      hscrollbar-policy: never;
+                      min-content-height: 110;
+                      max-content-height: 320;
+                      propagate-natural-height: true;
+
+                      styles [
+                        "in-place-field",
+                      ]
+
+                      child: TextView description_view {
+                        wrap-mode: word_char;
+                        accepts-tab: false;
+
+                        accessibility {
+                          label: "Présentation du projet";
+                        }
+                      };
+                    }
+                  }
+
+                  Box {
+                    orientation: vertical;
+
+                    styles [
+                      "form-field",
+                    ]
+
+                    Label {
+                      label: "Adresse de la page";
+                      xalign: 0;
+                    }
+
+                    Entry slug_entry {
+                      placeholder-text: "mon-projet";
+                      max-length: 120;
+
+                      accessibility {
+                        label: "Adresse de la page";
+                      }
+                    }
+
+                    Label slug_error {
+                      visible: false;
+                      xalign: 0;
+                      wrap: true;
+
+                      styles [
+                        "error",
+                      ]
+                    }
+                  }
+
+                  Box {
+                    styles [
+                      "in-place-actions",
+                    ]
+
+                    Button {
+                      label: "Enregistrer";
+                      action-name: "infos.save-page";
+
+                      styles [
+                        "btn",
+                        "btn-primary",
+                        "small",
+                      ]
+                    }
+
+                    Button {
+                      label: "Annuler";
+                      action-name: "infos.cancel-page";
+
+                      styles [
+                        "btn-quiet",
+                        "text",
+                      ]
+                    }
+
+                    Label page_hint {
+                      xalign: 1;
+                      hexpand: true;
+                      ellipsize: end;
+
+                      styles [
+                        "t-caption",
+                        "muted",
+                      ]
+                    }
+                  }
+                };
+              }
+            }
+          }
+
+          Box blocs_block {
+            orientation: vertical;
+
+            styles [
+              "block",
+            ]
+
+            Label {
+              label: "Contenu de la page";
+              xalign: 0;
+
+              styles [
+                "block-title",
+              ]
+            }
+
+            Box blocs {
+              orientation: vertical;
+            }
+          }
+        };
       }
 
       Box {
         orientation: vertical;
+        width-request: 300;
+        // Sans ça, ses libellés extensibles lui feraient prendre la place du contenu.
+        hexpand: false;
 
         styles [
-          "block",
+          "infos-aside",
         ]
 
         Box {
+          orientation: vertical;
+
+          styles [
+            "block",
+          ]
+
           Label {
-            label: "Présentation";
+            label: "Portfolio";
             xalign: 0;
-            hexpand: true;
 
             styles [
               "block-title",
             ]
           }
 
-          Box languages {
+          Box {
             styles [
-              "tabs",
+              "line",
+            ]
+
+            Label {
+              label: "Visible en ligne";
+              xalign: 0;
+              hexpand: true;
+            }
+
+            Switch public {
+              valign: center;
+
+              accessibility {
+                label: "Visible en ligne";
+              }
+            }
+          }
+
+          Box {
+            styles [
+              "line",
+            ]
+
+            Label {
+              label: "Mis en avant";
+              xalign: 0;
+              hexpand: true;
+            }
+
+            Switch featured {
+              valign: center;
+
+              accessibility {
+                label: "Mis en avant";
+              }
+            }
+          }
+
+          Label completeness {
+            xalign: 0;
+            wrap: true;
+
+            styles [
+              "t-caption",
+              "muted",
             ]
           }
         }
 
-        // La présentation se modifie sur place, comme la description d'un ticket.
-        Stack description_stack {
-          vhomogeneous: false;
-
-          StackPage {
-            name: "read";
-
-            child: Button {
-              tooltip-text: "Modifier la présentation";
-              action-name: "infos.edit-description";
-
-              styles [
-                "in-place",
-              ]
-
-              child: Label description {
-                xalign: 0;
-                wrap: true;
-                wrap-mode: word_char;
-
-                styles [
-                  "description",
-                ]
-              };
-            };
-          }
-
-          StackPage {
-            name: "edit";
-
-            child: Box description_edit {
-              orientation: vertical;
-
-              styles [
-                "in-place-edit",
-              ]
-
-              ScrolledWindow {
-                hscrollbar-policy: never;
-                min-content-height: 132;
-                max-content-height: 320;
-                propagate-natural-height: true;
-
-                styles [
-                  "in-place-field",
-                ]
-
-                child: TextView description_view {
-                  wrap-mode: word_char;
-                  accepts-tab: false;
-
-                  accessibility {
-                    label: "Présentation du projet";
-                  }
-                };
-              }
-
-              Box {
-                styles [
-                  "in-place-actions",
-                ]
-
-                Button {
-                  label: "Enregistrer";
-                  action-name: "infos.save-description";
-
-                  styles [
-                    "btn",
-                    "btn-primary",
-                    "small",
-                  ]
-                }
-
-                Button {
-                  label: "Annuler";
-                  action-name: "infos.cancel-description";
-
-                  styles [
-                    "btn-quiet",
-                    "text",
-                  ]
-                }
-
-                Label description_hint {
-                  xalign: 1;
-                  hexpand: true;
-                  ellipsize: end;
-
-                  styles [
-                    "t-caption",
-                    "muted",
-                  ]
-                }
-              }
-            };
-          }
-        }
-      }
-
-      Box blocs_block {
-        orientation: vertical;
-
-        styles [
-          "block",
-        ]
-
-        Label {
-          label: "Contenu de la page";
-          xalign: 0;
+        Box {
+          orientation: vertical;
 
           styles [
-            "block-title",
+            "block",
           ]
+
+          Box {
+            Label {
+              label: "Liens";
+              xalign: 0;
+              hexpand: true;
+
+              styles [
+                "block-title",
+              ]
+            }
+
+            MenuButton links_button {
+              icon-name: "ph-pencil-simple-symbolic";
+              tooltip-text: "Modifier les liens";
+
+              styles [
+                "btn-quiet",
+                "pencil",
+              ]
+
+              popover: Popover links_panel {
+                has-arrow: false;
+                halign: end;
+
+                styles [
+                  "menu",
+                  "panel",
+                ]
+
+                child: Box {
+                  orientation: vertical;
+
+                  Box {
+                    orientation: vertical;
+
+                    styles [
+                      "form-field",
+                    ]
+
+                    Label {
+                      label: "Dépôt GitHub";
+                      xalign: 0;
+                    }
+
+                    Entry github_entry {
+                      placeholder-text: "https://github.com/…";
+                      input-purpose: url;
+                      max-length: 2048;
+
+                      accessibility {
+                        label: "Dépôt GitHub";
+                      }
+                    }
+
+                    Label github_error {
+                      visible: false;
+                      xalign: 0;
+                      wrap: true;
+
+                      styles [
+                        "error",
+                      ]
+                    }
+                  }
+
+                  Box {
+                    orientation: vertical;
+
+                    styles [
+                      "form-field",
+                    ]
+
+                    Label {
+                      label: "Site en ligne";
+                      xalign: 0;
+                    }
+
+                    Entry site_entry {
+                      placeholder-text: "https://…";
+                      input-purpose: url;
+                      max-length: 2048;
+
+                      accessibility {
+                        label: "Site en ligne";
+                      }
+                    }
+
+                    Label site_error {
+                      visible: false;
+                      xalign: 0;
+                      wrap: true;
+
+                      styles [
+                        "error",
+                      ]
+                    }
+                  }
+
+                  Box {
+                    styles [
+                      "in-place-actions",
+                    ]
+
+                    Button {
+                      label: "Enregistrer";
+                      action-name: "infos.save-links";
+
+                      styles [
+                        "btn",
+                        "btn-primary",
+                        "small",
+                      ]
+                    }
+
+                    Button {
+                      label: "Annuler";
+                      action-name: "infos.close-panels";
+
+                      styles [
+                        "btn-quiet",
+                        "text",
+                      ]
+                    }
+                  }
+                };
+              };
+            }
+          }
+
+          Box links {
+            styles [
+              "links",
+            ]
+          }
         }
 
-        Box blocs {
+        Box {
           orientation: vertical;
+
+          styles [
+            "block",
+          ]
+
+          Box {
+            Label {
+              label: "Technologies";
+              xalign: 0;
+              hexpand: true;
+
+              styles [
+                "block-title",
+              ]
+            }
+
+            MenuButton stacks_button {
+              icon-name: "ph-pencil-simple-symbolic";
+              tooltip-text: "Choisir les technologies";
+
+              styles [
+                "btn-quiet",
+                "pencil",
+              ]
+
+              popover: Popover stacks_panel {
+                has-arrow: false;
+                halign: end;
+
+                styles [
+                  "menu",
+                  "panel",
+                  "picker",
+                ]
+
+                child: Box {
+                  orientation: vertical;
+
+                  Entry stack_search {
+                    placeholder-text: "Chercher ou créer";
+                    primary-icon-name: "ph-magnifying-glass-symbolic";
+                    max-length: 100;
+
+                    accessibility {
+                      label: "Chercher ou créer une technologie";
+                    }
+                  }
+
+                  ScrolledWindow {
+                    hscrollbar-policy: never;
+                    max-content-height: 232;
+                    propagate-natural-height: true;
+
+                    child: Box stack_rows {
+                      orientation: vertical;
+                      accessible-role: list;
+
+                      accessibility {
+                        label: "Technologies";
+                      }
+                    };
+                  }
+                };
+              };
+            }
+          }
+
+          Adw.WrapBox stacks {
+            child-spacing: 6;
+            line-spacing: 6;
+            // Sans ça, toutes les étiquettes sur une ligne élargiraient la colonne.
+            natural-line-length: 300;
+          }
+        }
+
+        Box {
+          orientation: vertical;
+
+          styles [
+            "block",
+          ]
+
+          Box {
+            Label {
+              label: "Période";
+              xalign: 0;
+              hexpand: true;
+
+              styles [
+                "block-title",
+              ]
+            }
+
+            MenuButton period_button {
+              icon-name: "ph-pencil-simple-symbolic";
+              tooltip-text: "Modifier la période";
+
+              styles [
+                "btn-quiet",
+                "pencil",
+              ]
+
+              popover: Popover period_panel {
+                has-arrow: false;
+                halign: end;
+
+                styles [
+                  "menu",
+                  "panel",
+                ]
+
+                child: Box {
+                  orientation: vertical;
+
+                  Box {
+                    homogeneous: true;
+
+                    styles [
+                      "period-fields",
+                    ]
+
+                    Box {
+                      orientation: vertical;
+
+                      styles [
+                        "form-field",
+                      ]
+
+                      Label {
+                        label: "Début";
+                        xalign: 0;
+                      }
+
+                      ToggleButton start_field {
+                        active: true;
+
+                        styles [
+                          "date-field",
+                        ]
+
+                        child: Box {
+                          Label start_value {
+                            xalign: 0;
+                            hexpand: true;
+                          }
+
+                          Image {
+                            icon-name: "ph-calendar-blank-symbolic";
+                          }
+                        };
+
+                        accessibility {
+                          label: "Début";
+                        }
+                      }
+                    }
+
+                    Box {
+                      orientation: vertical;
+
+                      styles [
+                        "form-field",
+                      ]
+
+                      Label {
+                        label: "Fin";
+                        xalign: 0;
+                      }
+
+                      ToggleButton end_field {
+                        group: start_field;
+
+                        styles [
+                          "date-field",
+                        ]
+
+                        child: Box {
+                          Label end_value {
+                            xalign: 0;
+                            hexpand: true;
+                          }
+
+                          Image {
+                            icon-name: "ph-calendar-blank-symbolic";
+                          }
+                        };
+
+                        accessibility {
+                          label: "Fin";
+                        }
+                      }
+                    }
+                  }
+
+                  $OverkillMonth month {}
+
+                  Button ongoing {
+                    label: "Projet en cours, sans fin";
+                    visible: false;
+                    action-name: "infos.ongoing";
+
+                    styles [
+                      "btn-quiet",
+                      "text",
+                    ]
+                  }
+                };
+              };
+            }
+          }
+
+          Box {
+            styles [
+              "line",
+            ]
+
+            Label {
+              label: "Début";
+              xalign: 0;
+              hexpand: true;
+
+              styles [
+                "muted",
+              ]
+            }
+
+            Label started {}
+          }
+
+          Box {
+            styles [
+              "line",
+            ]
+
+            Label {
+              label: "Fin";
+              xalign: 0;
+              hexpand: true;
+
+              styles [
+                "muted",
+              ]
+            }
+
+            Label ended {}
+          }
         }
       }
     };
-  }
-
-  Box {
-    orientation: vertical;
-    width-request: 300;
-    // Sans ça, ses libellés extensibles lui feraient prendre la place du contenu.
-    hexpand: false;
-
-    styles [
-      "infos-aside",
-    ]
-
-    Box {
-      orientation: vertical;
-
-      styles [
-        "block",
-      ]
-
-      Label {
-        label: "Portfolio";
-        xalign: 0;
-
-        styles [
-          "block-title",
-        ]
-      }
-
-      Box {
-        styles [
-          "line",
-        ]
-
-        Label {
-          label: "Visible en ligne";
-          xalign: 0;
-          hexpand: true;
-        }
-
-        Switch public {
-          valign: center;
-          sensitive: false;
-
-          accessibility {
-            label: "Visible en ligne";
-          }
-        }
-      }
-
-      Label completeness {
-        xalign: 0;
-        wrap: true;
-
-        styles [
-          "t-caption",
-          "muted",
-        ]
-      }
-    }
-
-    Box {
-      orientation: vertical;
-
-      styles [
-        "block",
-      ]
-
-      Label {
-        label: "Liens";
-        xalign: 0;
-
-        styles [
-          "block-title",
-        ]
-      }
-
-      Box links {
-        styles [
-          "links",
-        ]
-      }
-    }
-
-    Box stacks_block {
-      orientation: vertical;
-
-      styles [
-        "block",
-      ]
-
-      Label {
-        label: "Technologies";
-        xalign: 0;
-
-        styles [
-          "block-title",
-        ]
-      }
-
-      Adw.WrapBox stacks {
-        child-spacing: 6;
-        line-spacing: 6;
-      }
-    }
-
-    Box {
-      orientation: vertical;
-
-      styles [
-        "block",
-      ]
-
-      Label {
-        label: "Période";
-        xalign: 0;
-
-        styles [
-          "block-title",
-        ]
-      }
-
-      Box {
-        styles [
-          "line",
-        ]
-
-        Label {
-          label: "Début";
-          xalign: 0;
-          hexpand: true;
-
-          styles [
-            "muted",
-          ]
-        }
-
-        Label started {}
-      }
-
-      Box {
-        styles [
-          "line",
-        ]
-
-        Label {
-          label: "Fin";
-          xalign: 0;
-          hexpand: true;
-
-          styles [
-            "muted",
-          ]
-        }
-
-        Label ended {}
-      }
-    }
   }
 }

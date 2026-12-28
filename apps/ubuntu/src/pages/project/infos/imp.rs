@@ -1,63 +1,146 @@
 use std::cell::{Cell, OnceCell, RefCell};
+use std::collections::VecDeque;
 
 use gtk::prelude::*;
 use gtk::subclass::prelude::*;
-use gtk::{gio, glib};
+use gtk::{gdk, gio, glib};
 
-use crate::dates;
-use crate::models::{Project, ProjectInfo, ProjectText};
-use crate::services::projects::Projects;
+use crate::models::{Change, Project, ProjectBloc, ProjectInfo, ProjectText};
+use crate::services::projects::{Projects, SaveError, valid_slug, web_address};
 use crate::ui;
 
-/// Ce que la zone de texte de la présentation rappelle sous elle.
+/// Ce que la saisie de la présentation rappelle sous elle.
 const HINT: &str = "Ctrl Entrée enregistre, Échap annule";
-const FAILURE: &str = "L'enregistrement n'a pas abouti";
+pub(super) const FAILURE: &str = "L'enregistrement n'a pas abouti";
+pub(super) const INCOMPLETE_ADDRESS: &str = "Adresse incomplète : elle commence par https://";
+const INVALID_SLUG: &str = "Minuscules, chiffres et tirets seulement";
+const TAKEN_SLUG: &str = "Cette adresse est déjà prise";
+const STILL_PUBLIC: &str = "Visible en ligne, le projet garde une langue complète";
+
+/// Un enregistrement qui attend son tour.
+pub(super) enum Job {
+    Change(Change),
+    /// Pose un bloc à un rang de la page.
+    MoveBloc {
+        bloc: String,
+        to: usize,
+    },
+}
 
 #[derive(Default, gtk::CompositeTemplate)]
 #[template(resource = "/dev/overkill/Dashboard/ui/infos_tab.ui")]
 pub struct InfosTab {
     #[template_child]
+    frame: TemplateChild<gtk::Overlay>,
+    #[template_child]
     cover: TemplateChild<gtk::Overlay>,
+    #[template_child]
+    cover_picture: TemplateChild<gtk::Picture>,
     #[template_child]
     cover_planet: TemplateChild<gtk::Box>,
     #[template_child]
+    image_label: TemplateChild<gtk::Label>,
+    #[template_child]
+    pub(super) image_panel: TemplateChild<gtk::Popover>,
+    #[template_child]
+    pub(super) image_entry: TemplateChild<gtk::Entry>,
+    #[template_child]
+    pub(super) image_error: TemplateChild<gtk::Label>,
+    #[template_child]
     languages: TemplateChild<gtk::Box>,
     #[template_child]
-    description_stack: TemplateChild<gtk::Stack>,
+    page_stack: TemplateChild<gtk::Stack>,
+    #[template_child]
+    meta_title: TemplateChild<gtk::Label>,
     #[template_child]
     description: TemplateChild<gtk::Label>,
     #[template_child]
-    description_edit: TemplateChild<gtk::Box>,
+    slug: TemplateChild<gtk::Label>,
+    #[template_child]
+    page_edit: TemplateChild<gtk::Box>,
+    #[template_child]
+    meta_entry: TemplateChild<gtk::Entry>,
+    #[template_child]
+    description_count: TemplateChild<gtk::Label>,
     #[template_child]
     description_view: TemplateChild<gtk::TextView>,
     #[template_child]
-    description_hint: TemplateChild<gtk::Label>,
+    slug_entry: TemplateChild<gtk::Entry>,
     #[template_child]
-    blocs_block: TemplateChild<gtk::Box>,
+    slug_error: TemplateChild<gtk::Label>,
     #[template_child]
-    blocs: TemplateChild<gtk::Box>,
+    page_hint: TemplateChild<gtk::Label>,
+    #[template_child]
+    pub(super) blocs_block: TemplateChild<gtk::Box>,
+    #[template_child]
+    pub(super) blocs: TemplateChild<gtk::Box>,
     #[template_child]
     public: TemplateChild<gtk::Switch>,
     #[template_child]
+    featured: TemplateChild<gtk::Switch>,
+    #[template_child]
     completeness: TemplateChild<gtk::Label>,
     #[template_child]
-    links: TemplateChild<gtk::Box>,
+    pub(super) links_button: TemplateChild<gtk::MenuButton>,
     #[template_child]
-    stacks_block: TemplateChild<gtk::Box>,
+    pub(super) links_panel: TemplateChild<gtk::Popover>,
     #[template_child]
-    stacks: TemplateChild<adw::WrapBox>,
+    pub(super) github_entry: TemplateChild<gtk::Entry>,
     #[template_child]
-    started: TemplateChild<gtk::Label>,
+    pub(super) github_error: TemplateChild<gtk::Label>,
     #[template_child]
-    ended: TemplateChild<gtk::Label>,
+    pub(super) site_entry: TemplateChild<gtk::Entry>,
+    #[template_child]
+    pub(super) site_error: TemplateChild<gtk::Label>,
+    #[template_child]
+    pub(super) links: TemplateChild<gtk::Box>,
+    #[template_child]
+    pub(super) stacks_panel: TemplateChild<gtk::Popover>,
+    #[template_child]
+    pub(super) stack_search: TemplateChild<gtk::Entry>,
+    #[template_child]
+    pub(super) stack_rows: TemplateChild<gtk::Box>,
+    #[template_child]
+    pub(super) stacks: TemplateChild<adw::WrapBox>,
+    #[template_child]
+    pub(super) period_panel: TemplateChild<gtk::Popover>,
+    #[template_child]
+    pub(super) start_field: TemplateChild<gtk::ToggleButton>,
+    #[template_child]
+    pub(super) start_value: TemplateChild<gtk::Label>,
+    #[template_child]
+    pub(super) end_field: TemplateChild<gtk::ToggleButton>,
+    #[template_child]
+    pub(super) end_value: TemplateChild<gtk::Label>,
+    #[template_child]
+    pub(super) month: TemplateChild<ui::Month>,
+    #[template_child]
+    pub(super) ongoing: TemplateChild<gtk::Button>,
+    #[template_child]
+    pub(super) started: TemplateChild<gtk::Label>,
+    #[template_child]
+    pub(super) ended: TemplateChild<gtk::Label>,
 
-    projects: OnceCell<Projects>,
-    project: RefCell<Option<String>>,
+    pub(super) projects: OnceCell<Projects>,
+    pub(super) project: RefCell<Option<String>>,
     /// La fiche du projet affiché a été lue.
     loaded: Cell<bool>,
     /// La fiche affichée, et la langue de la présentation montrée.
-    info: RefCell<ProjectInfo>,
+    pub(super) info: RefCell<ProjectInfo>,
     language: RefCell<Option<String>>,
+    /// Le code pose des valeurs : leurs signaux ne doivent rien enregistrer.
+    pub(super) filling: Cell<bool>,
+    /// Les choix à enregistrer, avec leur projet. Ils partent un par un,
+    /// dans l'ordre : deux appels lancés ensemble pourraient se croiser.
+    queue: RefCell<VecDeque<(String, Job)>>,
+    saving: Cell<bool>,
+    /// L'adresse de l'image affichée, ou en cours de chargement.
+    picture: RefCell<Option<String>>,
+    pub(super) toast: ui::Toast,
+    /// Le bloc supprimé qu'« Annuler » recrée, et son rang.
+    pub(super) removed: RefCell<Option<(ProjectBloc, usize)>>,
+    /// Le jour tenu pour aujourd'hui, dans un test.
+    pub(super) today: Cell<Option<chrono::NaiveDate>>,
 }
 
 #[glib::object_subclass]
@@ -67,6 +150,7 @@ impl ObjectSubclass for InfosTab {
     type ParentType = gtk::Box;
 
     fn class_init(klass: &mut Self::Class) {
+        ui::Month::ensure_type();
         klass.bind_template();
         klass.set_css_name("infos-tab");
     }
@@ -88,9 +172,11 @@ fn language_name(code: &str) -> &str {
     }
 }
 
-/// « Français complet · anglais à compléter ».
-fn completeness(texts: &[ProjectText]) -> String {
-    let mut text = texts
+/// « Français complet · anglais à compléter ». Sans langue complète, la
+/// phrase dit pourquoi le projet ne peut pas être rendu visible.
+fn completeness(info: &ProjectInfo) -> String {
+    let mut text = info
+        .texts
         .iter()
         .map(|text| {
             let state = if text.complete() {
@@ -105,12 +191,24 @@ fn completeness(texts: &[ProjectText]) -> String {
     if let Some(first) = text.chars().next() {
         text.replace_range(..first.len_utf8(), &first.to_uppercase().to_string());
     }
+    if !text.is_empty() && !info.publishable() {
+        text.push_str(". Il faut une langue complète pour publier.");
+    }
     text
 }
 
-fn clear(container: &gtk::Box) {
+pub(super) fn clear(container: &gtk::Box) {
     while let Some(child) = container.first_child() {
         container.remove(&child);
+    }
+}
+
+/// Affiche ou efface l'erreur écrite sous un champ.
+pub(super) fn tell(error: &gtk::Label, text: Option<&str>) {
+    error.set_label(text.unwrap_or_default());
+    error.set_visible(text.is_some());
+    if let Some(text) = text {
+        error.announce(text, gtk::AccessibleAnnouncementPriority::Medium);
     }
 }
 
@@ -119,8 +217,19 @@ impl InfosTab {
         self.projects
             .set(projects.clone())
             .expect("l'onglet n'est configuré qu'une fois");
+        self.frame.add_overlay(self.toast.widget());
+        self.toast.connect_undo(glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
+            move || imp.restore_bloc()
+        ));
         self.install_actions();
-        self.setup_description_view();
+        self.setup_page_edit();
+        self.setup_portfolio();
+        self.setup_image();
+        self.setup_links();
+        self.setup_stacks();
+        self.setup_period();
     }
 
     fn install_actions(&self) {
@@ -134,13 +243,90 @@ impl InfosTab {
             ));
             actions.add_action(&action);
         };
-        plain("edit-description", Self::edit_description);
-        plain("save-description", Self::save_description);
-        plain("cancel-description", Self::close_description);
+        plain("edit-page", Self::edit_page);
+        plain("save-page", Self::save_page);
+        plain("cancel-page", Self::close_page);
+        plain("save-image", Self::save_image);
+        plain("save-links", Self::save_links);
+        plain("close-panels", Self::close_panels);
+        plain("ongoing", Self::set_ongoing);
         self.obj().insert_action_group("infos", Some(&actions));
     }
 
-    /* ───────────── Présentation modifiée sur place ───────────── */
+    pub(super) fn today(&self) -> chrono::NaiveDate {
+        self.today.get().unwrap_or_else(crate::dates::today)
+    }
+
+    /// Le service et le projet affiché.
+    pub(super) fn target(&self) -> Option<(Projects, String)> {
+        Some((self.projects.get()?.clone(), self.project.borrow().clone()?))
+    }
+
+    /// Le projet `id` est encore celui affiché : un autre a pu s'ouvrir
+    /// pendant un appel.
+    pub(super) fn shows(&self, id: &str) -> bool {
+        self.project.borrow().as_deref() == Some(id)
+    }
+
+    pub(super) fn close_panels(&self) {
+        self.image_panel.popdown();
+        self.links_panel.popdown();
+        self.stacks_panel.popdown();
+        self.period_panel.popdown();
+    }
+
+    /// Applique un choix tout de suite : la fiche le montre, puis l'API
+    /// l'enregistre. Un refus le dit et relit la fiche.
+    pub(super) fn apply(&self, change: Change) {
+        let mut info = self.info.borrow().clone();
+        change.show(&mut info);
+        self.fill(&info);
+        self.enqueue(Job::Change(change));
+    }
+
+    /// Enregistre `job` après ceux qui attendent déjà.
+    pub(super) fn enqueue(&self, job: Job) {
+        let Some((projects, id)) = self.target() else {
+            return;
+        };
+        self.queue.borrow_mut().push_back((id, job));
+        if self.saving.replace(true) {
+            return;
+        }
+        glib::spawn_future_local(glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
+            async move {
+                loop {
+                    let next = imp.queue.borrow_mut().pop_front();
+                    let Some((id, job)) = next else {
+                        break;
+                    };
+                    let saved = match job {
+                        Job::Change(change) => projects.change(&id, change).await,
+                        Job::MoveBloc { bloc, to } => projects.move_bloc(&bloc, to).await,
+                    };
+                    if !saved {
+                        // Ce qui suivait partait d'un état que l'API n'a pas.
+                        imp.queue.borrow_mut().clear();
+                        if imp.shows(&id) {
+                            imp.toast.show(FAILURE, false, false);
+                            imp.reload();
+                        }
+                    }
+                }
+                imp.saving.set(false);
+            }
+        ));
+    }
+
+    /// Relit la fiche du projet.
+    pub(super) fn reload(&self) {
+        self.loaded.set(false);
+        self.load();
+    }
+
+    /* ───────────── Page du portfolio modifiée sur place ───────────── */
 
     /// La page de portfolio dans la langue montrée.
     fn shown_text(&self) -> Option<ProjectText> {
@@ -152,100 +338,150 @@ impl InfosTab {
             .cloned()
     }
 
-    fn edit_description(&self) {
+    fn edit_page(&self) {
         let Some(text) = self.shown_text() else {
             return;
         };
+        self.meta_entry
+            .set_text(text.meta_title.as_deref().unwrap_or_default());
         self.description_view
             .buffer()
             .set_text(text.description.as_deref().unwrap_or_default());
-        self.show_hint(false);
-        self.description_stack.set_visible_child_name("edit");
-        self.description_view.grab_focus();
+        self.slug_entry.set_text(&text.slug);
+        tell(&self.slug_error, None);
+        self.show_hint(None);
+        self.page_stack.set_visible_child_name("edit");
+        self.meta_entry.grab_focus();
     }
 
-    fn close_description(&self) {
-        self.description_stack.set_visible_child_name("read");
+    fn close_page(&self) {
+        self.page_stack.set_visible_child_name("read");
     }
 
-    fn show_hint(&self, failed: bool) {
-        self.description_hint
-            .set_label(if failed { FAILURE } else { HINT });
-        if failed {
-            self.description_hint.add_css_class("failure");
-            self.description_hint.remove_css_class("muted");
-            self.description_hint
-                .announce(FAILURE, gtk::AccessibleAnnouncementPriority::Medium);
+    /// Rappelle les touches sous la saisie, ou dit ce qui n'a pas abouti.
+    fn show_hint(&self, failure: Option<&str>) {
+        self.page_hint.set_label(failure.unwrap_or(HINT));
+        if let Some(failure) = failure {
+            self.page_hint.add_css_class("failure");
+            self.page_hint.remove_css_class("muted");
+            self.page_hint
+                .announce(failure, gtk::AccessibleAnnouncementPriority::Medium);
         } else {
-            self.description_hint.remove_css_class("failure");
-            self.description_hint.add_css_class("muted");
+            self.page_hint.remove_css_class("failure");
+            self.page_hint.add_css_class("muted");
         }
     }
 
-    /// Enregistre la présentation dans la langue montrée. Un échec laisse la
-    /// zone de texte ouverte : rien de ce qui a été saisi n'est perdu.
-    fn save_description(&self) {
-        let (Some(projects), Some(id), Some(text)) = (
-            self.projects.get().cloned(),
-            self.project.borrow().clone(),
-            self.shown_text(),
-        ) else {
+    /// Enregistre la page dans la langue montrée. Un refus laisse la saisie
+    /// ouverte : rien de ce qui a été écrit n'est perdu.
+    fn save_page(&self) {
+        let (Some((projects, id)), Some(text)) = (self.target(), self.shown_text()) else {
             return;
         };
-        let description = ui::text_edit::content(&self.description_view);
-        if text.description.as_deref().unwrap_or_default() == description {
-            self.close_description();
+        let filled = |text: String| Some(text.trim().to_owned()).filter(|text| !text.is_empty());
+        let edited = ProjectText {
+            meta_title: filled(self.meta_entry.text().into()),
+            description: filled(ui::text_edit::content(&self.description_view)),
+            slug: self.slug_entry.text().trim().to_owned(),
+            ..text.clone()
+        };
+        if !valid_slug(&edited.slug) {
+            tell(&self.slug_error, Some(INVALID_SLUG));
+            self.slug_entry.grab_focus();
             return;
         }
-        self.description_edit.set_sensitive(false);
+        if edited == text {
+            self.close_page();
+            return;
+        }
+        // L'API refuserait : un projet visible garde une langue complète.
+        let mut info = self.info.borrow().clone();
+        if let Some(page) = info
+            .texts
+            .iter_mut()
+            .find(|page| page.language == edited.language)
+        {
+            *page = edited.clone();
+        }
+        if info.public && !info.publishable() {
+            self.show_hint(Some(STILL_PUBLIC));
+            return;
+        }
+        self.page_edit.set_sensitive(false);
         glib::spawn_future_local(glib::clone!(
             #[weak(rename_to = imp)]
             self,
             async move {
-                let saved = projects.set_description(&id, &text, &description).await;
-                imp.description_edit.set_sensitive(true);
-                // Un autre projet a pu s'ouvrir pendant l'enregistrement.
-                if imp.project.borrow().as_deref() != Some(id.as_str()) {
+                let saved = projects.set_page(&id, &edited).await;
+                imp.page_edit.set_sensitive(true);
+                if !imp.shows(&id) {
                     return;
                 }
-                if !saved {
-                    imp.show_hint(true);
-                    imp.description_view.grab_focus();
-                    return;
+                match saved {
+                    Ok(()) => {
+                        // La page est montrée tout de suite, puis la fiche relue.
+                        imp.close_page();
+                        imp.fill(&info);
+                        imp.reload();
+                    }
+                    Err(SaveError::Taken) => {
+                        tell(&imp.slug_error, Some(TAKEN_SLUG));
+                        imp.slug_entry.grab_focus();
+                    }
+                    Err(_) => {
+                        imp.show_hint(Some(FAILURE));
+                        imp.description_view.grab_focus();
+                    }
                 }
-                // Le nouveau texte est montré tout de suite, puis la fiche relue.
-                let mut info = imp.info.borrow().clone();
-                if let Some(page) = info
-                    .texts
-                    .iter_mut()
-                    .find(|page| page.language == text.language)
-                {
-                    page.description = Some(description).filter(|text| !text.is_empty());
-                }
-                imp.close_description();
-                imp.fill(&info);
-                imp.loaded.set(false);
-                imp.load();
             }
         ));
     }
 
-    /// Ctrl Entrée enregistre, Échap annule. La saisie s'arrête à la longueur
-    /// que l'API accepte, et efface le rappel d'un échec.
-    fn setup_description_view(&self) {
+    /// Entrée enregistre depuis un champ d'une ligne, Ctrl Entrée depuis la
+    /// présentation, Échap annule. La présentation s'arrête à la longueur
+    /// que l'API accepte, et reprendre la saisie efface un refus.
+    fn setup_page_edit(&self) {
         ui::text_edit::connect_keys(
             &self.description_view,
             glib::clone!(
                 #[weak(rename_to = imp)]
                 self,
-                move || imp.save_description()
+                move || imp.save_page()
             ),
             glib::clone!(
                 #[weak(rename_to = imp)]
                 self,
-                move || imp.close_description()
+                move || imp.close_page()
             ),
         );
+        for entry in [&*self.meta_entry, &*self.slug_entry] {
+            entry.connect_activate(glib::clone!(
+                #[weak(rename_to = imp)]
+                self,
+                move |_| imp.save_page()
+            ));
+            entry.connect_changed(glib::clone!(
+                #[weak(rename_to = imp)]
+                self,
+                move |_| imp.forget_refusal()
+            ));
+        }
+        let keys = gtk::EventControllerKey::new();
+        keys.connect_key_pressed(glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
+            #[upgrade_or]
+            glib::Propagation::Proceed,
+            move |_, key, _, _| {
+                if key == gdk::Key::Escape {
+                    imp.close_page();
+                    return glib::Propagation::Stop;
+                }
+                glib::Propagation::Proceed
+            }
+        ));
+        self.page_edit.add_controller(keys);
+
         self.description_view.buffer().connect_changed(glib::clone!(
             #[weak(rename_to = imp)]
             self,
@@ -259,18 +495,156 @@ impl InfosTab {
                         buffer.delete(&mut from, &mut buffer.end_iter());
                     });
                 }
-                if imp.description_hint.has_css_class("failure") {
-                    imp.show_hint(false);
+                let written = buffer.char_count().min(ProjectText::DESCRIPTION_MAX);
+                imp.description_count
+                    .set_label(&format!("{written} / {}", ProjectText::DESCRIPTION_MAX));
+                imp.forget_refusal();
+            }
+        ));
+    }
+
+    fn forget_refusal(&self) {
+        if self.page_hint.has_css_class("failure") {
+            self.show_hint(None);
+        }
+        if self.slug_error.is_visible() {
+            tell(&self.slug_error, None);
+        }
+    }
+
+    /* ───────────── Portfolio : deux interrupteurs ───────────── */
+
+    fn setup_portfolio(&self) {
+        self.public.connect_active_notify(glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
+            move |switch| {
+                if !imp.filling.get() {
+                    imp.apply(Change::Public(switch.is_active()));
+                }
+            }
+        ));
+        self.featured.connect_active_notify(glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
+            move |switch| {
+                if !imp.filling.get() {
+                    imp.apply(Change::Featured(switch.is_active()));
                 }
             }
         ));
     }
 
+    /* ───────────── Image principale ───────────── */
+
+    fn setup_image(&self) {
+        self.image_panel.connect_show(glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
+            move |_| {
+                let address = imp.info.borrow().cover_url.clone().unwrap_or_default();
+                imp.image_entry.set_text(&address);
+                tell(&imp.image_error, None);
+                imp.image_entry.grab_focus();
+            }
+        ));
+        self.image_entry.connect_activate(glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
+            move |_| imp.save_image()
+        ));
+        self.image_entry.connect_changed(glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
+            move |_| tell(&imp.image_error, None)
+        ));
+    }
+
+    /// Enregistre l'adresse de l'image. Une adresse refusée garde le
+    /// panneau ouvert, avec ce qui a été saisi.
+    fn save_image(&self) {
+        let Some((projects, id)) = self.target() else {
+            return;
+        };
+        let Ok(address) = web_address(&self.image_entry.text()) else {
+            tell(&self.image_error, Some(INCOMPLETE_ADDRESS));
+            return;
+        };
+        let change = Change::Cover(address);
+        let mut info = self.info.borrow().clone();
+        change.show(&mut info);
+        if info == *self.info.borrow() {
+            self.image_panel.popdown();
+            return;
+        }
+        self.image_entry.set_sensitive(false);
+        glib::spawn_future_local(glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
+            async move {
+                let saved = projects.change(&id, change).await;
+                imp.image_entry.set_sensitive(true);
+                if !imp.shows(&id) {
+                    return;
+                }
+                if saved {
+                    imp.image_panel.popdown();
+                    imp.fill(&info);
+                } else {
+                    tell(&imp.image_error, Some(FAILURE));
+                    imp.image_entry.grab_focus();
+                }
+            }
+        ));
+    }
+
+    /// Montre l'image du projet à la place de sa planète. Tant qu'elle n'est
+    /// pas lue, ou si son adresse ne répond pas, la planète reste.
+    fn fill_cover(&self, info: &ProjectInfo) {
+        self.image_label.set_label(if info.cover_url.is_some() {
+            "Changer l'image"
+        } else {
+            "Ajouter une image"
+        });
+        if *self.picture.borrow() == info.cover_url {
+            return;
+        }
+        self.picture.replace(info.cover_url.clone());
+        self.cover_picture.set_paintable(gdk::Paintable::NONE);
+        self.cover_planet.set_visible(true);
+        let (Some(projects), Some(address)) =
+            (self.projects.get().cloned(), info.cover_url.clone())
+        else {
+            return;
+        };
+        glib::spawn_future_local(glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
+            async move {
+                let bytes = projects.picture(&address).await;
+                // Une autre image a pu être choisie pendant le chargement.
+                if imp.picture.borrow().as_deref() != Some(address.as_str()) {
+                    return;
+                }
+                if let Some(texture) = bytes.and_then(|bytes| gdk::Texture::from_bytes(&bytes).ok())
+                {
+                    imp.cover_picture.set_paintable(Some(&texture));
+                    imp.cover_planet.set_visible(false);
+                }
+            }
+        ));
+    }
+
+    /* ───────────── Affichage de la fiche ───────────── */
+
     pub(super) fn show(&self, project: &Project) {
         self.project.replace(Some(project.id()));
         self.loaded.set(false);
         self.language.replace(None);
-        self.close_description();
+        self.removed.replace(None);
+        self.toast.hide();
+        self.close_page();
+        self.close_panels();
         for color in ["blue", "copper", "teal"] {
             self.cover.remove_css_class(&format!("cover-{color}"));
             self.cover_planet
@@ -284,21 +658,18 @@ impl InfosTab {
     }
 
     pub(super) fn load(&self) {
-        let (Some(projects), Some(id)) = (self.projects.get(), self.project.borrow().clone())
-        else {
+        let Some((projects, id)) = self.target() else {
             return;
         };
         if self.loaded.replace(true) {
             return;
         }
-        let projects = projects.clone();
         glib::spawn_future_local(glib::clone!(
             #[weak(rename_to = imp)]
             self,
             async move {
                 let info = projects.info(&id).await;
-                // Un autre projet a pu s'ouvrir pendant la lecture.
-                if imp.project.borrow().as_deref() != Some(id.as_str()) {
+                if !imp.shows(&id) {
                     return;
                 }
                 match info {
@@ -309,80 +680,34 @@ impl InfosTab {
         ));
     }
 
-    fn fill(&self, info: &ProjectInfo) {
+    pub(super) fn fill(&self, info: &ProjectInfo) {
         // Le français d'abord : c'est la langue par défaut.
         let mut texts = info.texts.clone();
         texts.sort_by_key(|text| text.language != "fr");
-        self.info.replace(ProjectInfo {
-            texts: texts.clone(),
+        let info = ProjectInfo {
+            texts,
             ..info.clone()
-        });
-        self.fill_texts(&texts);
-        self.public.set_active(info.public);
-        self.completeness.set_label(&completeness(&texts));
-
-        clear(&self.blocs);
-        for bloc in &info.blocs {
-            let (icon, kind) = match bloc.kind.as_str() {
-                "video" => ("ph-play-symbolic", "Vidéo"),
-                "demo" => ("ph-globe-symbolic", "Démo"),
-                "carousel" => ("ph-image-symbolic", "Images"),
-                _ => ("ph-text-align-left-symbolic", "Texte"),
-            };
-            let name = gtk::Label::builder()
-                .label(&bloc.title)
-                .xalign(0.0)
-                .hexpand(true)
-                .ellipsize(gtk::pango::EllipsizeMode::End)
-                .build();
-            name.add_css_class("name");
-            let kind = gtk::Label::new(Some(kind));
-            kind.add_css_class("t-caption");
-            kind.add_css_class("muted");
-            let row = gtk::Box::default();
-            row.add_css_class("bloc");
-            row.append(&gtk::Image::from_icon_name(icon));
-            row.append(&name);
-            row.append(&kind);
-            self.blocs.append(&row);
-        }
-        self.blocs_block.set_visible(!info.blocs.is_empty());
-
-        clear(&self.links);
-        self.links.append(&link(
-            "ph-github-logo-symbolic",
-            "Ouvrir le dépôt GitHub",
-            "Aucun dépôt GitHub",
-            info.github_url.as_deref(),
-        ));
-        self.links.append(&link(
-            "ph-globe-symbolic",
-            "Ouvrir le site",
-            "Aucun lien vers le site",
-            info.site_url.as_deref(),
-        ));
-
-        while let Some(chip) = self.stacks.first_child() {
-            self.stacks.remove(&chip);
-        }
-        for stack in &info.stacks {
-            let chip = gtk::Label::new(Some(stack));
-            chip.add_css_class("stack-chip");
-            self.stacks.append(&chip);
-        }
-        self.stacks_block.set_visible(!info.stacks.is_empty());
-
-        let today = dates::today();
-        let day = |day: Option<chrono::NaiveDate>, none: &str| {
-            day.map(|day| dates::long(day, today))
-                .unwrap_or_else(|| none.to_owned())
         };
-        self.started.set_label(&day(info.started, "Non renseigné"));
-        self.ended.set_label(&day(info.ended, "En cours"));
+        self.info.replace(info.clone());
+
+        self.filling.set(true);
+        self.fill_cover(&info);
+        self.fill_texts(&info.texts);
+        self.public.set_active(info.public);
+        // Un projet ne devient visible qu'avec une langue complète.
+        self.public.set_sensitive(info.public || info.publishable());
+        self.featured.set_active(info.featured);
+        self.featured.set_sensitive(!info.texts.is_empty());
+        self.completeness.set_label(&completeness(&info));
+        self.fill_blocs(&info);
+        self.fill_links(&info);
+        self.fill_stacks(&info);
+        self.fill_period(&info);
+        self.filling.set(false);
     }
 
-    /// Un onglet par langue, qui montre la présentation dans cette langue.
-    /// La langue déjà montrée le reste quand la fiche est relue.
+    /// Un onglet par langue, qui montre la page dans cette langue. La langue
+    /// déjà montrée le reste quand la fiche est relue.
     fn fill_texts(&self, texts: &[ProjectText]) {
         clear(&self.languages);
         let kept = self.language.borrow().clone();
@@ -405,7 +730,7 @@ impl InfosTab {
                 move |tab| {
                     if tab.is_active() {
                         // Une autre langue : la saisie en cours est abandonnée.
-                        imp.close_description();
+                        imp.close_page();
                         imp.show_language(Some(&language));
                     }
                 }
@@ -418,56 +743,37 @@ impl InfosTab {
 
     fn show_language(&self, language: Option<&str>) {
         self.language.replace(language.map(str::to_owned));
-        match self.shown_text().and_then(|text| text.description) {
-            Some(description) => {
-                self.description.set_label(&description);
-                self.description.remove_css_class("none");
+        let text = self.shown_text();
+        let written = |label: &gtk::Label, text: Option<String>, none: &str| {
+            label.set_label(text.as_deref().unwrap_or(none));
+            if text.is_some() {
+                label.remove_css_class("none");
+            } else {
+                label.add_css_class("none");
             }
-            None => {
-                self.description.set_label("Pas encore de description.");
-                self.description.add_css_class("none");
-            }
-        }
+        };
+        written(
+            &self.meta_title,
+            text.as_ref().and_then(|text| text.meta_title.clone()),
+            "Ajouter un titre de page",
+        );
+        written(
+            &self.description,
+            text.as_ref().and_then(|text| text.description.clone()),
+            "Ajouter une présentation",
+        );
+        self.slug
+            .set_label(text.as_ref().map(|text| text.slug.as_str()).unwrap_or(""));
     }
-}
-
-/// Un lien du projet : un bouton carré, son icône seule, qui l'ouvre. Son
-/// nom est dans l'infobulle et pour les lecteurs d'écran. Sans adresse, un
-/// « + » en pointillés tient sa place : rien n'ajoute encore un lien.
-fn link(icon: &str, open: &str, missing: &str, url: Option<&str>) -> gtk::Button {
-    let button = gtk::Button::builder()
-        .icon_name(if url.is_some() {
-            icon
-        } else {
-            "ph-plus-symbolic"
-        })
-        .tooltip_text(if url.is_some() { open } else { missing })
-        .sensitive(url.is_some())
-        .build();
-    button.add_css_class("link-tile");
-    button.update_property(&[gtk::accessible::Property::Label(if url.is_some() {
-        open
-    } else {
-        missing
-    })]);
-    let Some(url) = url else {
-        button.add_css_class("missing");
-        return button;
-    };
-    let url = url.to_owned();
-    button.connect_clicked(move |button| {
-        let window = button.root().and_downcast::<gtk::Window>();
-        gtk::UriLauncher::new(&url).launch(window.as_ref(), gtk::gio::Cancellable::NONE, |_| {});
-    });
-    button
 }
 
 #[cfg(test)]
 mod tests {
     use std::time::Duration;
 
+    use chrono::NaiveDate;
     use serde_json::{Value, json};
-    use wiremock::matchers::{method, path};
+    use wiremock::matchers::{method, path, path_regex};
     use wiremock::{Mock, MockServer, ResponseTemplate};
 
     use super::*;
@@ -475,8 +781,28 @@ mod tests {
     use crate::services::session::tests::{MemoryStore, on_gtk_loop, prepare, server, session};
 
     const FRENCH: &str = "Un tableau de bord.";
+    const RUST: &str = "00000000-0000-4000-8000-0000000000b1";
+    const HONO: &str = "00000000-0000-4000-8000-0000000000b2";
+    const ZIG: &str = "00000000-0000-4000-8000-0000000000b3";
 
-    /// Un projet dont seule la page française a une présentation. L'API rend
+    fn bloc(n: u32, kind: &str, title: &str) -> Value {
+        json!({
+            "id": format!("00000000-0000-4000-8000-0000000000c{n}"),
+            "projectId": PROJECT,
+            "kind": kind,
+            "position": n,
+            "integrationUrl": (kind != "text").then_some("https://exemple.fr/video"),
+            "translations": [{ "languageCode": "fr", "title": title, "content": "Contenu." }],
+            "createdAt": "2026-01-01T00:00:00.000Z",
+            "updatedAt": "2026-01-01T00:00:00.000Z",
+        })
+    }
+
+    fn bloc_id(n: u32) -> String {
+        format!("00000000-0000-4000-8000-0000000000c{n}")
+    }
+
+    /// Un projet dont seule la page française est complète. L'API rend
     /// l'anglais en premier : l'onglet montre quand même le français.
     fn project(french: &str) -> Value {
         json!({
@@ -487,26 +813,33 @@ mod tests {
             "isPublic": false,
             "isFeatured": false,
             "position": 0,
-            "startDate": null,
+            "startDate": "2026-11-02",
             "endDate": null,
-            "stackIds": [],
+            "stackIds": [RUST],
             "translations": [
                 { "languageCode": "en", "slug": "overkill", "title": "Overkill", "metaTitle": null, "metaDescription": null },
                 { "languageCode": "fr", "slug": "overkill", "title": "Overkill", "metaTitle": "Overkill, le tableau de bord", "metaDescription": french },
             ],
             "createdAt": "2026-01-01T00:00:00.000Z",
             "updatedAt": "2026-01-01T00:00:00.000Z",
-            "blocs": [],
+            "blocs": [bloc(0, "text", "Pourquoi"), bloc(1, "video", "Visite"), bloc(2, "text", "Architecture")],
         })
     }
 
+    fn stack(id: &str, title: &str) -> Value {
+        json!({ "id": id, "title": title, "slug": title.to_lowercase(), "color": "#CE7B4A" })
+    }
+
     /// Un faux serveur qui rend le projet, puis `after` une fois la fiche lue
-    /// une première fois.
-    async fn project_server(after: &str) -> MockServer {
+    /// une première fois. Il accepte chaque appel de `accepted`.
+    async fn project_server(after: Value, accepted: &[(&str, &str)]) -> MockServer {
         let api = server().await;
         Mock::given(method("GET"))
             .and(path("/v1/stacks"))
-            .respond_with(ResponseTemplate::new(200).set_body_json(json!([])))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .set_body_json(json!([stack(RUST, "Rust"), stack(HONO, "Hono")])),
+            )
             .mount(&api)
             .await;
         Mock::given(method("GET"))
@@ -517,21 +850,34 @@ mod tests {
             .await;
         Mock::given(method("GET"))
             .and(path(format!("/v1/projects/{PROJECT}")))
-            .respond_with(ResponseTemplate::new(200).set_body_json(project(after)))
+            .respond_with(ResponseTemplate::new(200).set_body_json(after))
             .mount(&api)
             .await;
+        for (verb, route) in accepted {
+            let answer = match (*verb, *route) {
+                ("DELETE", _) => ResponseTemplate::new(204),
+                ("POST", "/v1/stacks") => {
+                    ResponseTemplate::new(201).set_body_json(stack(ZIG, "Zig"))
+                }
+                ("POST", route) if route.ends_with("/blocs") => {
+                    ResponseTemplate::new(201).set_body_json(bloc(9, "text", "Pourquoi"))
+                }
+                ("POST", _) => {
+                    ResponseTemplate::new(200).set_body_json(bloc(2, "text", "Architecture"))
+                }
+                _ => ResponseTemplate::new(200).set_body_json(project(FRENCH)),
+            };
+            Mock::given(method(*verb))
+                .and(path_regex(format!("^{route}$")))
+                .respond_with(answer)
+                .mount(&api)
+                .await;
+        }
         api
     }
 
-    async fn accept_saves(api: &MockServer, language: &str) {
-        Mock::given(method("PUT"))
-            .and(path(format!(
-                "/v1/projects/{PROJECT}/translations/{language}"
-            )))
-            .respond_with(ResponseTemplate::new(200).set_body_json(project(FRENCH)))
-            .mount(api)
-            .await;
-    }
+    const PAGES: &str = "/v1/projects/[^/]+/translations/[a-z]+";
+    const SHEET: &str = "/v1/projects/[^/]+";
 
     /// Laisse tourner la boucle jusqu'à ce que `done` soit vrai.
     async fn until(done: impl AsyncFn() -> bool) {
@@ -550,6 +896,7 @@ mod tests {
         let session = session(api.uri(), MemoryStore::holding("renouv-1"), None);
         session.restore().await;
         let tab: super::super::InfosTab = glib::Object::new();
+        tab.imp().today.set(NaiveDate::from_ymd_opt(2026, 12, 28));
         tab.setup(&Projects::new(&session));
         tab.show(&Project::new(PROJECT, "Overkill", "blue"));
         tab.load();
@@ -557,15 +904,17 @@ mod tests {
         tab
     }
 
-    /// Les pages enregistrées : la langue, puis le corps envoyé.
-    async fn saves(api: &MockServer) -> Vec<(String, Value)> {
+    /// Ce que l'app a envoyé avec ce verbe : le chemin, puis le corps.
+    async fn sent(api: &MockServer, verb: &str) -> Vec<(String, Value)> {
         let requests = api.received_requests().await.unwrap_or_default();
         requests
             .iter()
-            .filter(|request| request.method.as_str() == "PUT")
-            .filter_map(|request| {
-                let language = request.url.path().rsplit('/').next()?.to_owned();
-                Some((language, request.body_json().ok()?))
+            .filter(|request| request.method.as_str() == verb)
+            .filter(|request| request.url.path().starts_with("/v1/"))
+            .filter(|request| !request.url.path().starts_with("/v1/auth"))
+            .map(|request| {
+                let path = request.url.path().trim_start_matches("/v1").to_owned();
+                (path, request.body_json().unwrap_or(Value::Null))
             })
             .collect()
     }
@@ -575,48 +924,73 @@ mod tests {
     }
 
     fn page(tab: &super::super::InfosTab) -> Option<glib::GString> {
-        tab.imp().description_stack.visible_child_name()
+        tab.imp().page_stack.visible_child_name()
+    }
+
+    fn day(month: u32, day: u32) -> NaiveDate {
+        NaiveDate::from_ymd_opt(2026, month, day).unwrap()
+    }
+
+    /// Les enfants d'un conteneur, par leur nom de widget.
+    fn names(container: &gtk::Box) -> Vec<String> {
+        let mut names = Vec::new();
+        let mut child = container.first_child();
+        while let Some(widget) = child {
+            child = widget.next_sibling();
+            names.push(widget.widget_name().to_string());
+        }
+        names
     }
 
     #[gtk::test]
-    fn the_presentation_is_saved_with_the_rest_of_its_page() {
-        let api = prepare(async {
-            let api = project_server("Un tableau de bord personnel.").await;
-            accept_saves(&api, "fr").await;
-            api
-        });
+    fn the_page_is_saved_whole_in_its_language() {
+        // La fiche relue après l'enregistrement.
+        let mut saved = project("Un tableau de bord personnel.");
+        saved["translations"][1]["metaTitle"] = Value::Null;
+        saved["translations"][1]["slug"] = json!("dashboard-overkill");
+        let api = prepare(project_server(saved, &[("PUT", PAGES)]));
         on_gtk_loop(async {
             let tab = tab(&api).await;
             let imp = tab.imp();
             assert_eq!(page(&tab).as_deref(), Some("read"));
+            assert_eq!(imp.meta_title.label(), "Overkill, le tableau de bord");
+            assert_eq!(imp.slug.label(), "overkill");
 
-            act(&tab, "infos.edit-description");
+            act(&tab, "infos.edit-page");
             assert_eq!(page(&tab).as_deref(), Some("edit"));
+            assert_eq!(imp.meta_entry.text(), "Overkill, le tableau de bord");
             assert_eq!(ui::text_edit::content(&imp.description_view), FRENCH);
+            assert_eq!(imp.description_count.label(), "19 / 500");
 
-            // Un texte inchangé n'est pas envoyé, un texte annulé non plus.
-            act(&tab, "infos.save-description");
+            // Une page inchangée n'est pas envoyée, une page annulée non plus.
+            act(&tab, "infos.save-page");
             assert_eq!(page(&tab).as_deref(), Some("read"));
-            act(&tab, "infos.edit-description");
+            act(&tab, "infos.edit-page");
             imp.description_view.buffer().set_text("Abandonné.");
-            act(&tab, "infos.cancel-description");
+            act(&tab, "infos.cancel-page");
             assert_eq!(imp.description.label(), FRENCH);
+            assert!(sent(&api, "PUT").await.is_empty());
 
-            act(&tab, "infos.edit-description");
+            act(&tab, "infos.edit-page");
+            imp.meta_entry.set_text("  ");
             imp.description_view
                 .buffer()
                 .set_text(" Un tableau de bord personnel.\n");
-            act(&tab, "infos.save-description");
+            imp.slug_entry.set_text("dashboard-overkill");
+            imp.slug_entry.emit_activate();
             until(async || page(&tab).as_deref() == Some("read")).await;
+            assert_eq!(imp.meta_title.label(), "Ajouter un titre de page");
+            assert!(imp.meta_title.has_css_class("none"));
             assert_eq!(imp.description.label(), "Un tableau de bord personnel.");
+            assert_eq!(imp.slug.label(), "dashboard-overkill");
             assert_eq!(
-                saves(&api).await,
+                sent(&api, "PUT").await,
                 [(
-                    "fr".to_owned(),
+                    format!("/projects/{PROJECT}/translations/fr"),
                     json!({
-                        "slug": "overkill",
+                        "slug": "dashboard-overkill",
                         "title": "Overkill",
-                        "metaTitle": "Overkill, le tableau de bord",
+                        "metaTitle": null,
                         "metaDescription": "Un tableau de bord personnel.",
                     })
                 )]
@@ -625,40 +999,72 @@ mod tests {
     }
 
     #[gtk::test]
-    fn a_failed_save_keeps_what_was_typed() {
+    fn a_refused_page_keeps_what_was_typed() {
         // Aucune route n'accepte l'enregistrement.
-        let api = prepare(project_server(FRENCH));
+        let api = prepare(project_server(project(FRENCH), &[]));
         on_gtk_loop(async {
             let tab = tab(&api).await;
             let imp = tab.imp();
 
-            act(&tab, "infos.edit-description");
-            assert_eq!(imp.description_hint.label(), HINT);
+            // Une adresse mal écrite ne part pas.
+            act(&tab, "infos.edit-page");
+            imp.slug_entry.set_text("Mon Projet");
+            act(&tab, "infos.save-page");
+            assert_eq!(imp.slug_error.label(), INVALID_SLUG);
+            assert!(imp.slug_error.is_visible());
+            assert!(sent(&api, "PUT").await.is_empty());
+            imp.slug_entry.set_text("overkill");
+            assert!(!imp.slug_error.is_visible());
+
+            assert_eq!(imp.page_hint.label(), HINT);
             imp.description_view.buffer().set_text("Refusé.");
-            act(&tab, "infos.save-description");
-            until(async || imp.description_hint.label() == FAILURE).await;
+            act(&tab, "infos.save-page");
+            until(async || imp.page_hint.label() == FAILURE).await;
             assert_eq!(page(&tab).as_deref(), Some("edit"));
             assert_eq!(ui::text_edit::content(&imp.description_view), "Refusé.");
 
             // Reprendre la saisie efface le rappel de l'échec.
             imp.description_view.buffer().set_text("Refusé encore.");
-            assert_eq!(imp.description_hint.label(), HINT);
+            assert_eq!(imp.page_hint.label(), HINT);
         });
     }
 
     #[gtk::test]
-    fn each_language_has_its_own_presentation() {
-        let api = prepare(async {
-            let api = project_server(FRENCH).await;
-            accept_saves(&api, "en").await;
-            api
+    fn a_taken_address_is_told_under_its_field() {
+        let api =
+            prepare(async {
+                let api = project_server(project(FRENCH), &[]).await;
+                Mock::given(method("PUT"))
+                    .and(path_regex(PAGES))
+                    .respond_with(ResponseTemplate::new(409).set_body_json(
+                        json!({ "error": { "code": "SLUG_TAKEN", "message": "Pris" } }),
+                    ))
+                    .mount(&api)
+                    .await;
+                api
+            });
+        on_gtk_loop(async {
+            let tab = tab(&api).await;
+            let imp = tab.imp();
+            act(&tab, "infos.edit-page");
+            imp.slug_entry.set_text("portfolio");
+            act(&tab, "infos.save-page");
+            until(async || imp.slug_error.is_visible()).await;
+            assert_eq!(imp.slug_error.label(), TAKEN_SLUG);
+            assert_eq!(page(&tab).as_deref(), Some("edit"));
+            assert_eq!(imp.slug_entry.text(), "portfolio");
         });
+    }
+
+    #[gtk::test]
+    fn each_language_has_its_own_page() {
+        let api = prepare(project_server(project(FRENCH), &[("PUT", PAGES)]));
         on_gtk_loop(async {
             let tab = tab(&api).await;
             let imp = tab.imp();
 
             // Changer de langue abandonne la saisie en cours.
-            act(&tab, "infos.edit-description");
+            act(&tab, "infos.edit-page");
             let english = imp
                 .languages
                 .last_child()
@@ -666,20 +1072,21 @@ mod tests {
                 .expect("l'anglais est le second onglet");
             english.set_active(true);
             assert_eq!(page(&tab).as_deref(), Some("read"));
-            assert_eq!(imp.description.label(), "Pas encore de description.");
+            assert_eq!(imp.description.label(), "Ajouter une présentation");
 
             // La saisie s'arrête à la longueur que l'API accepte.
-            act(&tab, "infos.edit-description");
+            act(&tab, "infos.edit-page");
             imp.description_view.buffer().set_text(&"é".repeat(600));
             until(async || imp.description_view.buffer().char_count() == 500).await;
+            assert_eq!(imp.description_count.label(), "500 / 500");
 
             imp.description_view.buffer().set_text("A dashboard.");
-            act(&tab, "infos.save-description");
-            until(async || !saves(&api).await.is_empty()).await;
+            act(&tab, "infos.save-page");
+            until(async || !sent(&api, "PUT").await.is_empty()).await;
             assert_eq!(
-                saves(&api).await,
+                sent(&api, "PUT").await,
                 [(
-                    "en".to_owned(),
+                    format!("/projects/{PROJECT}/translations/en"),
                     json!({
                         "slug": "overkill",
                         "title": "Overkill",
@@ -687,6 +1094,339 @@ mod tests {
                         "metaDescription": "A dashboard.",
                     })
                 )]
+            );
+        });
+    }
+
+    #[gtk::test]
+    fn a_choice_is_saved_at_once() {
+        let api = prepare(project_server(project(FRENCH), &[("PATCH", SHEET)]));
+        on_gtk_loop(async {
+            let tab = tab(&api).await;
+            let imp = tab.imp();
+            assert_eq!(
+                imp.completeness.label(),
+                "Français complet · anglais à compléter"
+            );
+            assert!(imp.public.is_sensitive());
+
+            imp.featured.set_active(true);
+            imp.public.set_active(true);
+            until(async || sent(&api, "PATCH").await.len() == 2).await;
+
+            // Un début, puis une fin : chaque jour choisi part tout de suite.
+            assert_eq!(imp.started.label(), "2 novembre 2026");
+            assert_eq!(imp.ended.label(), "En cours");
+            imp.start_field.set_active(true);
+            imp.pick_day(day(11, 9));
+            imp.end_field.set_active(true);
+            // Une fin ne précède pas le début.
+            imp.pick_day(day(11, 3));
+            imp.pick_day(day(12, 15));
+            assert_eq!(imp.ended.label(), "15 décembre 2026");
+            // Un début posé après la fin la retire.
+            imp.start_field.set_active(true);
+            imp.pick_day(day(12, 20));
+            assert_eq!(imp.ended.label(), "En cours");
+            act(&tab, "infos.ongoing");
+
+            until(async || sent(&api, "PATCH").await.len() == 6).await;
+            let path = format!("/projects/{PROJECT}");
+            let expected = [
+                json!({ "isFeatured": true }),
+                json!({ "isPublic": true }),
+                json!({ "startDate": "2026-11-09", "endDate": null }),
+                json!({ "startDate": "2026-11-09", "endDate": "2026-12-15" }),
+                json!({ "startDate": "2026-12-20", "endDate": null }),
+                json!({ "startDate": "2026-12-20", "endDate": null }),
+            ];
+            assert_eq!(
+                sent(&api, "PATCH").await,
+                expected.map(|body| (path.clone(), body))
+            );
+        });
+    }
+
+    #[gtk::test]
+    fn a_project_without_a_complete_language_cannot_be_published() {
+        let mut incomplete = project(FRENCH);
+        incomplete["translations"][1]["metaTitle"] = Value::Null;
+        let api = prepare(async {
+            let api = server().await;
+            Mock::given(method("GET"))
+                .and(path("/v1/stacks"))
+                .respond_with(ResponseTemplate::new(200).set_body_json(json!([])))
+                .mount(&api)
+                .await;
+            Mock::given(method("GET"))
+                .and(path(format!("/v1/projects/{PROJECT}")))
+                .respond_with(ResponseTemplate::new(200).set_body_json(incomplete))
+                .mount(&api)
+                .await;
+            api
+        });
+        on_gtk_loop(async {
+            let tab = tab(&api).await;
+            let imp = tab.imp();
+            assert!(!imp.public.is_sensitive());
+            assert_eq!(
+                imp.completeness.label(),
+                "Français à compléter · anglais à compléter. Il faut une langue complète pour publier."
+            );
+        });
+    }
+
+    #[gtk::test]
+    fn links_are_saved_together() {
+        let api = prepare(project_server(project(FRENCH), &[("PATCH", SHEET)]));
+        on_gtk_loop(async {
+            let tab = tab(&api).await;
+            let imp = tab.imp();
+            // Aucun lien : seul le « + » est là.
+            let add = imp
+                .links
+                .first_child()
+                .expect("le bouton qui ajoute un lien");
+            assert!(add.has_css_class("missing") && add.next_sibling().is_none());
+            assert_eq!(add.tooltip_text().as_deref(), Some("Ajouter un lien"));
+
+            // Une adresse incomplète reste dans son champ, l'erreur dessous.
+            imp.github_entry.set_text("github.com/moi/depot");
+            imp.site_entry.set_text("");
+            act(&tab, "infos.save-links");
+            assert_eq!(imp.github_error.label(), INCOMPLETE_ADDRESS);
+            // Le panneau est fermé : seul le drapeau du libellé compte.
+            assert!(imp.github_error.get_visible() && !imp.site_error.get_visible());
+            assert!(sent(&api, "PATCH").await.is_empty());
+
+            imp.github_entry.set_text("https://github.com/moi/depot");
+            assert!(!imp.github_error.get_visible());
+            imp.github_entry.emit_activate();
+            until(async || !sent(&api, "PATCH").await.is_empty()).await;
+            assert_eq!(
+                sent(&api, "PATCH").await,
+                [(
+                    format!("/projects/{PROJECT}"),
+                    json!({ "githubUrl": "https://github.com/moi/depot", "prodUrl": null })
+                )]
+            );
+            until(async || {
+                imp.links
+                    .first_child()
+                    .is_some_and(|tile| !tile.has_css_class("missing"))
+            })
+            .await;
+            let github = imp.links.first_child().unwrap();
+            assert_eq!(
+                github.tooltip_text().as_deref(),
+                Some("Ouvrir le dépôt GitHub")
+            );
+            assert!(
+                github
+                    .next_sibling()
+                    .is_some_and(|add| add.has_css_class("missing"))
+            );
+        });
+    }
+
+    #[gtk::test]
+    fn the_image_is_an_address() {
+        let api = prepare(project_server(project(FRENCH), &[("PATCH", SHEET)]));
+        on_gtk_loop(async {
+            let tab = tab(&api).await;
+            let imp = tab.imp();
+            assert_eq!(imp.image_label.label(), "Ajouter une image");
+
+            imp.image_entry.set_text("image.png");
+            act(&tab, "infos.save-image");
+            assert_eq!(imp.image_error.label(), INCOMPLETE_ADDRESS);
+
+            // Le faux serveur n'a pas d'image : la planète reste affichée.
+            let address = format!("{}/image.png", api.uri());
+            imp.image_entry.set_text(&address);
+            act(&tab, "infos.save-image");
+            until(async || imp.image_label.label() == "Changer l'image").await;
+            assert_eq!(
+                sent(&api, "PATCH").await,
+                [(
+                    format!("/projects/{PROJECT}"),
+                    json!({ "coverUrl": address })
+                )]
+            );
+            assert!(imp.cover_planet.is_visible());
+        });
+    }
+
+    #[gtk::test]
+    fn a_readable_image_replaces_the_planet() {
+        use base64::Engine;
+        // Un PNG d'un pixel.
+        const PIXEL: &str = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+        let api = prepare(async {
+            let api = project_server(project(FRENCH), &[("PATCH", SHEET)]).await;
+            let pixel = base64::engine::general_purpose::STANDARD
+                .decode(PIXEL)
+                .expect("l'image du test est lisible");
+            Mock::given(method("GET"))
+                .and(path("/cover.png"))
+                .respond_with(ResponseTemplate::new(200).set_body_bytes(pixel))
+                .mount(&api)
+                .await;
+            api
+        });
+        on_gtk_loop(async {
+            let tab = tab(&api).await;
+            let imp = tab.imp();
+            assert!(imp.cover_picture.paintable().is_none());
+
+            imp.image_entry
+                .set_text(&format!("{}/cover.png", api.uri()));
+            act(&tab, "infos.save-image");
+            until(async || imp.cover_picture.paintable().is_some()).await;
+            assert!(!imp.cover_planet.is_visible());
+
+            // Sans adresse, la planète revient.
+            imp.image_entry.set_text("");
+            act(&tab, "infos.save-image");
+            until(async || imp.cover_planet.is_visible()).await;
+            assert!(imp.cover_picture.paintable().is_none());
+            assert_eq!(
+                sent(&api, "PATCH")
+                    .await
+                    .last()
+                    .map(|(_, body)| body.clone()),
+                Some(json!({ "coverUrl": null }))
+            );
+        });
+    }
+
+    #[gtk::test]
+    fn technologies_are_checked_and_created() {
+        let api = prepare(project_server(
+            project(FRENCH),
+            &[("PATCH", SHEET), ("POST", "/v1/stacks")],
+        ));
+        on_gtk_loop(async {
+            let tab = tab(&api).await;
+            let imp = tab.imp();
+            let chips = || {
+                let mut titles = Vec::new();
+                let mut chip = imp.stacks.first_child();
+                while let Some(widget) = chip {
+                    chip = widget.next_sibling();
+                    if let Some(label) = widget.downcast_ref::<gtk::Label>() {
+                        titles.push(label.label().to_string());
+                    }
+                }
+                titles
+            };
+            assert_eq!(chips(), ["Rust"]);
+
+            // Le catalogue, par ordre alphabétique, celles du projet cochées.
+            imp.fill_picker();
+            assert_eq!(names(&imp.stack_rows), [HONO, RUST]);
+            let row = |rank: usize| {
+                let mut row = imp.stack_rows.first_child();
+                for _ in 0..rank {
+                    row = row.and_then(|row| row.next_sibling());
+                }
+                row.and_downcast::<gtk::ToggleButton>()
+                    .expect("une ligne à cocher")
+            };
+            assert!(!row(0).is_active() && row(1).is_active());
+
+            row(0).set_active(true);
+            assert_eq!(chips(), ["Rust", "Hono"]);
+            row(1).set_active(false);
+            assert_eq!(chips(), ["Hono"]);
+
+            // Une recherche filtre la liste. Sans technologie de ce nom, elle
+            // propose de la créer.
+            imp.stack_search.set_text("hono");
+            assert_eq!(names(&imp.stack_rows), [HONO]);
+            imp.stack_search.set_text("ho");
+            assert_eq!(names(&imp.stack_rows), [HONO, "GtkButton"]);
+            imp.stack_search.set_text(" Zig ");
+            let create = imp.stack_rows.first_child().expect("la ligne qui crée");
+            assert!(create.has_css_class("create") && create.next_sibling().is_none());
+            imp.stack_search.emit_activate();
+            until(async || chips() == ["Hono", "Zig"]).await;
+            assert_eq!(imp.stack_search.text(), "");
+            assert_eq!(names(&imp.stack_rows), [HONO, RUST, ZIG]);
+
+            until(async || sent(&api, "PATCH").await.len() == 3).await;
+            assert_eq!(
+                sent(&api, "POST").await,
+                [(
+                    "/stacks".to_owned(),
+                    json!({ "title": "Zig", "slug": "zig", "color": "#8A8FA3" })
+                )]
+            );
+            let path = format!("/projects/{PROJECT}");
+            assert_eq!(
+                sent(&api, "PATCH").await,
+                [
+                    (path.clone(), json!({ "stackIds": [RUST, HONO] })),
+                    (path.clone(), json!({ "stackIds": [HONO] })),
+                    (path, json!({ "stackIds": [HONO, ZIG] })),
+                ]
+            );
+        });
+    }
+
+    #[gtk::test]
+    fn blocs_move_and_a_deleted_one_comes_back() {
+        let api = prepare(project_server(
+            project(FRENCH),
+            &[
+                ("POST", "/v1/blocs/[^/]+/move"),
+                ("DELETE", "/v1/blocs/[^/]+"),
+                ("POST", "/v1/projects/[^/]+/blocs"),
+            ],
+        ));
+        on_gtk_loop(async {
+            let tab = tab(&api).await;
+            let imp = tab.imp();
+            assert_eq!(names(&imp.blocs), [bloc_id(0), bloc_id(1), bloc_id(2)]);
+
+            // Le dernier bloc passe en tête.
+            imp.move_bloc(&bloc_id(2), 0);
+            assert_eq!(names(&imp.blocs), [bloc_id(2), bloc_id(0), bloc_id(1)]);
+            until(async || !sent(&api, "POST").await.is_empty()).await;
+            assert_eq!(
+                sent(&api, "POST").await,
+                [(
+                    format!("/blocs/{}/move", bloc_id(2)),
+                    json!({ "position": 0 })
+                )]
+            );
+
+            // Supprimé, un bloc peut être recréé à son rang, avec ses textes.
+            imp.delete_bloc(&bloc_id(0));
+            assert_eq!(names(&imp.blocs), [bloc_id(2), bloc_id(1)]);
+            until(async || imp.toast.is_shown()).await;
+            assert_eq!(imp.toast.text(), "Bloc supprimé");
+            assert!(imp.toast.offers_undo());
+            assert_eq!(
+                sent(&api, "DELETE").await,
+                [(format!("/blocs/{}", bloc_id(0)), Value::Null)]
+            );
+
+            imp.toast.undo();
+            assert!(!imp.toast.is_shown());
+            until(async || sent(&api, "POST").await.len() == 2).await;
+            assert_eq!(
+                sent(&api, "POST").await[1],
+                (
+                    format!("/projects/{PROJECT}/blocs"),
+                    json!({
+                        "kind": "text",
+                        "position": 1,
+                        "translations": [
+                            { "languageCode": "fr", "title": "Pourquoi", "content": "Contenu." }
+                        ],
+                    })
+                )
             );
         });
     }

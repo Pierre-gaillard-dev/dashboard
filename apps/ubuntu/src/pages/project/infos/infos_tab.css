@@ -1,11 +1,11 @@
-/* Onglet Infos d'un projet. Première version, à comparer. */
-infos-tab {
+/* Onglet Infos d'un projet : sa fiche, modifiée sur place. */
+infos-tab .infos {
   border-spacing: 32px;
 }
 
 /* La marge laisse déborder le survol et le halo de la présentation, que la
    zone défilante rognerait ; elle est reprise pour garder l'alignement. */
-infos-tab > scrolledwindow {
+infos-tab .infos > scrolledwindow {
   margin: 0 calc(-1 * var(--space-8));
 }
 
@@ -30,6 +30,34 @@ infos-tab .project-cover .planet {
   margin: 40px 60px 0 0;
 }
 
+/* Le bouton posé sur l'image, qui ouvre le panneau de son adresse. */
+infos-tab .cover-button {
+  margin: var(--space-12);
+}
+
+infos-tab .cover-button > button {
+  min-height: 30px;
+  padding: 0 var(--space-12);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-pill);
+  background-color: var(--ground);
+  box-shadow: none;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+infos-tab .cover-button > button:hover {
+  border-color: var(--accent-text);
+}
+
+infos-tab .cover-button box {
+  border-spacing: var(--space-8);
+}
+
+infos-tab .cover-button image {
+  -gtk-icon-size: var(--icon-ui);
+}
+
 infos-tab .block {
   border-spacing: var(--space-8);
 }
@@ -48,19 +76,56 @@ infos-tab .tabs button.tab {
   min-height: 28px;
 }
 
+/* Le crayon d'une section, à droite de son titre. */
+infos-tab menubutton.pencil {
+  margin: -6px -6px -6px 0;
+}
+
+infos-tab menubutton.pencil > button {
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  -gtk-icon-size: var(--icon-ui);
+}
+
+/* La page du portfolio : titre, présentation, adresse. */
+infos-tab .page-text {
+  border-spacing: var(--space-4);
+}
+
+infos-tab .meta-title {
+  font-size: 15px;
+  font-weight: 600;
+}
+
 infos-tab .description,
 infos-tab .in-place-field textview {
   font-size: 15px;
   line-height: 1.55;
 }
 
+infos-tab .meta-title.none,
 infos-tab .description.none {
   color: var(--fg-muted);
+  font-weight: 400;
 }
 
+infos-tab .address {
+  border-spacing: var(--space-4);
+  font-size: 12px;
+}
+
+/* Un bloc de la page : poignée, type, titre, corbeille. */
 infos-tab .bloc {
-  min-height: 40px;
+  min-height: 38px;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-item);
   border-spacing: var(--space-12);
+  box-shadow: none;
+}
+
+infos-tab .bloc:hover {
+  background-color: var(--accent-hover-bg);
 }
 
 infos-tab .bloc image {
@@ -68,8 +133,47 @@ infos-tab .bloc image {
   -gtk-icon-size: var(--icon-nav);
 }
 
+infos-tab .bloc image.handle {
+  opacity: 0.6;
+  -gtk-icon-size: var(--icon-ui);
+}
+
 infos-tab .bloc .name {
   font-weight: 500;
+}
+
+/* La corbeille n'apparaît qu'au survol, ou quand le clavier l'atteint. */
+infos-tab .bloc button.remove {
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  opacity: 0;
+}
+
+infos-tab .bloc:hover button.remove,
+infos-tab .bloc button.remove:focus-visible {
+  opacity: 1;
+}
+
+infos-tab .bloc button.remove:hover image {
+  color: var(--danger);
+}
+
+infos-tab .bloc.dragged {
+  opacity: 0.45;
+}
+
+/* Là où le bloc glissé se posera. */
+infos-tab .bloc.drop-before {
+  box-shadow: 0 -2px 0 0 var(--accent);
+}
+
+infos-tab .bloc.drop-after {
+  box-shadow: 0 2px 0 0 var(--accent);
+}
+
+infos-tab .line {
+  min-height: 28px;
 }
 
 /* Un lien : un carré de 44 px, son icône seule. */
@@ -94,7 +198,7 @@ infos-tab button.link-tile:hover {
   background-color: var(--accent-hover-bg);
 }
 
-/* Un lien manquant. */
+/* Un lien manquant : le bouton ouvre le panneau des liens. */
 infos-tab button.link-tile.missing,
 infos-tab button.link-tile.missing:disabled {
   border-style: dashed;
@@ -113,4 +217,68 @@ infos-tab .stack-chip {
   background-color: var(--control-bg);
   font-size: 13px;
   font-weight: 500;
+}
+
+/* La liste à cocher des technologies. */
+popover.picker > contents {
+  min-width: 250px;
+}
+
+popover.picker entry {
+  min-height: var(--control-height);
+  border-radius: var(--radius-item);
+}
+
+popover.picker button.menu-row {
+  min-height: 34px;
+}
+
+popover.picker button.menu-row:checked {
+  background: none;
+}
+
+popover.picker button.menu-row:checked:hover {
+  background-color: var(--accent-hover-bg);
+}
+
+popover.picker button.menu-row .check {
+  opacity: 0;
+  color: var(--accent-text);
+}
+
+popover.picker button.menu-row:checked .check {
+  opacity: 1;
+}
+
+popover.picker button.menu-row.create {
+  color: var(--accent-text);
+}
+
+popover.picker .none {
+  padding: var(--space-8) var(--space-12);
+}
+
+/* Le début et la fin, au-dessus du calendrier. */
+popover.panel .period-fields {
+  border-spacing: var(--space-8);
+}
+
+popover.panel button.date-field {
+  min-height: var(--field-height);
+  padding: 0 var(--space-12);
+  border: 1.5px solid var(--control-border);
+  border-radius: var(--radius-item);
+  background-color: var(--field-bg);
+  box-shadow: none;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+popover.panel button.date-field:checked {
+  border-color: var(--focus-ring);
+}
+
+popover.panel button.date-field image {
+  color: var(--fg-muted);
+  -gtk-icon-size: var(--icon-ui);
 }

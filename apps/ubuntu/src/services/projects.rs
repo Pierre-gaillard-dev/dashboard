@@ -6,10 +6,14 @@ use gtk::prelude::*;
 use gtk::subclass::prelude::*;
 use gtk::{gio, glib};
 
+use super::auth::CallError;
 use super::board::{LoadState, arrange, heard};
+use super::runtime;
 use super::session::Session;
 use crate::api;
-use crate::models::{Project, ProjectBloc, ProjectInfo, ProjectText, color_at};
+use crate::models::{
+    BlocText, Change, Project, ProjectBloc, ProjectInfo, ProjectText, Stack, color_at,
+};
 
 /// La langue dans laquelle l'app nomme un projet.
 const LANGUAGE: &str = "fr";
@@ -32,9 +36,100 @@ fn counts(todo: usize, doing: usize) -> String {
     }
 }
 
+/// Pourquoi un enregistrement n'a pas abouti.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SaveError {
+    /// L'adresse demandée est déjà prise.
+    Taken,
+    /// Le projet a encore des tickets ou des features.
+    InUse,
+    /// L'API n'a pas répondu, ou a refusé pour une autre raison.
+    Failed,
+}
+
+/// Journalise un refus et dit de quelle sorte il est.
+fn refusal<E: std::fmt::Debug>(error: CallError<E>, conflict: SaveError) -> SaveError {
+    glib::g_warning!("overkill", "données : {error:?}");
+    match error {
+        CallError::Api(answer) if answer.status == 409 => conflict,
+        _ => SaveError::Failed,
+    }
+}
+
+/// Une adresse lisible dans une URL : « GTK 4 » donne `gtk-4`.
+pub fn slug(title: &str) -> String {
+    let mut slug = String::new();
+    for letter in title.to_lowercase().chars() {
+        let plain = match letter {
+            'à' | 'â' | 'ä' => 'a',
+            'ç' => 'c',
+            'é' | 'è' | 'ê' | 'ë' => 'e',
+            'î' | 'ï' => 'i',
+            'ô' | 'ö' => 'o',
+            'ù' | 'û' | 'ü' => 'u',
+            other => other,
+        };
+        if plain.is_ascii_alphanumeric() {
+            slug.push(plain);
+        } else if !slug.is_empty() && !slug.ends_with('-') {
+            slug.push('-');
+        }
+    }
+    slug.trim_end_matches('-').to_owned()
+}
+
+/// Une adresse de page : des minuscules, des chiffres et des tirets seuls.
+pub fn valid_slug(slug: &str) -> bool {
+    !slug.is_empty()
+        && slug.len() <= 120
+        && slug.split('-').all(|part| {
+            !part.is_empty()
+                && part
+                    .chars()
+                    .all(|letter| letter.is_ascii_lowercase() || letter.is_ascii_digit())
+        })
+}
+
+/// Une adresse web, ou rien si le champ est vide. `Err` si elle est
+/// incomplète.
+pub fn web_address(text: &str) -> Result<Option<url::Url>, ()> {
+    let text = text.trim();
+    if text.is_empty() {
+        return Ok(None);
+    }
+    match url::Url::parse(text) {
+        Ok(address)
+            if matches!(address.scheme(), "http" | "https")
+                && address.host_str().is_some_and(|host| host.contains('.'))
+                && text.len() <= 2048 =>
+        {
+            Ok(Some(address))
+        }
+        _ => Err(()),
+    }
+}
+
+/// Une image principale ne dépasse pas ce poids, ni ce temps de chargement.
+const PICTURE_MAX: usize = 8 * 1024 * 1024;
+const PICTURE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(15);
+
+/// La couleur d'une technologie créée depuis l'app : l'API en demande une,
+/// la fiche n'en choisit pas.
+const NEW_STACK_COLOR: &str = "#8A8FA3";
+
+fn stack(stack: &api::Stack) -> Stack {
+    Stack {
+        id: stack.id.to_string(),
+        title: stack.title.clone(),
+        color: stack.color.clone(),
+    }
+}
+
 fn info(detail: api::ProjectDetail, stacks: &[api::Stack]) -> ProjectInfo {
     let mut blocs = detail.blocs;
     blocs.sort_by_key(|bloc| bloc.position);
+    let mut catalog: Vec<Stack> = stacks.iter().map(stack).collect();
+    catalog.sort_by_key(|stack| stack.title.to_lowercase());
     ProjectInfo {
         texts: detail
             .translations
@@ -48,19 +143,23 @@ fn info(detail: api::ProjectDetail, stacks: &[api::Stack]) -> ProjectInfo {
             })
             .collect(),
         public: detail.is_public,
+        featured: detail.is_featured,
+        cover_url: detail.cover_url.map(String::from),
         github_url: detail.github_url.map(String::from),
         site_url: detail.prod_url.map(String::from),
         stacks: detail
             .stack_ids
             .iter()
             .filter_map(|id| stacks.iter().find(|stack| &stack.id.to_string() == id))
-            .map(|stack| stack.title.clone())
+            .map(stack)
             .collect(),
+        catalog,
         started: detail.start_date,
         ended: detail.end_date,
         blocs: blocs
             .into_iter()
             .map(|bloc| ProjectBloc {
+                id: bloc.id.to_string(),
                 title: bloc
                     .translations
                     .iter()
@@ -69,6 +168,16 @@ fn info(detail: api::ProjectDetail, stacks: &[api::Stack]) -> ProjectInfo {
                     .map(|translation| translation.title.clone())
                     .unwrap_or_default(),
                 kind: bloc.kind.as_str().to_owned(),
+                integration_url: bloc.integration_url.map(String::from),
+                texts: bloc
+                    .translations
+                    .into_iter()
+                    .map(|translation| BlocText {
+                        language: translation.language_code,
+                        title: translation.title,
+                        content: translation.content,
+                    })
+                    .collect(),
             })
             .collect(),
     }
@@ -229,16 +338,15 @@ impl Projects {
         Some(info(heard(detail)?, &heard(stacks)?))
     }
 
-    /// Change la description d'un projet dans une langue. Vide, elle est
-    /// retirée. L'API remplace la page entière : le reste est renvoyé tel quel.
-    pub async fn set_description(&self, id: &str, text: &ProjectText, description: &str) -> bool {
-        let description = Some(description.trim().to_owned()).filter(|text| !text.is_empty());
+    /// Enregistre la page d'un projet dans une langue : son titre, son
+    /// adresse, son titre de page et sa présentation. L'API remplace la page
+    /// entière.
+    pub async fn set_page(&self, id: &str, text: &ProjectText) -> Result<(), SaveError> {
         let mut page = api::ProjectTranslationUpsert::new(text.slug.clone(), text.title.clone());
         page.meta_title = Some(text.meta_title.clone());
-        page.meta_description = Some(description);
+        page.meta_description = Some(text.description.clone());
         let (id, language) = (id.to_owned(), text.language.clone());
-        let answer = self
-            .session()
+        self.session()
             .call(move |client| {
                 let (id, language, page) = (id.clone(), language.clone(), page.clone());
                 async move {
@@ -246,6 +354,220 @@ impl Projects {
                         .upsert_project_translation(&id, &language, page)
                         .await
                 }
+            })
+            .await
+            .map(drop)
+            .map_err(|error| refusal(error, SaveError::Taken))
+    }
+
+    /// Renomme un projet. Son nom est le titre de sa page : il change dans
+    /// chaque langue qui le portait encore, et dans celle que l'app affiche.
+    pub async fn rename(&self, id: &str, name: &str) -> bool {
+        let Some(info) = self.info(id).await else {
+            return false;
+        };
+        let shown = info
+            .texts
+            .iter()
+            .find(|text| text.language == LANGUAGE)
+            .or(info.texts.first())
+            .cloned();
+        let Some(shown) = shown else {
+            return false;
+        };
+        for text in &info.texts {
+            if text.language != shown.language && text.title != shown.title {
+                continue;
+            }
+            let renamed = ProjectText {
+                title: name.to_owned(),
+                ..text.clone()
+            };
+            if self.set_page(id, &renamed).await.is_err() {
+                return false;
+            }
+        }
+        if let Some(project) = self.find(id) {
+            project.set_name(name);
+        }
+        true
+    }
+
+    /// Enregistre un choix fait dans la fiche : lui seul part vers l'API.
+    pub async fn change(&self, id: &str, change: Change) -> bool {
+        let mut values = api::ProjectUpdate::default();
+        match change {
+            Change::Public(public) => values.is_public = Some(public),
+            Change::Featured(featured) => values.is_featured = Some(featured),
+            Change::Cover(address) => values.cover_url = Some(address),
+            Change::Links { github, site } => {
+                values.github_url = Some(github);
+                values.prod_url = Some(site);
+            }
+            Change::Stacks(ids) => values.stack_ids = Some(ids),
+            Change::Period { start, end } => {
+                values.start_date = Some(start);
+                values.end_date = Some(end);
+            }
+        }
+        let id = id.to_owned();
+        let answer = self
+            .session()
+            .call(move |client| {
+                let (id, values) = (id.clone(), values.clone());
+                async move { client.update_project(&id, values).await }
+            })
+            .await;
+        heard(answer).is_some()
+    }
+
+    /// Télécharge l'image principale d'un projet. `None` si son adresse ne
+    /// répond pas, ou si l'image pèse trop.
+    pub async fn picture(&self, address: &str) -> Option<glib::Bytes> {
+        let address = address.to_owned();
+        let bytes = runtime::run(async move {
+            let client = reqwest::Client::builder()
+                .timeout(PICTURE_TIMEOUT)
+                .build()
+                .ok()?;
+            let mut answer = client
+                .get(&address)
+                .send()
+                .await
+                .ok()?
+                .error_for_status()
+                .ok()?;
+            let mut bytes = Vec::new();
+            while let Some(chunk) = answer.chunk().await.ok()? {
+                bytes.extend_from_slice(&chunk);
+                if bytes.len() > PICTURE_MAX {
+                    return None;
+                }
+            }
+            Some(bytes)
+        })
+        .await;
+        if bytes.is_none() {
+            glib::g_warning!("overkill", "données : image principale illisible");
+        }
+        bytes.map(glib::Bytes::from_owned)
+    }
+
+    /// Supprime un projet. L'API refuse tant qu'il a des tickets ou des
+    /// features.
+    pub async fn delete(&self, id: &str) -> Result<(), SaveError> {
+        let project = id.to_owned();
+        self.session()
+            .call(move |client| {
+                let id = project.clone();
+                async move { client.delete_project(&id).await }
+            })
+            .await
+            .map_err(|error| refusal(error, SaveError::InUse))?;
+        let list = self.list();
+        if let Some(position) = list
+            .iter::<Project>()
+            .flatten()
+            .position(|project| project.id() == id)
+        {
+            list.remove(position as u32);
+        }
+        Ok(())
+    }
+
+    /// Ajoute une technologie au catalogue.
+    pub async fn create_stack(&self, title: &str) -> Option<Stack> {
+        let request = api::StackCreate {
+            color: NEW_STACK_COLOR.to_owned(),
+            slug: slug(title),
+            title: title.trim().to_owned(),
+        };
+        let answer = self
+            .session()
+            .call(move |client| {
+                let request = request.clone();
+                async move { client.create_stack(request).await }
+            })
+            .await;
+        heard(answer).as_ref().map(stack)
+    }
+
+    /// Déplace un bloc dans la page : `position` est son nouveau rang.
+    pub async fn move_bloc(&self, bloc: &str, position: usize) -> bool {
+        let bloc = bloc.to_owned();
+        let answer = self
+            .session()
+            .call(move |client| {
+                let bloc = bloc.clone();
+                async move {
+                    let position = position as i64;
+                    client
+                        .move_project_bloc(&bloc, api::Move { position })
+                        .await
+                }
+            })
+            .await;
+        heard(answer).is_some()
+    }
+
+    pub async fn delete_bloc(&self, bloc: &str) -> bool {
+        let bloc = bloc.to_owned();
+        let answer = self
+            .session()
+            .call(move |client| {
+                let bloc = bloc.clone();
+                async move { client.delete_project_bloc(&bloc).await }
+            })
+            .await;
+        heard(answer).is_some()
+    }
+
+    /// Recrée un bloc supprimé, à son rang. L'API l'a supprimé avec ses
+    /// textes : c'est un nouveau bloc, avec le même contenu. Un carrousel ne
+    /// se recrée pas.
+    pub async fn restore_bloc(&self, id: &str, bloc: &ProjectBloc, position: usize) -> bool {
+        let translations: Vec<api::ProjectBlocTranslation> = bloc
+            .texts
+            .iter()
+            .map(|text| api::ProjectBlocTranslation {
+                content: text.content.clone(),
+                language_code: text.language.clone(),
+                title: text.title.clone(),
+            })
+            .collect();
+        let address = bloc
+            .integration_url
+            .as_deref()
+            .and_then(|address| url::Url::parse(address).ok());
+        let request = match (bloc.kind.as_str(), address) {
+            ("text", _) => {
+                api::ProjectBlocCreate::ProjectBlocCreateVariant(api::ProjectBlocCreateVariant {
+                    kind: api::ProjectBlocCreateVariantKind::Text,
+                    position: Some(position as i64),
+                    translations,
+                })
+            }
+            (kind @ ("demo" | "video"), Some(address)) => {
+                let kind = if kind == "demo" {
+                    api::ProjectBlocCreateVariant2Kind::Demo
+                } else {
+                    api::ProjectBlocCreateVariant2Kind::Video
+                };
+                api::ProjectBlocCreate::ProjectBlocCreateVariant2(api::ProjectBlocCreateVariant2 {
+                    integration_url: address,
+                    kind,
+                    position: Some(position as i64),
+                    translations,
+                })
+            }
+            _ => return false,
+        };
+        let id = id.to_owned();
+        let answer = self
+            .session()
+            .call(move |client| {
+                let (id, request) = (id.clone(), request.clone());
+                async move { client.create_project_bloc(&id, request).await }
             })
             .await;
         heard(answer).is_some()
@@ -255,6 +577,33 @@ impl Projects {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_slug_is_made_of_lowercase_letters_digits_and_dashes() {
+        assert_eq!(slug("GTK 4"), "gtk-4");
+        assert_eq!(slug("  Écran d'accueil !"), "ecran-d-accueil");
+        assert!(valid_slug("dashboard-overkill") && valid_slug("v2"));
+        for refused in ["", "Dashboard", "a--b", "-a", "a-", "à-la-carte", "a b"] {
+            assert!(!valid_slug(refused), "{refused}");
+        }
+    }
+
+    #[test]
+    fn a_web_address_is_complete_or_absent() {
+        assert_eq!(web_address("  "), Ok(None));
+        assert!(matches!(
+            web_address("https://github.com/moi/depot"),
+            Ok(Some(_))
+        ));
+        for refused in [
+            "github.com/moi",
+            "https://",
+            "ftp://exemple.fr",
+            "https://localhost",
+        ] {
+            assert_eq!(web_address(refused), Err(()), "{refused}");
+        }
+    }
 
     #[test]
     fn counts_skip_an_empty_in_progress_section() {
