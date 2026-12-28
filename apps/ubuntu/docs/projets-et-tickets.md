@@ -36,7 +36,17 @@ _Nuit spatiale, sous-tickets dépliés._
 - Une ligne montre le rond à cocher, le titre et, dessous, la **feature** : un point de sa couleur et son nom. Un ticket sans feature n'a pas de deuxième ligne.
 - À droite, seulement si besoin : un drapeau pour la priorité urgente et l'avancement des sous-tickets (« 2/3 »), dont la flèche les déplie sur place.
 - Cocher le rond termine le ticket. Un toast permet d'annuler.
-- Glisser un ticket change sa section. Une zone « Déposer ici pour terminer » apparaît pendant le geste.
+- Glisser un ticket le déplace. Une zone « Déposer ici pour terminer » apparaît pendant le geste.
+
+Pendant un glisser, la liste montre ce que le dépôt fera :
+
+| Geste                                         | Ce qui est montré                | Effet du dépôt                                       |
+| --------------------------------------------- | -------------------------------- | ---------------------------------------------------- |
+| Survoler la moitié haute ou basse d'une carte | Un trait au-dessus ou en dessous | Le ticket prend cette place, dans cette section      |
+| Tenir le ticket immobile sur une carte        | La carte se remplit et s'entoure | Le ticket devient le dernier sous-ticket de la carte |
+| Glisser un sous-ticket vers une section       | Le même trait                    | Il quitte son parent et revient au premier niveau    |
+
+Entrer dans une carte ou en sortir s'annule depuis le toast.
 
 Les « features » sont les labels du projet ([données](../../../docs/database/tickets.md)).
 
@@ -45,6 +55,8 @@ Les « features » sont les labels du projet ([données](../../../docs/database/
 - Titre, boutons « Archiver » et « Terminer ».
 - Statut, priorité, feature et date de début, puis la description et les sous-tickets.
 - Le ticket choisi garde son fond de sélection dans la liste.
+- Un **sous-ticket est un ticket** : le rond le coche, son titre l'ouvre dans le détail, où il se modifie, s'archive et reçoit ses propres sous-tickets. Le nom de son parent, au-dessus du titre, y ramène. Dans la liste, sa carte se déplie et sa ligne est marquée.
+- Le menu « ⋯ » supprime le ticket et ses sous-tickets, après confirmation. Rien ne défait une suppression.
 
 Un ticket se modifie **sur place**, là où chaque valeur est affichée (proposition U1 du canevas, retenue contre un mode édition et une modale) :
 
@@ -97,7 +109,7 @@ _Modale ouverte depuis le bouton « Terminés »._
 
 **Chargement.** Les projets sont lus à l'ouverture de la session, puis à chaque affichage de la liste. Les tickets sont lus à l'ouverture d'un projet. Il n'y a pas encore de rafraîchissement en arrière-plan.
 
-**Actions.** Une action appelle l'API, puis relit les tickets du projet : l'écran ne change qu'une fois l'action acceptée. Si l'appel échoue, rien ne change et un toast dit que l'action n'a pas abouti. « Annuler » défait la dernière action terminée ou archivée, pendant les six secondes du toast.
+**Actions.** Une action appelle l'API, puis relit les tickets du projet : l'écran ne change qu'une fois l'action acceptée. Si l'appel échoue, rien ne change et un toast dit que l'action n'a pas abouti. « Annuler » défait la dernière action terminée, archivée, rangée dans une carte ou sortie d'une carte, pendant les six secondes du toast. Une capture montre un dépôt sans geste avec l'action de développement `tickets.show-landing::before:<id>`, `end:doing` ou `inside:<id>`.
 
 **Sections.** L'API a des statuts, l'app des sections : « En cours » et « À faire » montrent les tickets des statuts de ces catégories, « Terminés » ceux de la catégorie terminée. Un ticket archivé n'apparaît que dans la fenêtre « Terminés et archivés ».
 
@@ -109,7 +121,11 @@ Ce que le code fait autrement que les maquettes, ou ne fait pas encore :
 - **Feature d'un ticket à plusieurs étiquettes** : le menu remplace l'étiquette affichée et garde les autres.
 - **Menus** : un menu GTK a sa propre surface et ne peut pas flouter la fenêtre derrière lui. Les menus (priorité, feature, changement de projet) posent donc le verre sur un fond opaque, au lieu du verre limpide du [design system](design-system.md).
 - **Description** : affichée et saisie en texte brut, le Markdown n'est pas rendu.
-- **Sous-tickets** : un seul niveau est affiché.
+- **Sous-tickets** : la liste et le détail montrent un niveau à la fois. Un sous-ticket qui a les siens affiche leur avancement (« 1/2 »), et les montre une fois ouvert.
+- **Tenir une carte sur une autre** : 0,6 seconde sans bouger de plus de 8 pixels. Bouger revient au trait d'insertion. Seules les cartes du premier niveau reçoivent un ticket par ce geste.
+- **Sous-ticket archivé** : il quitte son parent et apparaît dans « Archivés », d'où il se restaure sous son parent.
+- **Suppression** : dans le menu « ⋯ » du détail, à côté d'« Archiver ». La confirmation est la boîte de dialogue de libadwaita, sans habillage de l'app.
+- **Modification refusée** : le titre ou la description reste dans son champ, ouvert, en plus du toast.
 - **Date d'un ticket archivé** : celle de sa dernière modification, l'API ne date pas l'archivage.
 - **Infos** : seule la présentation se modifie. « Visible en ligne », les liens, les technologies, la période, le contenu de la page et le nom du projet sont en lecture seule : leur modification n'est pas dessinée.
 - **Présentation d'un projet** : c'est la description de sa page de portfolio (`metaDescription`), 500 caractères au plus. La saisie s'arrête à cette longueur. Si l'enregistrement échoue, la zone de texte reste ouverte avec ce qui a été saisi et le dit sous elle. Changer de langue ou de projet abandonne la saisie en cours.
@@ -123,6 +139,9 @@ Captures avec les données de démonstration de l'API ([development.md](../../ap
 - **Modifier la fiche d'un projet** : « Visible en ligne », liens, technologies, période, contenu de la page, nom du projet. Les liens s'ouvrent déjà au clic, les dates et les technologies demandent un sélecteur.
 - **Texte modifiable sur place** : rien ne le signale avant le survol.
 - **Menus en verre** : garder le fond opaque, ou dessiner les menus dans la fenêtre pour retrouver le flou.
+- **Gérer les features** : en créer, en renommer, en supprimer. Le menu ne fait qu'en choisir une.
+- **Ordre des sous-tickets** : ils ne se réordonnent pas entre eux, et le glisser ne dépose pas dans un sous-ticket.
+- **Suppression et confirmation** : place du bouton, habillage de la boîte de dialogue.
 - **Description en Markdown** : rendu, et aide à la saisie.
 - **Rafraîchissement** : quand relire les tickets d'un projet resté ouvert.
 - **Onglet ouvert par défaut** : les maquettes ouvrent un projet sur Tickets.
