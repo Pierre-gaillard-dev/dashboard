@@ -13,7 +13,7 @@ apps/ubuntu/
 ├── data/                         # Tout ce qui n'est pas du code
 │   ├── resources.gresource.xml   # Liste de ce qui est embarqué dans le binaire
 │   ├── dev.overkill.Dashboard.gschema.xml  # Schéma des préférences
-│   ├── style/                    # Styles partagés : base, verre, boutons, contrôles, badges, pastilles, pages
+│   ├── style/                    # Styles partagés : base, verre, boutons, contrôles, badges, pastilles, pages, panneaux, toast
 │   ├── icons/                    # Phosphor regular, logo, logo de Google
 │   ├── illustrations/            # Le système solaire de la bienvenue, en clair et en nuit
 │   └── fonts/                    # Montserrat et Inter, avec leur licence
@@ -35,6 +35,8 @@ apps/ubuntu/
 │   │   ├── split.rs              # Partage la largeur entre une liste et son détail
 │   │   ├── rail.rs               # Pose des repères le long d'un axe, à une fraction de la largeur
 │   │   ├── text_edit.rs          # Zone de texte d'un texte modifié sur place (touches, contenu)
+│   │   ├── toast.rs              # Message bref en bas d'une page, avec « Annuler » si l'action se défait
+│   │   ├── month.rs              # Un mois en grille, du lundi au dimanche, où choisir un jour
 │   │   └── dot.rs                # Point de couleur (feature d'un ticket)
 │   ├── shell/                    # Barre latérale, en-tête ; plus tard palette Ctrl K, menu du compte
 │   ├── pages/                    # Un dossier par écran : onboarding (bienvenue et connexion), projects (liste),
