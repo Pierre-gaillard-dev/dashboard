@@ -40,11 +40,12 @@ _Nuit spatiale, sous-tickets dépliés._
 
 Pendant un glisser, la liste montre ce que le dépôt fera :
 
-| Geste                                         | Ce qui est montré                | Effet du dépôt                                       |
-| --------------------------------------------- | -------------------------------- | ---------------------------------------------------- |
-| Survoler la moitié haute ou basse d'une carte | Un trait au-dessus ou en dessous | Le ticket prend cette place, dans cette section      |
-| Tenir le ticket immobile sur une carte        | La carte se remplit et s'entoure | Le ticket devient le dernier sous-ticket de la carte |
-| Glisser un sous-ticket vers une section       | Le même trait                    | Il quitte son parent et revient au premier niveau    |
+| Geste                                         | Ce qui est montré                                  | Effet du dépôt                                                                                               |
+| --------------------------------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Survoler la moitié haute ou basse d'une carte | Un trait au-dessus ou en dessous                   | Le ticket prend cette place, dans cette section                                                              |
+| Tenir le ticket immobile sur une carte        | La carte se remplit et s'entoure                   | Le ticket devient le dernier sous-ticket de la carte                                                         |
+| Survoler les sous-tickets d'une carte dépliée | Le même trait, en retrait, entre deux sous-tickets | Le ticket devient un sous-ticket de la carte, à cette place. S'il l'était déjà, il change seulement de place |
+| Glisser un sous-ticket vers une section       | Le même trait                                      | Il quitte son parent et revient au premier niveau                                                            |
 
 Entrer dans une carte ou en sortir s'annule depuis le toast.
 
@@ -109,7 +110,7 @@ _Modale ouverte depuis le bouton « Terminés »._
 
 **Chargement.** Les projets sont lus à l'ouverture de la session, puis à chaque affichage de la liste. Les tickets sont lus à l'ouverture d'un projet. Il n'y a pas encore de rafraîchissement en arrière-plan.
 
-**Actions.** Une action appelle l'API, puis relit les tickets du projet : l'écran ne change qu'une fois l'action acceptée. Si l'appel échoue, rien ne change et un toast dit que l'action n'a pas abouti. « Annuler » défait la dernière action terminée, archivée, rangée dans une carte ou sortie d'une carte, pendant les six secondes du toast. Une capture montre un dépôt sans geste avec l'action de développement `tickets.show-landing::before:<id>`, `end:doing` ou `inside:<id>`.
+**Actions.** Une action appelle l'API, puis relit les tickets du projet : l'écran ne change qu'une fois l'action acceptée. Si l'appel échoue, rien ne change et un toast dit que l'action n'a pas abouti. « Annuler » défait la dernière action terminée, archivée, rangée dans une carte ou sortie d'une carte, pendant les six secondes du toast. Une capture montre un dépôt sans geste avec l'action de développement `tickets.show-landing::before:<id>`, `end:doing`, `inside:<id>` ou `under:<id>` (devant ce sous-ticket, dans sa carte dépliée).
 
 **Sections.** L'API a des statuts, l'app des sections : « En cours » et « À faire » montrent les tickets des statuts de ces catégories, « Terminés » ceux de la catégorie terminée. Un ticket archivé n'apparaît que dans la fenêtre « Terminés et archivés ».
 
@@ -122,6 +123,8 @@ Ce que le code fait autrement que les maquettes, ou ne fait pas encore :
 - **Menus** : un menu GTK a sa propre surface et ne peut pas flouter la fenêtre derrière lui. Les menus (priorité, feature, changement de projet) posent donc le verre sur un fond opaque, au lieu du verre limpide du [design system](design-system.md).
 - **Description** : affichée et saisie en texte brut, le Markdown n'est pas rendu.
 - **Sous-tickets** : la liste et le détail montrent un niveau à la fois. Un sous-ticket qui a les siens affiche leur avancement (« 1/2 »), et les montre une fois ouvert.
+- **Ordre des sous-tickets** : celui des tickets d'une section, la colonne du statut puis la place. Un sous-ticket coché descend donc sous ceux qui restent. L'API tient une place par parent et par statut : un ticket déposé parmi des sous-tickets garde son statut et ne quitte pas son groupe, et le trait se pose là où il arrivera vraiment.
+- **Trait entre les sous-tickets** : dès que le pointeur a passé la moitié de l'en-tête d'une carte dépliée. Au-dessus, le trait reste devant la carte.
 - **Tenir une carte sur une autre** : 0,6 seconde sans bouger de plus de 8 pixels. Bouger revient au trait d'insertion. Seules les cartes du premier niveau reçoivent un ticket par ce geste.
 - **Sous-ticket archivé** : il quitte son parent et apparaît dans « Archivés », d'où il se restaure sous son parent.
 - **Suppression** : dans le menu « ⋯ » du détail, à côté d'« Archiver ». La confirmation est la boîte de dialogue de libadwaita, sans habillage de l'app.
@@ -140,7 +143,7 @@ Captures avec les données de démonstration de l'API ([development.md](../../ap
 - **Texte modifiable sur place** : rien ne le signale avant le survol.
 - **Menus en verre** : garder le fond opaque, ou dessiner les menus dans la fenêtre pour retrouver le flou.
 - **Gérer les features** : en créer, en renommer, en supprimer. Le menu ne fait qu'en choisir une.
-- **Ordre des sous-tickets** : ils ne se réordonnent pas entre eux, et le glisser ne dépose pas dans un sous-ticket.
+- **Glisser plus profond** : le glisser ne dépose pas dans un sous-ticket, ni dans la liste des sous-tickets du détail.
 - **Suppression et confirmation** : place du bouton, habillage de la boîte de dialogue.
 - **Description en Markdown** : rendu, et aide à la saisie.
 - **Rafraîchissement** : quand relire les tickets d'un projet resté ouvert.
