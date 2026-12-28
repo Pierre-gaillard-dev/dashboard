@@ -301,6 +301,17 @@ template $OverkillTicketsTab: Adw.Bin {
                       "detail-head",
                     ]
 
+                    // Le rond de la liste, devant le titre : il termine le ticket.
+                    Button detail_check {
+                      icon-name: "ph-circle-symbolic";
+                      valign: start;
+                      action-name: "tickets.check-selected";
+
+                      styles [
+                        "detail-check",
+                      ]
+                    }
+
                     // Le titre se modifie sur place : un clic le remplace par un champ.
                     Stack title_stack {
                       hexpand: true;
@@ -399,26 +410,6 @@ template $OverkillTicketsTab: Adw.Bin {
                           };
                         };
                       }
-                    }
-
-                    Button finish_button {
-                      valign: start;
-                      action-name: "tickets.finish-selected";
-
-                      styles [
-                        "btn",
-                        "btn-secondary",
-                      ]
-
-                      child: Box {
-                        Image {
-                          icon-name: "ph-check-symbolic";
-                        }
-
-                        Label {
-                          label: "Terminer";
-                        }
-                      };
                     }
                   }
 

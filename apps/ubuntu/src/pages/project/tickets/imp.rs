@@ -108,7 +108,7 @@ pub struct TicketsTab {
     #[template_child]
     more_button: TemplateChild<gtk::MenuButton>,
     #[template_child]
-    finish_button: TemplateChild<gtk::Button>,
+    detail_check: TemplateChild<gtk::Button>,
     #[template_child]
     title_stack: TemplateChild<gtk::Stack>,
     #[template_child]
@@ -332,9 +332,16 @@ impl TicketsTab {
             ));
             group.add_action(&action);
         };
-        plain("finish-selected", |imp| {
-            if let Some(id) = imp.selected.borrow().clone() {
-                imp.finish(id);
+        // Le rond du détail : termine un ticket, coche ou décoche un sous-ticket.
+        plain("check-selected", |imp| {
+            let Some(ticket) = imp.selected_ticket() else {
+                return;
+            };
+            if ticket.parent.is_none() && !ticket.is_done() {
+                imp.finish(ticket.id);
+            } else {
+                let board = imp.board().clone();
+                glib::spawn_future_local(async move { board.toggle_sub(&ticket.id).await });
             }
         });
         plain("archive-selected", Self::archive_selected);
@@ -1416,8 +1423,29 @@ impl TicketsTab {
                 Category::Todo => "Passer en cours",
                 _ => "Remettre à faire",
             }));
-        // Un sous-ticket coché s'ouvre aussi : il n'est plus à terminer.
-        self.finish_button.set_visible(!ticket.is_done());
+        // Le rond termine un ticket, et coche ou décoche un sous-ticket.
+        let done = ticket.is_done();
+        let check = match (done, parent.is_some()) {
+            (true, _) => "Décocher",
+            (false, true) => "Cocher",
+            (false, false) => "Terminer",
+        };
+        self.detail_check.set_icon_name(if done {
+            "ph-check-circle-symbolic"
+        } else {
+            "ph-circle-symbolic"
+        });
+        self.detail_check.set_tooltip_text(Some(check));
+        self.detail_check
+            .update_property(&[gtk::accessible::Property::Label(&format!(
+                "{check} « {} »",
+                ticket.name
+            ))]);
+        if done {
+            self.detail_check.add_css_class("done");
+        } else {
+            self.detail_check.remove_css_class("done");
+        }
 
         self.priority_label.set_label(ticket.priority.label());
         if ticket.priority == Priority::Urgent {
@@ -1930,7 +1958,8 @@ mod tests {
             // Un sous-ticket coché s'ouvre aussi, sans bouton « Terminer ».
             act(&tab, "tickets.select", Some(&id(3)));
             assert_eq!(imp.status_label.label(), "Terminé");
-            assert!(!imp.finish_button.is_visible());
+            assert!(imp.detail_check.has_css_class("done"));
+            assert_eq!(imp.detail_check.tooltip_text().as_deref(), Some("Décocher"));
 
             // Le rappel du parent y ramène.
             act(&tab, "tickets.select", Some(&id(2)));

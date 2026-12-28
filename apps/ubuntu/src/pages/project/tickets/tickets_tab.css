@@ -123,6 +123,26 @@ tickets-tab .detail-head {
   border-spacing: var(--space-12);
 }
 
+/* Le rond qui termine le ticket, devant son titre : celui de la liste, en
+   plus grand. Il déborde un peu à gauche pour s'aligner sur le texte. */
+tickets-tab button.detail-check {
+  min-width: 32px;
+  min-height: 32px;
+  margin: 1px -4px 0 -6px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-item);
+  background: none;
+  box-shadow: none;
+  color: var(--control-border);
+  -gtk-icon-size: 26px;
+}
+
+tickets-tab button.detail-check:hover,
+tickets-tab button.detail-check.done {
+  color: var(--success);
+}
+
 tickets-tab .detail-title {
   font-family: var(--font-display);
   font-size: 20px;
