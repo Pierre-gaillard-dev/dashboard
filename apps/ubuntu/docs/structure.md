@@ -33,6 +33,7 @@ apps/ubuntu/
 │   ├── ui/                       # Design system, sans métier
 │   │   ├── nav_item/             # Un dossier par widget (voir plus bas)
 │   │   ├── split.rs              # Partage la largeur entre une liste et son détail
+│   │   ├── rail.rs               # Pose des repères le long d'un axe, à une fraction de la largeur
 │   │   ├── text_edit.rs          # Zone de texte d'un texte modifié sur place (touches, contenu)
 │   │   └── dot.rs                # Point de couleur (feature d'un ticket)
 │   ├── shell/                    # Barre latérale, en-tête ; plus tard palette Ctrl K, menu du compte
@@ -233,6 +234,8 @@ Conventions de style :
 - **Un menu (`Popover`) est une autre surface.** Il ne peut pas flouter la fenêtre derrière lui (`backdrop-filter` ne voit que sa propre surface) et ne reprend pas la police de la fenêtre. `data/style/menu.css` lui donne un fond opaque et la police de l'app. Une surface flottante en vrai verre doit être dessinée dans la fenêtre, comme le toast ou une `Adw.Dialog`.
 - **L'accent de libadwaita est celui du système.** Il colore la sélection de texte, le curseur et le contour des champs : `data/style/base.css` le remplace par l'accent de l'app.
 - **Deux sources de glisser emboîtées partent ensemble.** `GtkDragSource` ne réclame pas le geste : un glisser commencé sur un sous-ticket démarrait aussi celui de sa carte, qui gardait sa classe `dragging` faute de recevoir `drag-end`. La source de la carte refuse donc le geste dans `prepare` quand il commence sur une ligne `.sub-ticket`, et la fin d'un glisser retire ses marques de toutes les lignes (`end_drag`).
+- **Une place qui dépend de la largeur se calcule à l'allocation.** La frise des terminés pose ses barres et ses titres dans `size_allocate` (`ui/rail.rs`, `pages/project/timeline/row.rs`) : un widget de base de GTK ne place pas un enfant à une fraction de sa largeur. Le calcul des jours (`timeline/plan.rs`) et le choix du côté d'un titre (`row::place`) sont des fonctions pures, testées sans interface.
+- **Masquer la zone défilante d'une vue vide laisse la fenêtre sans rendu.** Dans la frise, le message d'une période vide est donc dans la zone défilante, qui reste affichée.
 - **Un glisser-déposer ne se teste pas sans souris.** Le geste est donc découpé : une fonction pure dit où tombe le pointeur (`landing_at`), une méthode applique le dépôt (`land`), et les tests appellent l'une et l'autre. Seul le branchement des contrôleurs GTK reste à essayer à la main.
 - **Un texte modifié sur place déborde de sa place.** Le survol de `button.in-place` et le halo de `.in-place-field` (`data/style/in-place.css`) dépassent du texte : dans une zone défilante, qui rogne son contenu, il faut leur laisser cette marge (voir `infos_tab.css`).
 - **Ne pas modifier un `TextBuffer` dans son signal `changed`.** L'insertion en cours garde un itérateur que la modification invalide (avertissement GTK). Le faire au prochain tour de boucle (`glib::idle_add_local_once`).
