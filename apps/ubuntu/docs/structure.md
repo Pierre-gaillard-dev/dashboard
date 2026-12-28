@@ -37,6 +37,8 @@ apps/ubuntu/
 │   │   ├── text_edit.rs          # Zone de texte d'un texte modifié sur place (touches, contenu)
 │   │   ├── toast.rs              # Message bref en bas d'une page, avec « Annuler » si l'action se défait
 │   │   ├── month.rs              # Un mois en grille, du lundi au dimanche, où choisir un jour
+│   │   ├── markdown.rs           # Un texte en Markdown : son découpage en blocs, et le widget qui les affiche
+│   │   ├── form.rs               # L'erreur écrite sous un champ de formulaire
 │   │   └── dot.rs                # Point de couleur (feature d'un ticket)
 │   ├── shell/                    # Barre latérale, en-tête ; plus tard palette Ctrl K, menu du compte
 │   ├── pages/                    # Un dossier par écran : onboarding (bienvenue et connexion), projects (liste),

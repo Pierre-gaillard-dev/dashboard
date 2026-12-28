@@ -29,6 +29,7 @@ getrandom = "0.4.4"
 oo7 = { version = "0.7", default-features = false, features = ["tokio", "native_crypto"] }
 sha2 = "0.11.3"
 tokio = { version = "1", features = ["rt-multi-thread", "net", "io-util", "sync", "time"] }
+pulldown-cmark = { version = "0.13.6", default-features = false }
 
 [build-dependencies]
 glib-build-tools = "0.22.8"

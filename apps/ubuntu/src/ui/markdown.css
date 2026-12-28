@@ -1,0 +1,70 @@
+/* Un texte en Markdown mis en forme. */
+markdown {
+  border-spacing: var(--space-10);
+}
+
+markdown label {
+  line-height: 1.6;
+}
+
+markdown .h1,
+markdown .h2,
+markdown .h3 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+markdown .h1 {
+  font-size: 18px;
+}
+
+markdown .h2 {
+  font-size: 16px;
+}
+
+markdown .h3 {
+  font-size: 14px;
+}
+
+markdown label link {
+  color: var(--accent-text);
+  font-weight: 500;
+}
+
+markdown .item {
+  border-spacing: var(--space-10);
+}
+
+markdown .bullet {
+  min-width: 5px;
+  min-height: 5px;
+  margin: 9px 0 0 4px;
+  border-radius: 50%;
+  background-color: var(--accent-text);
+}
+
+markdown .number {
+  min-width: 9px;
+  color: var(--fg-muted);
+  font-feature-settings: 'tnum';
+}
+
+markdown .quote {
+  padding-left: var(--space-12);
+  border-left: 2px solid var(--line);
+  color: var(--fg-nav);
+}
+
+markdown .code {
+  padding: var(--space-10) var(--space-12);
+  border-radius: var(--radius-item);
+  background-color: var(--neutral-soft);
+  font-family: monospace;
+  font-size: 13px;
+}
+
+markdown separator {
+  min-height: 1px;
+  background-color: var(--line);
+}
