@@ -37,6 +37,11 @@ popover.menu button.menu-row > box {
   border-spacing: var(--space-12);
 }
 
+/* Une action qui détruit. */
+popover.menu button.menu-row.danger {
+  color: var(--danger);
+}
+
 popover.menu button.menu-row:hover {
   background-color: var(--accent-hover-bg);
 }

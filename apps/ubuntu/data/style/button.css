@@ -97,8 +97,9 @@ button.btn-icon {
 }
 
 /* Bouton discret, sans fond au repos : une icône seule, ou une icône et un
-   libellé (« Terminés 7 »). */
-button.btn-quiet {
+   libellé (« Terminés 7 »). Un bouton de menu le porte aussi. */
+button.btn-quiet,
+menubutton.btn-quiet > button {
   min-width: 32px;
   min-height: 32px;
   padding: 0;
@@ -119,15 +120,18 @@ button.btn-quiet > box {
   border-spacing: var(--space-8);
 }
 
-button.btn-quiet image {
+button.btn-quiet image,
+menubutton.btn-quiet > button image {
   -gtk-icon-size: var(--icon-ui);
 }
 
-button.btn-quiet:hover {
+button.btn-quiet:hover,
+menubutton.btn-quiet > button:hover {
   background-color: var(--accent-hover-bg);
 }
 
-button.btn-quiet:active {
+button.btn-quiet:active,
+menubutton.btn-quiet > button:checked {
   background-color: var(--accent-press-bg);
 }
 
