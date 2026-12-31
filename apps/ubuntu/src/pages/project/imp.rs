@@ -18,6 +18,7 @@ use crate::ui;
 const DEFAULT_TAB: &str = "tickets";
 /// L'affichage sur lequel l'onglet Tickets s'ouvre.
 const DEFAULT_VIEW: &str = "list";
+const COLOR_NOT_SAVED: &str = "La couleur n'a pas pu être enregistrée";
 
 #[derive(Default, glib::Properties, gtk::CompositeTemplate)]
 #[properties(wrapper_type = super::ProjectPage)]
@@ -36,6 +37,10 @@ pub struct ProjectPage {
 
     #[template_child]
     planet: TemplateChild<gtk::Box>,
+    #[template_child]
+    color_button: TemplateChild<gtk::MenuButton>,
+    #[template_child]
+    pub(super) colors: TemplateChild<ui::Planets>,
     #[template_child]
     name_stack: TemplateChild<gtk::Stack>,
     #[template_child]
@@ -77,6 +82,7 @@ impl ObjectSubclass for ProjectPage {
         InfosTab::ensure_type();
         TicketsTab::ensure_type();
         Timeline::ensure_type();
+        ui::Planets::ensure_type();
         klass.bind_template();
         klass.set_css_name("project-page");
         klass.install_property_action("project.tab", "tab");
@@ -126,6 +132,7 @@ impl ProjectPage {
         self.timeline.setup(board);
         self.infos.setup(projects, board);
         self.setup_name_entry();
+        self.setup_color(projects);
 
         board.connect_changed(glib::clone!(
             #[weak(rename_to = imp)]
@@ -326,6 +333,52 @@ impl ProjectPage {
         self.tabs.set_visible_child_name(shown);
     }
 
+    /// Le choix de la couleur, sous la planète du titre : un clic sur une
+    /// planète l'enregistre aussitôt, et le panneau reste ouvert.
+    fn setup_color(&self, projects: &Projects) {
+        self.colors.connect_picked(glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
+            move |color| imp.set_color(color)
+        ));
+        // La couleur change ici, ou revient si l'API l'a refusée.
+        projects.connect_changed(glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
+            move |_| imp.paint()
+        ));
+    }
+
+    /// Met la planète du titre et les planètes à choisir à la couleur du
+    /// projet.
+    fn paint(&self) {
+        let (Some(projects), Some(project)) = (self.projects.get(), self.project.borrow().clone())
+        else {
+            return;
+        };
+        ui::tint(&*self.planet, "planet", &project.color());
+        self.colors
+            .show(&projects.colors(Some(&project.id())), &project.color());
+    }
+
+    fn set_color(&self, color: &str) {
+        let (Some(projects), Some(project)) =
+            (self.projects.get().cloned(), self.project.borrow().clone())
+        else {
+            return;
+        };
+        let color = color.to_owned();
+        glib::spawn_future_local(glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
+            async move {
+                if !projects.set_color(&project.id(), &color).await {
+                    imp.toast.show(COLOR_NOT_SAVED, false, false);
+                }
+            }
+        ));
+    }
+
     pub(super) fn open(&self, project: &Project) {
         let obj = self.obj();
         let same = self
@@ -341,7 +394,8 @@ impl ProjectPage {
             self.project.replace(Some(project.clone()));
         }
         obj.set_title(project.name());
-        ui::tint(&*self.planet, "planet", &project.color());
+        self.color_button.popdown();
+        self.paint();
         obj.set_view(DEFAULT_VIEW);
         // Un projet terminé s'ouvre sur sa fiche : il n'a plus de ticket à
         // faire avancer.
@@ -480,6 +534,61 @@ mod tests {
                 (path, request.body_json().unwrap_or(Value::Null))
             })
             .collect()
+    }
+
+    #[gtk::test]
+    fn a_picked_color_is_saved_at_once() {
+        let api = prepare(async {
+            let api = project_server(tickets()).await;
+            Mock::given(method("PATCH"))
+                .and(path(format!("/v1/projects/{PROJECT}")))
+                .respond_with(ResponseTemplate::new(200).set_body_json(project()))
+                .mount(&api)
+                .await;
+            api
+        });
+        on_gtk_loop(async {
+            let (page, projects) = page(&api).await;
+            let imp = page.imp();
+            let project = projects.find(PROJECT).expect("le projet est dans la liste");
+            assert!(imp.planet.has_css_class("planet-blue"));
+            assert_eq!(imp.colors.selected().as_deref(), Some("blue"));
+            // Le projet ouvert ne se cite pas lui-même.
+            assert_eq!(imp.colors.hint("blue").as_deref(), Some("Bleu"));
+
+            imp.colors.pick("olive");
+            until(async || project.color() == "olive").await;
+            assert!(imp.planet.has_css_class("planet-olive"));
+            assert!(!imp.planet.has_css_class("planet-blue"));
+            until(async || !sent(&api, "PATCH").await.is_empty()).await;
+            assert_eq!(
+                sent(&api, "PATCH").await,
+                [(
+                    format!("/v1/projects/{PROJECT}"),
+                    json!({ "color": "olive" })
+                )]
+            );
+            assert_eq!(imp.colors.selected().as_deref(), Some("olive"));
+        });
+    }
+
+    #[gtk::test]
+    fn a_refused_color_comes_back() {
+        // Ce serveur ne sait pas modifier un projet.
+        let api = prepare(project_server(tickets()));
+        on_gtk_loop(async {
+            let (page, projects) = page(&api).await;
+            let imp = page.imp();
+            let project = projects.find(PROJECT).expect("le projet est dans la liste");
+
+            imp.colors.pick("grey");
+            // Un toast dit le refus, et le projet retrouve sa couleur.
+            until(async || imp.toast.widget().is_visible()).await;
+            assert_eq!(sent(&api, "PATCH").await.len(), 1);
+            assert_eq!(project.color(), "blue");
+            assert!(imp.planet.has_css_class("planet-blue"));
+            assert_eq!(imp.colors.selected().as_deref(), Some("blue"));
+        });
     }
 
     #[gtk::test]

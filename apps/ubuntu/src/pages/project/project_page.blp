@@ -19,12 +19,56 @@ template $OverkillProjectPage: Box {
         "project-title",
       ]
 
-      Box planet {
+      // La planète ouvre le choix de la couleur, depuis tous les onglets.
+      MenuButton color_button {
         valign: center;
+        tooltip-text: "Changer la couleur";
 
         styles [
-          "planet",
+          "planet-button",
         ]
+
+        child: Box planet {
+          halign: center;
+          valign: center;
+
+          styles [
+            "planet",
+          ]
+        };
+
+        popover: Popover {
+          has-arrow: false;
+          halign: start;
+
+          styles [
+            "menu",
+            "panel",
+          ]
+
+          child: Box {
+            orientation: vertical;
+
+            styles [
+              "color-panel",
+            ]
+
+            Label {
+              label: "Couleur du projet";
+              xalign: 0;
+
+              styles [
+                "color-title",
+              ]
+            }
+
+            $OverkillPlanets colors {
+              accessibility {
+                label: "Couleur";
+              }
+            }
+          };
+        };
       }
 
       // Le nom se modifie sur place : un clic le remplace par un champ.

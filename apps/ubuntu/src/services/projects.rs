@@ -654,6 +654,39 @@ impl Projects {
         free_color(&used)
     }
 
+    /// Change la couleur d'un projet. Elle change tout de suite à l'écran,
+    /// et revient à l'ancienne si l'API refuse.
+    pub async fn set_color(&self, id: &str, color: &str) -> bool {
+        let (Some(project), Some(wanted)) = (self.find(id), project_color(color)) else {
+            return false;
+        };
+        let before = project.color();
+        if before == color {
+            return true;
+        }
+        project.set_color(color);
+        self.emit_by_name::<()>("changed", &[]);
+
+        let values = api::ProjectUpdate {
+            color: Some(wanted),
+            ..api::ProjectUpdate::default()
+        };
+        let id = id.to_owned();
+        let answer = self
+            .session()
+            .call(move |client| {
+                let (id, values) = (id.clone(), values.clone());
+                async move { client.update_project(&id, values).await }
+            })
+            .await;
+        if heard(answer).is_none() {
+            project.set_color(before);
+            self.emit_by_name::<()>("changed", &[]);
+            return false;
+        }
+        true
+    }
+
     /// Télécharge l'image principale d'un projet. `None` si son adresse ne
     /// répond pas, ou si l'image pèse trop.
     pub async fn picture(&self, address: &str) -> Option<glib::Bytes> {

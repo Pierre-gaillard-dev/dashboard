@@ -8,9 +8,42 @@ project-page .project-title {
   border-spacing: var(--space-12);
 }
 
-project-page .project-title .planet {
+project-page menubutton.planet-button > button .planet {
   min-width: 22px;
   min-height: 22px;
+}
+
+/* La planète du titre est un bouton : un anneau l'entoure au survol et
+   pendant que le choix de la couleur est ouvert. */
+project-page menubutton.planet-button {
+  margin: calc(-1 * var(--space-4));
+}
+
+project-page menubutton.planet-button > button {
+  min-width: 30px;
+  min-height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  box-shadow: none;
+}
+
+project-page menubutton.planet-button > button:hover,
+project-page menubutton.planet-button > button:checked {
+  box-shadow: 0 0 0 2px var(--focus-ring);
+}
+
+/* Le choix de la couleur, sous la planète du titre. */
+popover.menu.panel > contents > box.color-panel {
+  min-width: 306px;
+  padding: 2px var(--space-4);
+  border-spacing: var(--space-8);
+}
+
+popover.menu.panel .color-panel .color-title {
+  color: var(--fg-muted);
+  font-size: 12px;
 }
 
 /* Les deux affichages de l'onglet Tickets : liste, frise des terminés. La

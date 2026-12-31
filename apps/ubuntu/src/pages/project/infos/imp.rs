@@ -258,6 +258,12 @@ impl InfosTab {
             self,
             move || imp.restore_bloc()
         ));
+        // La couleur du projet change depuis le titre de la page.
+        projects.connect_changed(glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
+            move |_| imp.paint()
+        ));
         self.install_actions();
         self.setup_page_edit();
         self.setup_portfolio();
@@ -703,10 +709,22 @@ impl InfosTab {
         self.toast.hide();
         self.close_page();
         self.close_panels();
-        ui::tint(&*self.cover, "cover", &project.color());
-        ui::tint(&*self.cover_planet, "planet", &project.color());
+        self.paint_as(&project.color());
         self.fill(&ProjectInfo::default());
         self.fill_features();
+    }
+
+    /// Met le fond de l'image et sa planète à la couleur du projet.
+    fn paint(&self) {
+        let shown = self.target().and_then(|(projects, id)| projects.find(&id));
+        if let Some(project) = shown {
+            self.paint_as(&project.color());
+        }
+    }
+
+    fn paint_as(&self, color: &str) {
+        ui::tint(&*self.cover, "cover", color);
+        ui::tint(&*self.cover_planet, "planet", color);
     }
 
     pub(super) fn load(&self) {

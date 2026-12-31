@@ -67,6 +67,16 @@ impl Header {
             self,
             move |_, _, _, _| imp.fill_switch()
         ));
+        // Le nom ou la couleur d'un projet a pu changer depuis.
+        self.switch.connect_active_notify(glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
+            move |switch| {
+                if switch.is_active() {
+                    imp.fill_switch();
+                }
+            }
+        ));
         self.projects.replace(Some(projects.clone()));
         self.fill_switch();
     }
