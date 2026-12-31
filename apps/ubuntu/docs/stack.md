@@ -15,7 +15,7 @@
 | Session           | Connexion Google par le navigateur, jeton de renouvellement dans le **trousseau** (`oo7`)     | [Décision 0007](decisions/0007-session-et-appels-api.md). L'écran de connexion reste à coder                                                                |
 | Fenêtre           | Décorations dessinées par l'app (`GtkWindowHandle`, `GtkWindowControls`)                      | En-tête sans barre de titre ; déplacement, redimensionnement et tuilage restent gérés par GNOME                                                             |
 | Polices et icônes | Montserrat, Inter et Phosphor **embarqués** dans le binaire (ressources)                      | Rien à installer sur le système. Les polices sont copiées dans le cache de l'utilisateur au démarrage, car Pango ne charge une police que depuis un fichier |
-| Markdown          | Lu par **pulldown-cmark**, affiché avec des widgets GTK                                       | [Décision 0008](decisions/0008-rendu-du-markdown.md). Sert à l'aperçu d'un bloc de portfolio                                                                |
+| Markdown          | Lu par **pulldown-cmark**, affiché avec des widgets GTK                                       | [Décision 0008](decisions/0008-rendu-du-markdown.md). Sert à l'aperçu d'un bloc de portfolio et à la description d'un ticket                                |
 | Build             | **Cargo**                                                                                     | Hors du workspace pnpm                                                                                                                                      |
 
 ## À définir

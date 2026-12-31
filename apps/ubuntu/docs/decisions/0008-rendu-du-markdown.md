@@ -28,4 +28,4 @@ Deux façons de le lire ont été comparées en décembre 2026 :
 - Un tableau n'est pas mis en forme : ses lignes s'affichent comme du texte. Le HTML écrit dans le Markdown s'affiche tel quel.
 - Les titres de niveau 3 à 6 ont le même style.
 - L'aperçu est reconstruit à chaque saisie. Si un texte très long le rend lent, il faudra ne reconstruire que ce qui change.
-- La description d'un ticket pourra reprendre le même widget.
+- La description d'un ticket reprend le même widget pour sa lecture. Sa saisie met le texte en forme dans le champ : `ui::markdown_edit` pose une étiquette sur chaque morceau, aux positions que pulldown-cmark lui donne.

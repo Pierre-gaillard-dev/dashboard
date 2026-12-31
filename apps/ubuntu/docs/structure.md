@@ -42,6 +42,7 @@ apps/ubuntu/
 │   │   ├── month.rs              # Un mois en grille, du lundi au dimanche, où choisir un jour
 │   │   ├── planet.rs             # La couleur d'un projet : teinte d'une planète, rangée de planètes à choisir
 │   │   ├── markdown.rs           # Un texte en Markdown : son découpage en blocs, et le widget qui les affiche
+│   │   ├── markdown_edit.rs      # Un champ où le Markdown prend sa forme pendant la frappe
 │   │   ├── form.rs               # L'erreur écrite sous un champ de formulaire
 │   │   ├── keys.rs               # Les touches d'un raccourci, côte à côte
 │   │   ├── dialog.rs             # La fenêtre de confirmation ; un clic à côté ferme une fenêtre
