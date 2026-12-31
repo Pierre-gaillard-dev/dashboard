@@ -549,6 +549,24 @@ components:
                 $ref: "#/components/schemas/ProjectBloc"
           required:
             - blocs
+    DeletedProject:
+      allOf:
+        - $ref: "#/components/schemas/Project"
+        - type: object
+          properties:
+            deletedAt:
+              type: string
+              format: date-time
+              example: 2026-12-15T10:00:00.000Z
+              description: Date de la suppression
+            purgeAt:
+              type: string
+              format: date-time
+              example: 2026-12-15T10:00:00.000Z
+              description: Date de l’effacement définitif
+          required:
+            - deletedAt
+            - purgeAt
     Move:
       type: object
       properties:
@@ -1463,6 +1481,7 @@ paths:
       tags:
         - projects
       summary: Lister les projets (triés par position)
+      description: Sans les projets supprimés.
       responses:
         "200":
           description: Projets
@@ -1677,7 +1696,7 @@ paths:
       tags:
         - projects
       summary: Supprimer un projet
-      description: Refusé (409) si le projet a encore des tickets ou des labels.
+      description: Le projet part avec ses tickets, ses labels et ses blocs. Il reste récupérable 30 jours (`restoreProject`), puis il est effacé pour de bon. Entre-temps il n’apparaît plus nulle part, portfolio compris, et ses adresses de page restent réservées.
       parameters:
         - schema:
             type: string
@@ -1690,12 +1709,6 @@ paths:
           description: Succès, sans contenu
         "404":
           description: Ressource introuvable
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "409":
-          description: Conflit avec l’état actuel (doublon, ressource utilisée…)
           content:
             application/json:
               schema:
@@ -1934,6 +1947,22 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /v1/projects/deleted:
+    get:
+      operationId: listDeletedProjects
+      tags:
+        - projects
+      summary: Lister les projets supprimés, encore récupérables
+      description: Le dernier supprimé en premier.
+      responses:
+        "200":
+          description: Projets supprimés
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DeletedProject"
   /v1/blocs/{id}/move:
     post:
       operationId: moveProjectBloc
@@ -2005,6 +2034,33 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "404":
+          description: Ressource introuvable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/projects/{id}/restore:
+    post:
+      operationId: restoreProject
+      tags:
+        - projects
+      summary: Restaurer un projet supprimé
+      description: Il revient à sa place dans l’ordre, avec ses tickets et sa visibilité d’avant.
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      responses:
+        "200":
+          description: Projet restauré
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Project"
         "404":
           description: Ressource introuvable
           content:

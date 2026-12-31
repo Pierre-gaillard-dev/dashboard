@@ -66,6 +66,15 @@ export const ProjectSchema = z
   })
   .openapi('Project');
 
+/** Un projet supprimé reste récupérable ce nombre de jours, puis il est effacé pour de bon. */
+export const PROJECT_RETENTION_DAYS = 30;
+
+/** Projet supprimé, encore récupérable. */
+export const DeletedProjectSchema = ProjectSchema.extend({
+  deletedAt: DateTimeSchema.openapi({ description: 'Date de la suppression' }),
+  purgeAt: DateTimeSchema.openapi({ description: 'Date de l’effacement définitif' }),
+}).openapi('DeletedProject');
+
 /**
  * Création : le nom saisi remplit le titre (et le slug généré) de chaque langue disponible.
  * Le projet est créé privé (isPublic = false). Sans couleur, il est bleu.
@@ -193,6 +202,7 @@ export type Move = z.infer<typeof MoveSchema>;
 export type ProjectTranslation = z.infer<typeof ProjectTranslationSchema>;
 export type ProjectColor = z.infer<typeof ProjectColorSchema>;
 export type Project = z.infer<typeof ProjectSchema>;
+export type DeletedProject = z.infer<typeof DeletedProjectSchema>;
 export type ProjectCreate = z.infer<typeof ProjectCreateSchema>;
 export type ProjectUpdate = z.infer<typeof ProjectUpdateSchema>;
 export type ProjectTranslationUpsert = z.infer<typeof ProjectTranslationUpsertSchema>;

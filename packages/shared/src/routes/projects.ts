@@ -1,6 +1,7 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import { API_PREFIX, IdParamsSchema } from '../schemas/common.ts';
 import {
+  DeletedProjectSchema,
   MoveSchema,
   ProjectBlocCreateSchema,
   ProjectBlocSchema,
@@ -72,7 +73,18 @@ export const listProjectsRoute = createRoute({
   path: `${API_PREFIX}/projects`,
   tags: ['projects'],
   summary: 'Lister les projets (triés par position)',
+  description: 'Sans les projets supprimés.',
   responses: { 200: jsonContent(z.array(ProjectSchema), 'Projets') },
+});
+
+export const listDeletedProjectsRoute = createRoute({
+  operationId: 'listDeletedProjects',
+  method: 'get',
+  path: `${API_PREFIX}/projects/deleted`,
+  tags: ['projects'],
+  summary: 'Lister les projets supprimés, encore récupérables',
+  description: 'Le dernier supprimé en premier.',
+  responses: { 200: jsonContent(z.array(DeletedProjectSchema), 'Projets supprimés') },
 });
 
 export const getProjectRoute = createRoute({
@@ -125,9 +137,21 @@ export const deleteProjectRoute = createRoute({
   path: `${API_PREFIX}/projects/{id}`,
   tags: ['projects'],
   summary: 'Supprimer un projet',
-  description: 'Refusé (409) si le projet a encore des tickets ou des labels.',
+  description:
+    'Le projet part avec ses tickets, ses labels et ses blocs. Il reste récupérable 30 jours (`restoreProject`), puis il est effacé pour de bon. Entre-temps il n’apparaît plus nulle part, portfolio compris, et ses adresses de page restent réservées.',
   request: { params: IdParamsSchema },
-  responses: { 204: noContent, 404: errors[404], 409: errors[409] },
+  responses: { 204: noContent, 404: errors[404] },
+});
+
+export const restoreProjectRoute = createRoute({
+  operationId: 'restoreProject',
+  method: 'post',
+  path: `${API_PREFIX}/projects/{id}/restore`,
+  tags: ['projects'],
+  summary: 'Restaurer un projet supprimé',
+  description: 'Il revient à sa place dans l’ordre, avec ses tickets et sa visibilité d’avant.',
+  request: { params: IdParamsSchema },
+  responses: { 200: jsonContent(ProjectSchema, 'Projet restauré'), 404: errors[404] },
 });
 
 export const upsertProjectTranslationRoute = createRoute({

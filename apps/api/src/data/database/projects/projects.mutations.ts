@@ -1,5 +1,4 @@
-import { and, eq, max } from 'drizzle-orm';
-import { conflict, isForeignKeyViolation } from '../../../lib/errors.ts';
+import { and, eq, inArray, isNotNull, isNull, lte } from 'drizzle-orm';
 import type { Executor } from '../client.ts';
 import { definedOnly, one, type Patch } from '../helpers.ts';
 import {
@@ -13,6 +12,7 @@ import {
   writeBlocPositions,
 } from './projects.helpers.ts';
 import { findBloc, findProject, findStack } from './projects.queries.ts';
+import { label, ticket } from '../tickets/tickets.tables.ts';
 import { project, projectBloc, stack, txProject, txProjectBloc } from './projects.tables.ts';
 import type {
   ProjectBlocRecord,
@@ -38,8 +38,7 @@ export const createProject = async (
 ): Promise<ProjectRecord> => {
   try {
     const id = await db.transaction(async (tx) => {
-      const [last] = await tx.select({ value: max(project.position) }).from(project);
-      const position = (last?.value ?? -1) + 1;
+      const position = (await projectIds(tx)).length;
       const created = one(
         await tx
           .insert(project)
@@ -80,18 +79,62 @@ export const updateProject = async (
   return updated ? findProject(db, id) : undefined;
 };
 
-/** Renvoie false si le projet n'existe pas. Refusé s'il a encore des tickets ou des labels. */
-export const deleteProject = async (db: Executor, id: string): Promise<boolean> => {
-  try {
-    const rows = await db.delete(project).where(eq(project.id, id)).returning({ id: project.id });
-    return rows.length > 0;
-  } catch (error) {
-    if (isForeignKeyViolation(error)) {
-      throw conflict('PROJECT_IN_USE', 'Le projet a encore des tickets ou des labels');
-    }
-    throw error;
+/** Donne aux projets leur rang dans cette liste (0..n-1). */
+const writeProjectPositions = async (db: Executor, orderedIds: readonly string[]) => {
+  for (const [position, projectId] of orderedIds.entries()) {
+    await db.update(project).set({ position }).where(eq(project.id, projectId));
   }
 };
+
+/**
+ * Supprime le projet sans rien effacer : il sort de l'ordre et garde son rang, pour y revenir.
+ * Renvoie false s'il n'existe pas, ou s'il est déjà supprimé.
+ */
+export const deleteProject = async (db: Executor, id: string, now: Date): Promise<boolean> =>
+  db.transaction(async (tx) => {
+    const rows = await tx
+      .update(project)
+      .set({ deletedAt: now })
+      .where(and(eq(project.id, id), isNull(project.deletedAt)))
+      .returning({ id: project.id });
+    if (rows.length === 0) return false;
+    await writeProjectPositions(tx, await projectIds(tx));
+    return true;
+  });
+
+/** Remet un projet supprimé à son rang d'avant, borné. Undefined s'il n'est pas supprimé. */
+export const restoreProject = async (db: Executor, id: string): Promise<ProjectRecord | undefined> => {
+  const restored = await db.transaction(async (tx) => {
+    const [row] = await tx
+      .update(project)
+      .set({ deletedAt: null })
+      .where(and(eq(project.id, id), isNotNull(project.deletedAt)))
+      .returning({ position: project.position });
+    if (!row) return false;
+    const others = (await projectIds(tx)).filter((other) => other !== id);
+    await writeProjectPositions(tx, insertAt(others, id, row.position));
+    return true;
+  });
+  return restored ? findProject(db, id) : undefined;
+};
+
+/**
+ * Efface pour de bon les projets supprimés jusqu'à `before`, avec leurs tickets et leurs labels.
+ * Leurs traductions, blocs et stacks partent en cascade. Renvoie le nombre de projets effacés.
+ */
+export const purgeDeletedProjects = async (db: Executor, before: Date): Promise<number> =>
+  db.transaction(async (tx) => {
+    const rows = await tx
+      .select({ id: project.id })
+      .from(project)
+      .where(and(isNotNull(project.deletedAt), lte(project.deletedAt, before)));
+    const ids = rows.map((row) => row.id);
+    if (ids.length === 0) return 0;
+    await tx.delete(ticket).where(inArray(ticket.projectId, ids));
+    await tx.delete(label).where(inArray(label.projectId, ids));
+    await tx.delete(project).where(inArray(project.id, ids));
+    return ids.length;
+  });
 
 export const upsertProjectTranslation = async (
   db: Executor,
@@ -149,9 +192,7 @@ export const moveProject = async (
       id,
       position,
     );
-    for (const [index, projectId] of ordered.entries()) {
-      await tx.update(project).set({ position: index }).where(eq(project.id, projectId));
-    }
+    await writeProjectPositions(tx, ordered);
     return true;
   });
   return moved ? findProject(db, id) : undefined;

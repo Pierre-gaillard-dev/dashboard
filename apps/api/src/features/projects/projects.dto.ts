@@ -1,5 +1,15 @@
-import type { Project, ProjectBloc, ProjectDetail } from '@dashboard/shared';
-import type { ProjectBlocRecord, ProjectRecord } from '../../data/database/projects/projects.types.ts';
+import {
+  PROJECT_RETENTION_DAYS,
+  type DeletedProject,
+  type Project,
+  type ProjectBloc,
+  type ProjectDetail,
+} from '@dashboard/shared';
+import type {
+  DeletedProjectRecord,
+  ProjectBlocRecord,
+  ProjectRecord,
+} from '../../data/database/projects/projects.types.ts';
 
 export const toProjectDto = (p: ProjectRecord): Project => ({
   id: p.id,
@@ -22,6 +32,21 @@ export const toProjectDto = (p: ProjectRecord): Project => ({
   })),
   createdAt: p.createdAt.toISOString(),
   updatedAt: p.updatedAt.toISOString(),
+});
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Le moment où un projet supprimé à `deletedAt` est effacé pour de bon. */
+export const purgeDate = (deletedAt: Date): Date =>
+  new Date(deletedAt.getTime() + PROJECT_RETENTION_DAYS * DAY_MS);
+
+/** Un projet supprimé avant ce moment n'est plus récupérable à `now`. */
+export const purgeLimit = (now: Date): Date => new Date(now.getTime() - PROJECT_RETENTION_DAYS * DAY_MS);
+
+export const toDeletedProjectDto = (p: DeletedProjectRecord): DeletedProject => ({
+  ...toProjectDto(p),
+  deletedAt: p.deletedAt.toISOString(),
+  purgeAt: purgeDate(p.deletedAt).toISOString(),
 });
 
 export const toProjectBlocDto = (b: ProjectBlocRecord): ProjectBloc => ({

@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNotNull } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
 import { conflict, isUniqueViolation } from '../../../lib/errors.ts';
 import type { Executor } from '../client.ts';
 import { project, projectBloc, projectStack, stack, txProject, txProjectBloc } from './projects.tables.ts';
@@ -131,11 +131,12 @@ export const insertAt = (ids: readonly string[], id: string, index: number): str
   return list;
 };
 
-/** Ids des projets, dans l'ordre d'affichage. */
+/** Ids des projets, dans l'ordre d'affichage. Les projets supprimés n'ont pas de place. */
 export const projectIds = async (db: Executor): Promise<string[]> => {
   const rows = await db
     .select({ id: project.id })
     .from(project)
+    .where(isNull(project.deletedAt))
     .orderBy(asc(project.position), asc(project.createdAt));
   return rows.map((r) => r.id);
 };

@@ -134,4 +134,15 @@ describe('portfolio : contenu', () => {
     expect((await portfolio<PortfolioProjectSummary[]>('/projects')).body).toEqual([]);
     expect((await portfolio('/projects/alpha-fr')).status).toBe(404);
   });
+
+  it('un projet supprimé disparaît, et revient s’il est restauré', async () => {
+    const project = await publishProject('Alpha');
+    await request('DELETE', `/v1/projects/${project.id}`);
+
+    expect((await portfolio<PortfolioProjectSummary[]>('/projects')).body).toEqual([]);
+    expect((await portfolio('/projects/alpha-fr')).status).toBe(404);
+
+    await request('POST', `/v1/projects/${project.id}/restore`);
+    expect((await portfolio('/projects/alpha-fr')).status).toBe(200);
+  });
 });

@@ -37,6 +37,8 @@ export const project = pgTable('project', {
   position: integer().notNull(),
   startDate: date({ mode: 'string' }),
   endDate: date({ mode: 'string' }),
+  /** Renseignée : le projet est supprimé, et récupérable jusqu'à son effacement. */
+  deletedAt: timestamp({ withTimezone: true }),
   ...timestamps,
 });
 

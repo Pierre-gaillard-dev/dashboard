@@ -8,11 +8,13 @@ import {
   deleteProjectTranslationRoute,
   deleteStackRoute,
   getProjectRoute,
+  listDeletedProjectsRoute,
   listProjectBlocsRoute,
   listProjectsRoute,
   listStacksRoute,
   moveProjectBlocRoute,
   moveProjectRoute,
+  restoreProjectRoute,
   updateProjectBlocRoute,
   updateProjectRoute,
   updateStackRoute,
@@ -31,6 +33,7 @@ import {
   deleteStack,
   moveBloc,
   moveProject,
+  restoreProject,
   updateBloc,
   updateProject,
   updateStack,
@@ -41,6 +44,7 @@ import {
   findBloc,
   findProject,
   listBlocs,
+  listDeletedProjects,
   listProjects,
   listStacks,
 } from '../../data/database/projects/projects.queries.ts';
@@ -48,7 +52,7 @@ import type { Deps } from '../../lib/deps.ts';
 import { notFound, unprocessable } from '../../lib/errors.ts';
 import { createRouter } from '../../lib/router.ts';
 import { slugify } from '../../lib/slug.ts';
-import { toProjectBlocDto, toProjectDetailDto, toProjectDto } from './projects.dto.ts';
+import { toDeletedProjectDto, toProjectBlocDto, toProjectDetailDto, toProjectDto } from './projects.dto.ts';
 import {
   assertHasIntegration,
   assertPublishable,
@@ -94,6 +98,11 @@ export const projectsRoutes = ({ db, config }: Deps) => {
 
       .openapi(listProjectsRoute, async (c) => c.json((await listProjects(db)).map(toProjectDto), 200))
 
+      // Avant `/projects/{id}` : « deleted » n'est pas un identifiant.
+      .openapi(listDeletedProjectsRoute, async (c) =>
+        c.json((await listDeletedProjects(db)).map(toDeletedProjectDto), 200),
+      )
+
       .openapi(getProjectRoute, async (c) => {
         const project = await requireProject(c.req.valid('param').id);
         return c.json(toProjectDetailDto(project, await listBlocs(db, project.id)), 200);
@@ -137,8 +146,14 @@ export const projectsRoutes = ({ db, config }: Deps) => {
       })
 
       .openapi(deleteProjectRoute, async (c) => {
-        if (!(await deleteProject(db, c.req.valid('param').id))) throw notFound('Projet');
+        if (!(await deleteProject(db, c.req.valid('param').id, new Date()))) throw notFound('Projet');
         return c.body(null, 204);
+      })
+
+      .openapi(restoreProjectRoute, async (c) => {
+        const project = await restoreProject(db, c.req.valid('param').id);
+        if (!project) throw notFound('Projet');
+        return c.json(toProjectDto(project), 200);
       })
 
       /* ───────────── Traductions d'un projet ───────────── */

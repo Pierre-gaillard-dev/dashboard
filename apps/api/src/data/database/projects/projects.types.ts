@@ -4,7 +4,10 @@ import type { project, projectBloc, stack, txProject, txProjectBloc } from './pr
 
 export type ProjectRow = typeof project.$inferSelect;
 export type ProjectTranslationRow = typeof txProject.$inferSelect;
-export type ProjectValues = Omit<typeof project.$inferInsert, 'id' | 'createdAt' | 'updatedAt' | 'position'>;
+export type ProjectValues = Omit<
+  typeof project.$inferInsert,
+  'id' | 'createdAt' | 'updatedAt' | 'position' | 'deletedAt'
+>;
 export type ProjectTranslationValues = Omit<typeof txProject.$inferInsert, 'projectId'>;
 
 /** Projet avec ses traductions et ses stacks. */
@@ -12,6 +15,9 @@ export interface ProjectRecord extends ProjectRow {
   translations: ProjectTranslationRow[];
   stackIds: string[];
 }
+
+/** Projet supprimé : sa date de suppression est connue. */
+export type DeletedProjectRecord = ProjectRecord & { deletedAt: Date };
 
 /** Traduction publiable : metaTitle et metaDescription remplies. */
 export type CompleteProjectTranslationRow = ProjectTranslationRow & {

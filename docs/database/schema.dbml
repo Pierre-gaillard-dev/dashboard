@@ -117,6 +117,7 @@ table project {
   position integer [not null]
   start_date date
   end_date date
+  deleted_at "timestamp with time zone"
   created_at "timestamp with time zone" [not null, default: `now()`]
   updated_at "timestamp with time zone" [not null, default: `now()`]
 }

@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, ne } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, isNull, ne } from 'drizzle-orm';
 import type { Executor } from '../client.ts';
 import {
   completeTranslation,
@@ -9,6 +9,7 @@ import {
 } from './projects.helpers.ts';
 import { project, projectBloc, stack, txProject, txProjectBloc } from './projects.tables.ts';
 import type {
+  DeletedProjectRecord,
   ProjectBlocRecord,
   ProjectRecord,
   PublishedProjectDetailRecord,
@@ -18,18 +19,44 @@ import type {
 
 /* ───────────── Projets ───────────── */
 
+/* Un projet supprimé (`deleted_at` renseignée) n'existe plus pour ces lectures : seules
+   `listDeletedProjects` et la restauration le voient encore. */
+
 export const listProjects = async (db: Executor): Promise<ProjectRecord[]> =>
-  withRelations(db, await db.select().from(project).orderBy(asc(project.position), asc(project.createdAt)));
+  withRelations(
+    db,
+    await db
+      .select()
+      .from(project)
+      .where(isNull(project.deletedAt))
+      .orderBy(asc(project.position), asc(project.createdAt)),
+  );
 
 export const findProject = async (db: Executor, id: string): Promise<ProjectRecord | undefined> => {
-  const rows = await db.select().from(project).where(eq(project.id, id));
+  const rows = await db
+    .select()
+    .from(project)
+    .where(and(eq(project.id, id), isNull(project.deletedAt)));
   const [record] = await withRelations(db, rows);
   return record;
 };
 
 export const projectExists = async (db: Executor, id: string): Promise<boolean> => {
-  const rows = await db.select({ id: project.id }).from(project).where(eq(project.id, id)).limit(1);
+  const rows = await db
+    .select({ id: project.id })
+    .from(project)
+    .where(and(eq(project.id, id), isNull(project.deletedAt)))
+    .limit(1);
   return rows.length > 0;
+};
+
+/** Projets supprimés, encore récupérables : le dernier supprimé en premier. */
+export const listDeletedProjects = async (db: Executor): Promise<DeletedProjectRecord[]> => {
+  const records = await withRelations(
+    db,
+    await db.select().from(project).where(isNotNull(project.deletedAt)).orderBy(desc(project.deletedAt)),
+  );
+  return records.flatMap((record) => (record.deletedAt ? [{ ...record, deletedAt: record.deletedAt }] : []));
 };
 
 /** Slugs déjà pris dans une langue (pour générer un slug libre à la création). */
@@ -84,7 +111,7 @@ const publishedProjects = async (
         slug === undefined ? undefined : eq(txProject.slug, slug),
       ),
     )
-    .where(eq(project.isPublic, true))
+    .where(and(eq(project.isPublic, true), isNull(project.deletedAt)))
     .orderBy(asc(project.position), asc(project.createdAt));
   const stacks = await stacksByProject(
     db,

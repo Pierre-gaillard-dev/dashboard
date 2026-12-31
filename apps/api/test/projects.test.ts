@@ -1,8 +1,21 @@
-import type { ApiError, Language, Project, ProjectBloc, ProjectDetail, Stack } from '@dashboard/shared';
+import {
+  PROJECT_RETENTION_DAYS,
+  type ApiError,
+  type DeletedProject,
+  type Language,
+  type Project,
+  type ProjectBloc,
+  type ProjectDetail,
+  type Stack,
+} from '@dashboard/shared';
 import { describe, expect, it } from 'vitest';
+import { deleteProject, purgeDeletedProjects } from '../src/data/database/projects/projects.mutations.ts';
+import { project } from '../src/data/database/projects/projects.tables.ts';
+import { label, ticket } from '../src/data/database/tickets/tickets.tables.ts';
+import { purgeLimit } from '../src/features/projects/projects.dto.ts';
 import { setupTestApp } from './helpers.ts';
 
-const { request } = setupTestApp();
+const { request, db } = setupTestApp();
 
 describe('core', () => {
   it('GET /health', async () => {
@@ -208,13 +221,101 @@ describe('projects', () => {
     expect(res.status).toBe(404);
   });
 
-  it('suppression refusée tant que le projet a des tickets', async () => {
-    const { body: project } = await request<Project>('POST', '/v1/projects', { name: 'Avec tickets' });
+  it('suppression : le projet part avec ses tickets et disparaît partout', async () => {
+    const names = ['Premier', 'Avec tickets', 'Dernier'];
+    const created = [];
+    for (const name of names) created.push((await request<Project>('POST', '/v1/projects', { name })).body);
+    const [, project] = created;
+    if (!project) throw new Error('projet attendu');
     await request('POST', `/v1/projects/${project.id}/tickets`, { name: 'Tâche' });
+    await request('POST', `/v1/projects/${project.id}/labels`, {
+      name: 'Serveur',
+      slug: 'serveur',
+      color: '#3b82f6',
+    });
 
-    const res = await request<ApiError>('DELETE', `/v1/projects/${project.id}`);
-    expect(res.status).toBe(409);
-    expect(res.body.error.code).toBe('PROJECT_IN_USE');
+    expect((await request('DELETE', `/v1/projects/${project.id}`)).status).toBe(204);
+
+    // Les autres se resserrent ; le projet ne répond plus, ses tickets non plus.
+    const { body: left } = await request<Project[]>('GET', '/v1/projects');
+    expect(left.map((p) => [p.translations[0]?.title, p.position])).toEqual([
+      ['Premier', 0],
+      ['Dernier', 1],
+    ]);
+    expect((await request('GET', `/v1/projects/${project.id}`)).status).toBe(404);
+    expect((await request('PATCH', `/v1/projects/${project.id}`, { color: 'olive' })).status).toBe(404);
+    expect((await request('POST', `/v1/projects/${project.id}/move`, { position: 0 })).status).toBe(404);
+    expect((await request('GET', `/v1/projects/${project.id}/tickets`)).status).toBe(404);
+    expect((await request('DELETE', `/v1/projects/${project.id}`)).status).toBe(404);
+
+    // Son adresse reste réservée : un projet du même nom en prend une autre.
+    const again = await request<Project>('POST', '/v1/projects', { name: 'Avec tickets' });
+    expect(again.body.translations[0]?.slug).toBe('avec-tickets-2');
+    expect(again.body.position).toBe(2);
+  });
+
+  it('projets supprimés : listés avec leur date d’effacement, puis restaurés à leur place', async () => {
+    const created = [];
+    for (const name of ['Premier', 'Ancien essai', 'Dernier']) {
+      created.push((await request<Project>('POST', '/v1/projects', { name })).body);
+    }
+    const [, project] = created;
+    if (!project) throw new Error('projet attendu');
+    await request('POST', `/v1/projects/${project.id}/tickets`, { name: 'Tâche' });
+    expect((await request<DeletedProject[]>('GET', '/v1/projects/deleted')).body).toEqual([]);
+
+    await request('DELETE', `/v1/projects/${project.id}`);
+    const { status, body: deleted } = await request<DeletedProject[]>('GET', '/v1/projects/deleted');
+    expect(status).toBe(200);
+    expect(deleted.map((p) => p.id)).toEqual([project.id]);
+    const [gone] = deleted;
+    if (!gone) throw new Error('projet supprimé attendu');
+    expect(gone.translations[0]?.title).toBe('Ancien essai');
+    const kept = new Date(gone.purgeAt).getTime() - new Date(gone.deletedAt).getTime();
+    expect(kept).toBe(PROJECT_RETENTION_DAYS * 24 * 60 * 60 * 1000);
+
+    // Un projet qui n'est pas supprimé ne se restaure pas.
+    expect((await request('POST', `/v1/projects/${created[0]?.id ?? ''}/restore`)).status).toBe(404);
+
+    const restored = await request<Project>('POST', `/v1/projects/${project.id}/restore`);
+    expect(restored.status).toBe(200);
+    expect(restored.body).toMatchObject({ id: project.id, position: 1 });
+    const { body: all } = await request<Project[]>('GET', '/v1/projects');
+    expect(all.map((p) => p.translations[0]?.title)).toEqual(['Premier', 'Ancien essai', 'Dernier']);
+    expect((await request<unknown[]>('GET', `/v1/projects/${project.id}/tickets`)).body).toHaveLength(1);
+    expect((await request<DeletedProject[]>('GET', '/v1/projects/deleted')).body).toEqual([]);
+  });
+
+  it('effacement : au bout du délai, le projet et ses tickets n’existent plus', async () => {
+    const { body: old } = await request<Project>('POST', '/v1/projects', { name: 'Vieux' });
+    const { body: recent } = await request<Project>('POST', '/v1/projects', { name: 'Récent' });
+    const { body: alive } = await request<Project>('POST', '/v1/projects', { name: 'Vivant' });
+    for (const p of [old, recent, alive]) {
+      await request('POST', `/v1/projects/${p.id}/tickets`, { name: 'Tâche' });
+      await request('POST', `/v1/projects/${p.id}/labels`, {
+        name: 'Serveur',
+        slug: 'serveur',
+        color: '#3b82f6',
+      });
+    }
+    const now = new Date('2026-12-31T12:00:00.000Z');
+    const day = 24 * 60 * 60 * 1000;
+    await deleteProject(db, old.id, new Date(now.getTime() - 31 * day));
+    await deleteProject(db, recent.id, new Date(now.getTime() - 29 * day));
+
+    expect(await purgeDeletedProjects(db, purgeLimit(now))).toBe(1);
+
+    const count = async (table: typeof project | typeof ticket | typeof label) =>
+      (await db.select().from(table)).length;
+    expect(await count(project)).toBe(2);
+    expect(await count(ticket)).toBe(2);
+    expect(await count(label)).toBe(2);
+    expect((await request<DeletedProject[]>('GET', '/v1/projects/deleted')).body.map((p) => p.id)).toEqual([
+      recent.id,
+    ]);
+    // L'adresse du projet effacé est de nouveau libre.
+    const again = await request<Project>('POST', '/v1/projects', { name: 'Vieux' });
+    expect(again.body.translations[0]?.slug).toBe('vieux');
   });
 });
 

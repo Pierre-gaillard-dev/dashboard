@@ -27,6 +27,16 @@ Ce domaine gère les projets (utilisés par le Kanban et le portfolio) et leur c
 - C'est un nom, pas un code couleur : chaque client dessine la palette de ce nom, dans ses thèmes.
 - Elle se choisit à la création (`blue` par défaut) et se change ensuite. Deux projets peuvent avoir la même.
 
+### Suppression
+
+- Supprimer un projet (`DELETE /v1/projects/{id}`) ne l'efface pas : `deleted_at` reçoit la date. Il part avec ses tickets, ses labels et ses blocs, quel que soit leur nombre.
+- Un projet supprimé **n'existe plus** pour le reste de l'API : listes, lecture, modification, tickets et labels du projet (404), portfolio. Seule `GET /v1/projects/deleted` le montre, avec sa date d'effacement (`purgeAt`).
+- Il sort de l'ordre : les autres projets sont renumérotés. Il garde son ancien `position`, pour y revenir.
+- **Restaurer** (`POST /v1/projects/{id}/restore`) vide `deleted_at`. Le projet revient à son rang d'avant (borné), avec ses tickets et sa visibilité.
+- **Adresses** : ses `slug` restent réservés pendant le délai. Un projet créé avec le même nom reçoit un suffixe (`-2`).
+- **Effacement** : au bout de **30 jours** (`PROJECT_RETENTION_DAYS`), l'API efface le projet, ses tickets et ses labels. Elle le fait au démarrage, puis toutes les six heures. Les diagrammes du projet restent, sans projet (`project_id` vidé).
+- À faire avec les pièces jointes : effacer aussi leurs fichiers sur le disque, quand elles auront leurs routes.
+
 ### Publication
 
 - `is_public = false` par défaut : le projet existe dans le dashboard (Kanban, diagrammes) sans être visible dans le portfolio.
