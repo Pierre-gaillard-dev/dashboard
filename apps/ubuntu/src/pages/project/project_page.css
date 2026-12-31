@@ -17,28 +17,6 @@ project-page .project-title .planet {
    marge reprend une partie de l'écart avec « Terminés ». */
 project-page .views {
   margin-right: calc(-1 * var(--space-16));
-  border-spacing: var(--space-2);
-}
-
-project-page button.view {
-  min-width: 36px;
-  min-height: 36px;
-  padding: 0;
-  border: none;
-  border-radius: var(--radius-item);
-  background: none;
-  box-shadow: none;
-  color: var(--fg-muted);
-  -gtk-icon-size: 18px;
-}
-
-project-page button.view:hover {
-  background-color: var(--accent-hover-bg);
-}
-
-project-page button.view:checked {
-  background-color: var(--accent-selected);
-  color: var(--accent-strong);
 }
 
 /* Le nom du projet en cours de saisie garde la taille du titre. */

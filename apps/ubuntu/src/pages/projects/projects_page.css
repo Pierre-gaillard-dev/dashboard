@@ -131,7 +131,7 @@ projects-page .project-place.drop-after .drop-mark.after {
   opacity: 1;
 }
 
-/* Le titre et « Terminés ». */
+/* Le titre, « Terminés » et le choix entre cartes et frise. */
 projects-page .projects-head {
   min-height: var(--control-height);
   border-spacing: var(--space-24);
@@ -140,6 +140,107 @@ projects-page .projects-head {
 projects-page .projects-head button.btn-quiet.text {
   color: var(--fg-muted);
   font-weight: 500;
+}
+
+/* Frise des projets : les noms sur 232 px, puis une barre par projet sur une
+   échelle commune, du premier début à ce jour. */
+projects-page overlay.frise {
+  padding: 0 var(--space-12) var(--space-24);
+}
+
+projects-page overlay > rail.marks {
+  margin: 0 14px 0 232px;
+}
+
+projects-page .mark-line {
+  min-width: 1px;
+  background-color: var(--line);
+}
+
+projects-page .mark-name {
+  padding-left: var(--space-8);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fg-muted);
+}
+
+projects-page .lines {
+  padding-top: 30px;
+}
+
+projects-page button.frise-row {
+  min-height: 56px;
+  margin: 0 -10px;
+  padding: 0 24px 0 10px;
+  border: none;
+  border-radius: 12px;
+  background: none;
+  box-shadow: none;
+  font-weight: 400;
+}
+
+projects-page button.frise-row:hover {
+  background-color: var(--accent-hover-bg);
+}
+
+projects-page .frise-row .names {
+  min-width: 212px;
+  padding-right: var(--space-20);
+}
+
+projects-page .frise-row .name {
+  font-weight: 600;
+}
+
+projects-page .frise-row .period {
+  font-size: 12px;
+  color: var(--fg-muted);
+}
+
+/* La barre s'estompe vers son début. La planète est grande pour un projet
+   en cours, petite pour un projet terminé. */
+projects-page project-track {
+  min-height: 24px;
+}
+
+projects-page project-track .bar {
+  min-height: 6px;
+  border-radius: 6px;
+}
+
+projects-page project-track .bar-blue {
+  background-image: linear-gradient(90deg, rgb(110 147 230 / 12%), rgb(110 147 230 / 90%));
+}
+
+projects-page project-track .bar-copper {
+  background-image: linear-gradient(90deg, rgb(217 128 95 / 12%), rgb(217 128 95 / 90%));
+}
+
+projects-page project-track .bar-teal {
+  background-image: linear-gradient(90deg, rgb(92 194 160 / 12%), rgb(92 194 160 / 90%));
+}
+
+projects-page project-track .bar-blue.finished {
+  background-image: linear-gradient(90deg, rgb(110 147 230 / 12%), rgb(110 147 230 / 50%));
+}
+
+projects-page project-track .bar-copper.finished {
+  background-image: linear-gradient(90deg, rgb(217 128 95 / 12%), rgb(217 128 95 / 50%));
+}
+
+projects-page project-track .bar-teal.finished {
+  background-image: linear-gradient(90deg, rgb(92 194 160 / 12%), rgb(92 194 160 / 50%));
+}
+
+projects-page project-track .planet {
+  min-width: 24px;
+  min-height: 24px;
+}
+
+projects-page project-track .planet.finished {
+  min-width: 16px;
+  min-height: 16px;
+  opacity: 0.8;
 }
 
 @media (prefers-reduced-motion: reduce) {

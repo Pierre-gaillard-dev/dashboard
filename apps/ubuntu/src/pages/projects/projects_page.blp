@@ -8,7 +8,7 @@ template $OverkillProjectsPage: Box {
     "page",
   ]
 
-  // Le titre, puis les projets terminés.
+  // Le titre, puis les projets terminés et le choix entre cartes et frise.
   Box {
     styles [
       "projects-head",
@@ -46,6 +46,42 @@ template $OverkillProjectsPage: Box {
 
         Label finished_count {}
       };
+    }
+
+    Box views {
+      valign: center;
+      visible: false;
+      accessible-role: group;
+
+      accessibility {
+        label: "Affichage";
+      }
+
+      styles [
+        "views",
+      ]
+
+      ToggleButton {
+        icon-name: "ph-squares-four-symbolic";
+        tooltip-text: "Cartes des projets en cours";
+        action-name: "projects.view";
+        action-target: "'cards'";
+
+        styles [
+          "view",
+        ]
+      }
+
+      ToggleButton {
+        icon-name: "ph-chart-bar-horizontal-symbolic";
+        tooltip-text: "Frise de tous les projets";
+        action-name: "projects.view";
+        action-target: "'timeline'";
+
+        styles [
+          "view",
+        ]
+      }
     }
   }
 
@@ -100,18 +136,59 @@ template $OverkillProjectsPage: Box {
       name: "list";
 
       child: Overlay list {
-        child: ScrolledWindow {
-          hscrollbar-policy: never;
+        child: Stack shown {
+          StackPage {
+            name: "cards";
 
-          child: FlowBox grid {
-            valign: start;
-            homogeneous: true;
-            selection-mode: none;
-            min-children-per-line: 2;
-            max-children-per-line: 2;
-            column-spacing: 18;
-            row-spacing: 18;
-          };
+            child: ScrolledWindow {
+              hscrollbar-policy: never;
+
+              child: FlowBox grid {
+                valign: start;
+                homogeneous: true;
+                selection-mode: none;
+                min-children-per-line: 2;
+                max-children-per-line: 2;
+                column-spacing: 18;
+                row-spacing: 18;
+              };
+            };
+          }
+
+          // Tous les projets sur une même échelle de temps. Les traits des
+          // repères passent derrière les lignes.
+          StackPage {
+            name: "timeline";
+
+            child: ScrolledWindow {
+              hscrollbar-policy: never;
+
+              child: Overlay frise {
+                valign: start;
+
+                styles [
+                  "frise",
+                ]
+
+                child: $OverkillRail marks {
+                  accessible-role: presentation;
+
+                  styles [
+                    "marks",
+                  ]
+                };
+
+                [overlay]
+                Box lines {
+                  orientation: vertical;
+
+                  styles [
+                    "lines",
+                  ]
+                }
+              };
+            };
+          }
         };
       };
     }

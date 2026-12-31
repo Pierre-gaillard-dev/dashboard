@@ -1,8 +1,11 @@
-//! La liste des projets : une carte par projet, qui l'ouvre.
+//! La page des projets : une carte par projet en cours, la frise de tous les
+//! projets, et la fenêtre des projets terminés.
 
 mod finished;
 mod imp;
 mod plan;
+mod timeline;
+mod track;
 
 use gtk::glib;
 use gtk::subclass::prelude::*;

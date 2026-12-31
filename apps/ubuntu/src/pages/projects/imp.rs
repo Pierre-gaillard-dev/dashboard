@@ -6,6 +6,7 @@ use gtk::subclass::prelude::*;
 use gtk::{gdk, gio, glib};
 
 use super::finished::FinishedDialog;
+use super::plan::Known;
 use crate::dates;
 use crate::models::{Project, TicketData};
 use crate::services::board::LoadState;
@@ -15,16 +16,34 @@ use crate::ui;
 /// Le nombre de tickets en cours qu'une carte montre.
 const SHOWN: usize = 2;
 const FAILURE: &str = "L'enregistrement n'a pas abouti";
+/// La page s'ouvre sur les cartes des projets en cours.
+const DEFAULT_VIEW: &str = "cards";
 
-#[derive(Default, gtk::CompositeTemplate)]
+#[derive(Default, glib::Properties, gtk::CompositeTemplate)]
+#[properties(wrapper_type = super::ProjectsPage)]
 #[template(resource = "/dev/overkill/Dashboard/ui/projects_page.ui")]
 pub struct ProjectsPage {
+    /// L'affichage : `cards`, les projets en cours, ou `timeline`, la frise
+    /// de tous les projets. Il reste en place quand un projet s'ouvre.
+    #[property(get, set = Self::set_view)]
+    view: RefCell<String>,
+
     #[template_child]
     pub(super) finished_button: TemplateChild<gtk::Button>,
     #[template_child]
     pub(super) finished_count: TemplateChild<gtk::Label>,
     #[template_child]
-    stack: TemplateChild<gtk::Stack>,
+    pub(super) views: TemplateChild<gtk::Box>,
+    #[template_child]
+    pub(super) stack: TemplateChild<gtk::Stack>,
+    #[template_child]
+    pub(super) shown: TemplateChild<gtk::Stack>,
+    #[template_child]
+    pub(super) frise: TemplateChild<gtk::Overlay>,
+    #[template_child]
+    pub(super) marks: TemplateChild<ui::Rail>,
+    #[template_child]
+    pub(super) lines: TemplateChild<gtk::Box>,
     #[template_child]
     message: TemplateChild<gtk::Label>,
     #[template_child]
@@ -34,7 +53,7 @@ pub struct ProjectsPage {
     #[template_child]
     pub(super) grid: TemplateChild<gtk::FlowBox>,
 
-    projects: OnceCell<Projects>,
+    pub(super) projects: OnceCell<Projects>,
     /// Les images déjà téléchargées, par adresse : une carte refaite ne
     /// retélécharge pas la sienne.
     covers: RefCell<HashMap<String, gdk::Texture>>,
@@ -50,8 +69,10 @@ impl ObjectSubclass for ProjectsPage {
     type ParentType = gtk::Box;
 
     fn class_init(klass: &mut Self::Class) {
+        ui::Rail::ensure_type();
         klass.bind_template();
         klass.set_css_name("projects-page");
+        klass.install_property_action("projects.view", "view");
         klass.install_action("projects.finished", None, |page, _, _| {
             page.imp().show_finished();
         });
@@ -62,7 +83,16 @@ impl ObjectSubclass for ProjectsPage {
     }
 }
 
-impl ObjectImpl for ProjectsPage {}
+#[glib::derived_properties]
+impl ObjectImpl for ProjectsPage {
+    fn constructed(&self) {
+        self.parent_constructed();
+        self.view.replace(DEFAULT_VIEW.to_owned());
+        // La hauteur de la frise est celle de ses lignes, pas des repères.
+        self.frise.set_measure_overlay(&*self.lines, true);
+    }
+}
+
 impl WidgetImpl for ProjectsPage {}
 impl BoxImpl for ProjectsPage {}
 
@@ -108,8 +138,17 @@ impl ProjectsPage {
         self.refresh();
     }
 
-    /// Choisit entre l'attente, un message et la liste, puis compte les
-    /// projets terminés.
+    fn set_view(&self, view: String) {
+        self.view.replace(view);
+        self.show_view();
+    }
+
+    fn show_view(&self) {
+        self.shown.set_visible_child_name(&self.view.borrow());
+    }
+
+    /// Choisit entre l'attente, un message et la liste, puis met à jour ce
+    /// qui dépend des dates des projets.
     fn refresh(&self) {
         let Some(projects) = self.projects.get() else {
             return;
@@ -127,7 +166,8 @@ impl ProjectsPage {
         self.retry.set_visible(can_retry);
         self.stack.set_visible_child_name(page);
 
-        // « Terminés 5 » ne s'affiche pas sans projet terminé.
+        // « Terminés 5 » ne s'affiche pas sans projet terminé, le choix de
+        // l'affichage pas sans projet.
         let today = dates::today();
         let finished = projects
             .list()
@@ -137,6 +177,24 @@ impl ProjectsPage {
             .count();
         self.finished_count.set_label(&finished.to_string());
         self.finished_button.set_visible(finished > 0);
+        self.views.set_visible(!empty);
+        self.show_view();
+        self.fill_timeline(today);
+    }
+
+    /// Les projets connus, tels que la frise et la fenêtre les lisent.
+    pub(super) fn known(&self) -> Vec<Known> {
+        self.projects
+            .get()
+            .map(|projects| {
+                projects
+                    .list()
+                    .iter::<Project>()
+                    .flatten()
+                    .map(|project| Known::of(&project))
+                    .collect()
+            })
+            .unwrap_or_default()
     }
 
     fn show_finished(&self) {
@@ -537,7 +595,6 @@ impl ProjectsPage {
         let Some(to) = slot(&ids(projects.list()), moved, target, after) else {
             return false;
         };
-
         let moved = moved.to_owned();
         glib::spawn_future_local(glib::clone!(
             #[weak(rename_to = imp)]
@@ -985,7 +1042,7 @@ mod tests {
             let (page, projects) = page(&api).await;
             let imp = page.imp();
             assert_eq!(cards(&page), ["Overkill", "Portfolio"]);
-            assert!(imp.finished_button.is_visible());
+            assert!(imp.finished_button.is_visible() && imp.views.is_visible());
             assert_eq!(imp.finished_count.label(), "2");
 
             // La fenêtre : le dernier terminé en premier, par année de fin.
@@ -1016,6 +1073,41 @@ mod tests {
             assert!(projects.change(PORTFOLIO, period(None)).await);
             assert_eq!(cards(&page), ["Overkill", "Portfolio"]);
             assert_eq!(imp.finished_count.label(), "2");
+        });
+    }
+
+    #[gtk::test]
+    fn the_timeline_shows_every_project_on_one_scale() {
+        let api = prepare(history_server());
+        on_gtk_loop(async {
+            let (page, _) = page(&api).await;
+            let imp = page.imp();
+            let shown = || imp.shown.visible_child_name().unwrap_or_default();
+            assert_eq!(shown(), "cards");
+            page.set_view("timeline");
+            assert_eq!(shown(), "timeline");
+
+            // Les projets en cours, du plus récent au plus ancien, puis les
+            // terminés, le dernier fini en premier.
+            assert_eq!(
+                texts(&*imp.lines),
+                [
+                    "Overkill",
+                    "depuis novembre 2026",
+                    "Portfolio",
+                    "depuis février 2025",
+                    "Lecture",
+                    "juin à septembre 2025",
+                    "Bot",
+                    "novembre 2024 à avril 2025",
+                ]
+            );
+            // Plus de dix-huit mois : un repère par année.
+            assert_eq!(texts(&*imp.marks)[..3], ["2024", "2025", "2026"]);
+
+            // L'affichage choisi reste en place quand la liste est relue.
+            imp.projects.get().expect("le service").load().await;
+            assert_eq!(shown(), "timeline");
         });
     }
 

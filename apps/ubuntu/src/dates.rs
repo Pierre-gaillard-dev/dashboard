@@ -127,6 +127,16 @@ pub fn months(start: Option<NaiveDate>, end: Option<NaiveDate>) -> String {
     }
 }
 
+/// Le repère d'un mois sur une frise : « févr. », ou « févr. 2026 ».
+pub fn month_mark(day: NaiveDate, dated: bool) -> String {
+    let name = SHORT_MONTHS[month_index(day)];
+    if dated {
+        format!("{name} {}", day.year())
+    } else {
+        name.to_owned()
+    }
+}
+
 /// Le titre d'un mois : « Décembre », ou « Décembre 2025 » pour une autre année.
 pub fn month(day: NaiveDate, today: NaiveDate) -> String {
     let name = MONTHS[month_index(day)];
@@ -163,6 +173,8 @@ mod tests {
             months(Some(day(2024, 10, 2)), Some(day(2024, 10, 28))),
             "octobre 2024"
         );
+        assert_eq!(month_mark(day(2026, 2, 1), false), "févr.");
+        assert_eq!(month_mark(day(2026, 1, 1), true), "janv. 2026");
     }
 
     #[test]

@@ -148,3 +148,30 @@ button.btn-quiet:disabled {
     transform: none;
   }
 }
+
+/* Le choix entre deux affichages d'une même page : une icône par affichage,
+   celle en place est teintée. */
+.views {
+  border-spacing: var(--space-2);
+}
+
+.views button.view {
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-item);
+  background: none;
+  box-shadow: none;
+  color: var(--fg-muted);
+  -gtk-icon-size: 18px;
+}
+
+.views button.view:hover {
+  background-color: var(--accent-hover-bg);
+}
+
+.views button.view:checked {
+  background-color: var(--accent-selected);
+  color: var(--accent-strong);
+}
