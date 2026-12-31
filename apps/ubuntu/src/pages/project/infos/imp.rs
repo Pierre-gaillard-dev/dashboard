@@ -6,6 +6,7 @@ use gtk::subclass::prelude::*;
 use gtk::{gdk, gio, glib};
 
 use crate::models::{BlocDraft, Change, Project, ProjectBloc, ProjectInfo, ProjectText};
+use crate::services::board::Board;
 use crate::services::projects::{Projects, SaveError, valid_slug, web_address};
 use crate::ui;
 
@@ -105,6 +106,34 @@ pub struct InfosTab {
     #[template_child]
     pub(super) stacks: TemplateChild<adw::WrapBox>,
     #[template_child]
+    pub(super) features_button: TemplateChild<gtk::MenuButton>,
+    #[template_child]
+    pub(super) features_panel: TemplateChild<gtk::Popover>,
+    #[template_child]
+    pub(super) feature_stack: TemplateChild<gtk::Stack>,
+    #[template_child]
+    pub(super) feature_search: TemplateChild<gtk::Entry>,
+    #[template_child]
+    pub(super) feature_search_error: TemplateChild<gtk::Label>,
+    #[template_child]
+    pub(super) feature_rows: TemplateChild<gtk::Box>,
+    #[template_child]
+    pub(super) feature_form: TemplateChild<gtk::Box>,
+    #[template_child]
+    pub(super) feature_name: TemplateChild<gtk::Entry>,
+    #[template_child]
+    pub(super) feature_error: TemplateChild<gtk::Label>,
+    #[template_child]
+    pub(super) feature_colors: TemplateChild<gtk::Box>,
+    #[template_child]
+    pub(super) delete_title: TemplateChild<gtk::Label>,
+    #[template_child]
+    pub(super) delete_text: TemplateChild<gtk::Label>,
+    #[template_child]
+    pub(super) keep_feature: TemplateChild<gtk::Button>,
+    #[template_child]
+    pub(super) features: TemplateChild<adw::WrapBox>,
+    #[template_child]
     pub(super) period_panel: TemplateChild<gtk::Popover>,
     #[template_child]
     pub(super) start_field: TemplateChild<gtk::ToggleButton>,
@@ -124,6 +153,12 @@ pub struct InfosTab {
     pub(super) ended: TemplateChild<gtk::Label>,
 
     pub(super) projects: OnceCell<Projects>,
+    /// Les tickets du projet : ses features sont leurs labels.
+    pub(super) board: OnceCell<Board>,
+    /// La feature ouverte dans le panneau, et la couleur choisie pour elle.
+    pub(super) feature_edited: RefCell<Option<(String, String)>>,
+    /// La feature sur laquelle le panneau s'ouvre : sa pastille a été cliquée.
+    pub(super) feature_wanted: RefCell<Option<String>>,
     pub(super) project: RefCell<Option<String>>,
     /// La fiche du projet affiché a été lue.
     loaded: Cell<bool>,
@@ -213,7 +248,7 @@ pub(super) fn clear(container: &gtk::Box) {
 pub(super) use crate::ui::form::tell;
 
 impl InfosTab {
-    pub(super) fn setup(&self, projects: &Projects) {
+    pub(super) fn setup(&self, projects: &Projects, board: &Board) {
         self.projects
             .set(projects.clone())
             .expect("l'onglet n'est configuré qu'une fois");
@@ -229,6 +264,7 @@ impl InfosTab {
         self.setup_image();
         self.setup_links();
         self.setup_stacks();
+        self.setup_features(board);
         self.setup_period();
     }
 
@@ -250,6 +286,11 @@ impl InfosTab {
         plain("save-links", Self::save_links);
         plain("close-panels", Self::close_panels);
         plain("ongoing", Self::set_ongoing);
+        plain("list-features", Self::list_features);
+        plain("save-feature", Self::save_feature);
+        plain("keep-feature", Self::keep_feature);
+        plain("ask-delete-feature", Self::ask_delete_feature);
+        plain("delete-feature", Self::delete_feature);
         let named = |name: &str, run: fn(&Self, &str)| {
             let action = gio::SimpleAction::new(name, Some(glib::VariantTy::STRING));
             action.connect_activate(glib::clone!(
@@ -265,6 +306,7 @@ impl InfosTab {
         };
         named("add-bloc", Self::add_bloc);
         named("open-bloc", Self::open_bloc);
+        named("edit-feature", Self::show_feature);
         self.obj().insert_action_group("infos", Some(&actions));
     }
 
@@ -287,6 +329,7 @@ impl InfosTab {
         self.image_panel.popdown();
         self.links_panel.popdown();
         self.stacks_panel.popdown();
+        self.features_panel.popdown();
         self.period_panel.popdown();
     }
 
@@ -670,6 +713,7 @@ impl InfosTab {
         self.cover_planet
             .add_css_class(&format!("planet-{}", project.color()));
         self.fill(&ProjectInfo::default());
+        self.fill_features();
     }
 
     pub(super) fn load(&self) {
@@ -915,7 +959,7 @@ mod tests {
         session.restore().await;
         let tab: super::super::InfosTab = glib::Object::new();
         tab.imp().today.set(NaiveDate::from_ymd_opt(2026, 12, 28));
-        tab.setup(&Projects::new(&session));
+        tab.setup(&Projects::new(&session), &Board::new(&session));
         tab.show(&Project::new(PROJECT, "Overkill", "blue"));
         tab.load();
         until(async || tab.imp().description.label() == FRENCH).await;

@@ -845,6 +845,253 @@ template $OverkillInfosTab: Box {
 
           Box {
             Label {
+              label: "Features";
+              xalign: 0;
+              hexpand: true;
+
+              styles [
+                "block-title",
+              ]
+            }
+
+            MenuButton features_button {
+              icon-name: "ph-pencil-simple-symbolic";
+              tooltip-text: "Modifier les features";
+
+              styles [
+                "btn-quiet",
+                "pencil",
+              ]
+
+              popover: Popover features_panel {
+                has-arrow: false;
+                halign: end;
+
+                styles [
+                  "menu",
+                  "panel",
+                  "picker",
+                  "features",
+                ]
+
+                child: Stack feature_stack {
+                  vhomogeneous: false;
+
+                  StackPage {
+                    name: "list";
+
+                    child: Box {
+                      orientation: vertical;
+
+                      Box {
+                        orientation: vertical;
+
+                        styles [
+                          "form-field",
+                        ]
+
+                        Entry feature_search {
+                          placeholder-text: "Chercher ou créer";
+                          primary-icon-name: "ph-magnifying-glass-symbolic";
+                          max-length: 100;
+
+                          accessibility {
+                            label: "Chercher ou créer une feature";
+                          }
+                        }
+
+                        Label feature_search_error {
+                          visible: false;
+                          xalign: 0;
+                          wrap: true;
+                          max-width-chars: 30;
+
+                          styles [
+                            "error",
+                          ]
+                        }
+                      }
+
+                      ScrolledWindow {
+                        hscrollbar-policy: never;
+                        max-content-height: 232;
+                        propagate-natural-height: true;
+
+                        child: Box feature_rows {
+                          orientation: vertical;
+                          accessible-role: list;
+
+                          accessibility {
+                            label: "Features";
+                          }
+                        };
+                      }
+                    };
+                  }
+
+                  StackPage {
+                    name: "form";
+
+                    child: Box feature_form {
+                      orientation: vertical;
+
+                      Box {
+                        orientation: vertical;
+
+                        styles [
+                          "form-field",
+                        ]
+
+                        Entry feature_name {
+                          placeholder-text: "Nom de la feature";
+                          max-length: 100;
+
+                          accessibility {
+                            label: "Nom de la feature";
+                          }
+                        }
+
+                        Label feature_error {
+                          visible: false;
+                          xalign: 0;
+                          wrap: true;
+                          max-width-chars: 30;
+
+                          styles [
+                            "error",
+                          ]
+                        }
+                      }
+
+                      Box feature_colors {
+                        accessible-role: radio_group;
+
+                        accessibility {
+                          label: "Couleur";
+                        }
+
+                        styles [
+                          "swatches",
+                        ]
+                      }
+
+                      Box {
+                        styles [
+                          "in-place-actions",
+                        ]
+
+                        Button {
+                          label: "Enregistrer";
+                          action-name: "infos.save-feature";
+
+                          styles [
+                            "btn",
+                            "btn-primary",
+                            "small",
+                          ]
+                        }
+
+                        Button {
+                          label: "Annuler";
+                          action-name: "infos.list-features";
+
+                          styles [
+                            "btn-quiet",
+                            "text",
+                          ]
+                        }
+
+                        Button {
+                          icon-name: "ph-trash-symbolic";
+                          tooltip-text: "Supprimer la feature";
+                          action-name: "infos.ask-delete-feature";
+                          halign: end;
+                          hexpand: true;
+
+                          styles [
+                            "btn-quiet",
+                          ]
+                        }
+                      }
+                    };
+                  }
+
+                  StackPage {
+                    name: "delete";
+
+                    child: Box {
+                      orientation: vertical;
+
+                      Label delete_title {
+                        xalign: 0;
+                        wrap: true;
+                        max-width-chars: 30;
+
+                        styles [
+                          "delete-title",
+                        ]
+                      }
+
+                      Label delete_text {
+                        xalign: 0;
+                        wrap: true;
+                        max-width-chars: 30;
+
+                        styles [
+                          "t-caption",
+                          "muted",
+                        ]
+                      }
+
+                      Box {
+                        styles [
+                          "in-place-actions",
+                        ]
+
+                        Button {
+                          label: "Supprimer";
+                          action-name: "infos.delete-feature";
+
+                          styles [
+                            "btn",
+                            "btn-danger",
+                            "small",
+                          ]
+                        }
+
+                        Button keep_feature {
+                          label: "Garder";
+                          action-name: "infos.keep-feature";
+
+                          styles [
+                            "btn-quiet",
+                            "text",
+                          ]
+                        }
+                      }
+                    };
+                  }
+                };
+              };
+            }
+          }
+
+          Adw.WrapBox features {
+            child-spacing: 6;
+            line-spacing: 6;
+            natural-line-length: 300;
+          }
+        }
+
+        Box {
+          orientation: vertical;
+
+          styles [
+            "block",
+          ]
+
+          Box {
+            Label {
               label: "Période";
               xalign: 0;
               hexpand: true;

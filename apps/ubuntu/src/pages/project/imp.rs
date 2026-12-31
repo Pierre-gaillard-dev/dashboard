@@ -89,6 +89,10 @@ impl ObjectSubclass for ProjectPage {
         klass.install_action("project.delete", None, |page, _, _| {
             page.imp().confirm_delete();
         });
+        klass.install_action("project.manage-features", None, |page, _, _| {
+            page.set_tab("infos");
+            page.imp().infos.manage_features();
+        });
     }
 
     fn instance_init(obj: &glib::subclass::InitializingObject<Self>) {
@@ -119,7 +123,7 @@ impl ProjectPage {
             .expect("la page n'est configurée qu'une fois");
         self.tickets.setup(board);
         self.timeline.setup(board);
-        self.infos.setup(projects);
+        self.infos.setup(projects, board);
         self.setup_name_entry();
 
         board.connect_changed(glib::clone!(

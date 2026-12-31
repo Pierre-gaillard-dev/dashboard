@@ -1,8 +1,9 @@
 //! L'onglet Infos d'un projet : sa page de portfolio, ses liens, ses
-//! technologies et sa période. La fiche se modifie sur place, section par
-//! section.
+//! technologies, ses features et sa période. La fiche se modifie sur place,
+//! section par section.
 
 mod blocs;
+mod features;
 mod imp;
 mod links;
 mod period;
@@ -12,6 +13,7 @@ use gtk::glib;
 use gtk::subclass::prelude::*;
 
 use crate::models::Project;
+use crate::services::board::Board;
 use crate::services::projects::Projects;
 
 glib::wrapper! {
@@ -21,8 +23,14 @@ glib::wrapper! {
 }
 
 impl InfosTab {
-    pub fn setup(&self, projects: &Projects) {
-        self.imp().setup(projects);
+    pub fn setup(&self, projects: &Projects, board: &Board) {
+        self.imp().setup(projects, board);
+    }
+
+    /// Ouvre le panneau des features : « Gérer les features » d'un ticket
+    /// y mène.
+    pub fn manage_features(&self) {
+        self.imp().manage_features();
     }
 
     /// Change de projet. Sa fiche n'est lue qu'à l'affichage de l'onglet.

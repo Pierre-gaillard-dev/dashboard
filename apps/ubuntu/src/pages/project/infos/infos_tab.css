@@ -258,6 +258,90 @@ popover.picker .none {
   padding: var(--space-8) var(--space-12);
 }
 
+/* Une feature de la fiche : son point de couleur, puis son nom. Un clic
+   l'ouvre dans le panneau. */
+infos-tab button.feature-chip {
+  min-height: 26px;
+  padding: 0 var(--space-10);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-label);
+  background: none;
+  background-color: var(--control-bg);
+  box-shadow: none;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+infos-tab button.feature-chip:hover {
+  border-color: var(--accent-text);
+  background-color: var(--accent-hover-bg);
+}
+
+infos-tab button.feature-chip > box {
+  border-spacing: var(--space-6);
+}
+
+/* Le panneau des features : la liste, une feature ouverte, la
+   confirmation de sa suppression. */
+popover.features stack > box {
+  border-spacing: var(--space-10);
+}
+
+popover.features button.menu-row > box {
+  border-spacing: var(--space-10);
+}
+
+popover.features button.menu-row .count {
+  color: var(--fg-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+popover.features button.menu-row image {
+  color: var(--fg-muted);
+}
+
+popover.features button.menu-row.create {
+  font-weight: 600;
+}
+
+/* Les huit teintes : la choisie est entourée. */
+popover.features .swatches {
+  margin: 0 -4px;
+  border-spacing: var(--space-4);
+}
+
+popover.features button.swatch {
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background: none;
+  box-shadow: none;
+}
+
+popover.features button.swatch:hover {
+  background-color: var(--accent-hover-bg);
+}
+
+popover.features button.swatch.chosen {
+  border-color: var(--fg);
+}
+
+popover.features .delete-title {
+  font-weight: 600;
+}
+
+popover.features button.btn-danger {
+  border: 1.5px solid var(--danger);
+  color: var(--danger);
+}
+
+popover.features button.btn-danger:hover {
+  background-color: var(--danger-soft);
+}
+
 /* Le début et la fin, au-dessus du calendrier. */
 popover.panel .period-fields {
   border-spacing: var(--space-8);
