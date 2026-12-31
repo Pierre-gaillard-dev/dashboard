@@ -39,6 +39,15 @@ fn counts(todo: usize, doing: usize) -> String {
     }
 }
 
+/// Le rang que prend un projet lâché sur un autre, avant ou après lui.
+/// `None` s'il ne change pas de place.
+pub fn slot(order: &[String], moved: &str, target: &str, after: bool) -> Option<usize> {
+    let from = order.iter().position(|id| id == moved)?;
+    let others: Vec<&String> = order.iter().filter(|id| *id != moved).collect();
+    let to = others.iter().position(|id| *id == target)? + usize::from(after);
+    (to != from).then_some(to)
+}
+
 /// Pourquoi un enregistrement n'a pas abouti.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SaveError {
@@ -340,6 +349,48 @@ impl Projects {
                 );
             }
         }
+    }
+
+    /// Déplace un projet au rang `to` de la liste. La liste le montre tout
+    /// de suite ; un refus de l'API la relit.
+    pub async fn move_project(&self, id: &str, to: usize) -> bool {
+        let list = self.list();
+        let Some(from) = list
+            .iter::<Project>()
+            .flatten()
+            .position(|project| project.id() == id)
+        else {
+            return false;
+        };
+        let to = to.min(list.n_items() as usize - 1);
+        if to == from {
+            return true;
+        }
+        if let Some(project) = list.item(from as u32).and_downcast::<Project>() {
+            list.remove(from as u32);
+            list.insert(to as u32, &project);
+        }
+        // La couleur d'un projet suit son rang.
+        for (rank, project) in list.iter::<Project>().flatten().enumerate() {
+            project.set_color(color_at(rank));
+        }
+
+        let request = api::Move {
+            position: to as i64,
+        };
+        let id = id.to_owned();
+        let moved = self
+            .session()
+            .call(move |client| {
+                let (id, request) = (id.clone(), request.clone());
+                async move { client.move_project(&id, request).await }
+            })
+            .await;
+        if heard(moved).is_none() {
+            self.load().await;
+            return false;
+        }
+        true
     }
 
     /// La fiche d'un projet. `None` si l'API ne répond pas.
@@ -735,5 +786,20 @@ mod tests {
         assert_eq!(counts(2, 0), "2 à faire");
         assert_eq!(counts(0, 1), "1 en cours");
         assert_eq!(counts(0, 0), "Aucun ticket");
+    }
+
+    #[test]
+    fn a_dropped_project_takes_the_side_it_is_dropped_on() {
+        let order: Vec<String> = ["a", "b", "c", "d"].map(str::to_owned).to_vec();
+        let slot = |moved: &str, target: &str, after: bool| slot(&order, moved, target, after);
+        assert_eq!(slot("a", "c", true), Some(2));
+        assert_eq!(slot("a", "c", false), Some(1));
+        assert_eq!(slot("d", "a", false), Some(0));
+        assert_eq!(slot("d", "b", true), Some(2));
+        // Sur elle-même, ou du côté où elle est déjà : rien ne change.
+        assert_eq!(slot("b", "b", true), None);
+        assert_eq!(slot("b", "a", true), None);
+        assert_eq!(slot("b", "c", false), None);
+        assert_eq!(slot("a", "x", true), None);
     }
 }

@@ -67,17 +67,19 @@ template $OverkillProjectsPage: Box {
     StackPage {
       name: "list";
 
-      child: ScrolledWindow {
-        hscrollbar-policy: never;
+      child: Overlay list {
+        child: ScrolledWindow {
+          hscrollbar-policy: never;
 
-        child: FlowBox grid {
-          valign: start;
-          homogeneous: true;
-          selection-mode: none;
-          min-children-per-line: 2;
-          max-children-per-line: 2;
-          column-spacing: 18;
-          row-spacing: 18;
+          child: FlowBox grid {
+            valign: start;
+            homogeneous: true;
+            selection-mode: none;
+            min-children-per-line: 2;
+            max-children-per-line: 2;
+            column-spacing: 18;
+            row-spacing: 18;
+          };
         };
       };
     }

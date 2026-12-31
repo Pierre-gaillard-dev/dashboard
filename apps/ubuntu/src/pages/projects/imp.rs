@@ -7,11 +7,12 @@ use gtk::{gdk, glib};
 
 use crate::models::{Project, TicketData};
 use crate::services::board::LoadState;
-use crate::services::projects::Projects;
+use crate::services::projects::{Projects, slot};
 use crate::ui;
 
 /// Le nombre de tickets en cours qu'une carte montre.
 const SHOWN: usize = 2;
+const FAILURE: &str = "L'enregistrement n'a pas abouti";
 
 #[derive(Default, gtk::CompositeTemplate)]
 #[template(resource = "/dev/overkill/Dashboard/ui/projects_page.ui")]
@@ -23,12 +24,17 @@ pub struct ProjectsPage {
     #[template_child]
     retry: TemplateChild<gtk::Button>,
     #[template_child]
+    list: TemplateChild<gtk::Overlay>,
+    #[template_child]
     pub(super) grid: TemplateChild<gtk::FlowBox>,
 
     projects: OnceCell<Projects>,
     /// Les images déjà téléchargées, par adresse : une carte refaite ne
     /// retélécharge pas la sienne.
     covers: RefCell<HashMap<String, gdk::Texture>>,
+    /// Le projet en train d'être glissé.
+    dragged: RefCell<Option<String>>,
+    toast: ui::Toast,
 }
 
 #[glib::object_subclass]
@@ -57,6 +63,7 @@ impl ProjectsPage {
             .set(projects.clone())
             .expect("la page n'est configurée qu'une fois");
 
+        self.list.add_overlay(self.toast.widget());
         self.grid.bind_model(
             Some(projects.list()),
             glib::clone!(
@@ -311,8 +318,23 @@ impl ProjectsPage {
         ));
         card.add_controller(click);
 
+        // Les traits qui montrent où ira la carte glissée, dans la gouttière.
+        let place = gtk::Overlay::builder().child(&card).build();
+        place.add_css_class("project-place");
+        for (side, align) in [("before", gtk::Align::Start), ("after", gtk::Align::End)] {
+            let mark = gtk::Box::builder()
+                .halign(align)
+                .can_target(false)
+                .accessible_role(gtk::AccessibleRole::Presentation)
+                .build();
+            mark.add_css_class("drop-mark");
+            mark.add_css_class(side);
+            place.add_overlay(&mark);
+        }
+        self.make_movable(&place, &card, &project.id());
+
         let child = gtk::FlowBoxChild::builder()
-            .child(&card)
+            .child(&place)
             .focusable(false)
             .build();
         // La carte partie, le projet ne la prévient plus.
@@ -372,6 +394,126 @@ impl ProjectsPage {
             }
         ));
     }
+
+    /* ───────────── Ordre des projets ───────────── */
+
+    /// Une carte se glisse sur une autre : elle se pose avant ou après,
+    /// selon la moitié survolée.
+    fn make_movable(&self, place: &gtk::Overlay, card: &gtk::Box, id: &str) {
+        let drag = gtk::DragSource::builder()
+            .actions(gdk::DragAction::MOVE)
+            .build();
+        let moved = id.to_owned();
+        drag.connect_prepare(move |_, _, _| {
+            Some(gdk::ContentProvider::for_value(&moved.to_value()))
+        });
+        let moved = id.to_owned();
+        drag.connect_drag_begin(glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
+            #[weak]
+            place,
+            #[weak]
+            card,
+            move |drag, _| {
+                drag.set_icon(Some(&gtk::WidgetPaintable::new(Some(&card))), 0, 0);
+                place.add_css_class("dragged");
+                imp.dragged.replace(Some(moved.clone()));
+            }
+        ));
+        drag.connect_drag_end(glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
+            #[weak]
+            place,
+            move |_, _, _| {
+                place.remove_css_class("dragged");
+                imp.dragged.replace(None);
+            }
+        ));
+        place.add_controller(drag);
+
+        let drop = gtk::DropTarget::new(glib::Type::STRING, gdk::DragAction::MOVE);
+        let target = id.to_owned();
+        drop.connect_motion(glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
+            #[weak]
+            place,
+            #[upgrade_or]
+            gdk::DragAction::empty(),
+            move |_, x, _| {
+                place.remove_css_class("drop-before");
+                place.remove_css_class("drop-after");
+                let dragged = imp.dragged.borrow().clone();
+                // Sur elle-même, la carte ne va nulle part.
+                if dragged.is_none() || dragged.as_deref() == Some(target.as_str()) {
+                    return gdk::DragAction::empty();
+                }
+                place.add_css_class(if x > f64::from(place.width()) / 2.0 {
+                    "drop-after"
+                } else {
+                    "drop-before"
+                });
+                gdk::DragAction::MOVE
+            }
+        ));
+        drop.connect_leave(glib::clone!(
+            #[weak]
+            place,
+            move |_| {
+                place.remove_css_class("drop-before");
+                place.remove_css_class("drop-after");
+            }
+        ));
+        let target = id.to_owned();
+        drop.connect_drop(glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
+            #[weak]
+            place,
+            #[upgrade_or]
+            false,
+            move |_, value, x, _| {
+                let after = x > f64::from(place.width()) / 2.0;
+                place.remove_css_class("drop-before");
+                place.remove_css_class("drop-after");
+                let Ok(moved) = value.get::<String>() else {
+                    return false;
+                };
+                imp.drop_project(&moved, &target, after)
+            }
+        ));
+        place.add_controller(drop);
+    }
+
+    /// Pose le projet `moved` avant ou après `target`. `false` s'il ne
+    /// change pas de place.
+    pub(super) fn drop_project(&self, moved: &str, target: &str, after: bool) -> bool {
+        let Some(projects) = self.projects.get().cloned() else {
+            return false;
+        };
+        let order: Vec<String> = projects
+            .list()
+            .iter::<Project>()
+            .flatten()
+            .map(|project| project.id())
+            .collect();
+        let Some(to) = slot(&order, moved, target, after) else {
+            return false;
+        };
+        let moved = moved.to_owned();
+        glib::spawn_future_local(glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
+            async move {
+                if !projects.move_project(&moved, to).await {
+                    imp.toast.show(FAILURE, false, false);
+                }
+            }
+        ));
+        true
+    }
 }
 
 #[cfg(test)]
@@ -379,7 +521,7 @@ mod tests {
     use std::time::Duration;
 
     use serde_json::{Value, json};
-    use wiremock::matchers::{method, path};
+    use wiremock::matchers::{method, path, path_regex};
     use wiremock::{Mock, MockServer, ResponseTemplate};
 
     use super::*;
@@ -412,8 +554,9 @@ mod tests {
     }
 
     /// Trois projets : le premier a trois tickets en cours et un à faire, le
-    /// deuxième un seul à faire, le dernier aucun.
-    async fn projects_server() -> MockServer {
+    /// deuxième un seul à faire, le dernier aucun. Déplacer un projet
+    /// répond `moved`.
+    async fn projects_server(moved: u16) -> MockServer {
         let api = server().await;
         let overkill = json!([
             ticket(
@@ -467,6 +610,11 @@ mod tests {
                 .mount(&api)
                 .await;
         }
+        Mock::given(method("POST"))
+            .and(path_regex("^/v1/projects/[^/]+/move$"))
+            .respond_with(ResponseTemplate::new(moved).set_body_json(project(EDITOR, "Éditeur", 0)))
+            .mount(&api)
+            .await;
         api
     }
 
@@ -514,6 +662,15 @@ mod tests {
         texts(&card)
     }
 
+    fn order(projects: &Projects) -> Vec<(String, String)> {
+        projects
+            .list()
+            .iter::<Project>()
+            .flatten()
+            .map(|project| (project.name(), project.color()))
+            .collect()
+    }
+
     #[test]
     fn a_card_says_what_its_two_tickets_leave_out() {
         assert_eq!(remainder(0).as_deref(), Some("Rien en cours"));
@@ -524,7 +681,7 @@ mod tests {
 
     #[gtk::test]
     fn a_card_sums_up_the_tickets_of_its_project() {
-        let api = prepare(projects_server());
+        let api = prepare(projects_server(200));
         on_gtk_loop(async {
             let (page, _) = page(&api).await;
             assert_eq!(
@@ -570,7 +727,7 @@ mod tests {
         // Un PNG d'un pixel.
         const PIXEL: &str = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
         let api = prepare(async {
-            let api = projects_server().await;
+            let api = projects_server(200).await;
             let pixel = base64::engine::general_purpose::STANDARD
                 .decode(PIXEL)
                 .expect("l'image du test est lisible");
@@ -597,6 +754,79 @@ mod tests {
             assert!(!picture.is_visible());
             project.set_cover("");
             assert!(!picture.is_visible());
+        });
+    }
+
+    #[gtk::test]
+    fn a_dropped_card_moves_its_project() {
+        let api = prepare(projects_server(200));
+        on_gtk_loop(async {
+            let (page, projects) = page(&api).await;
+            let imp = page.imp();
+            let moves = async || {
+                let requests = api.received_requests().await.unwrap_or_default();
+                requests
+                    .iter()
+                    .filter(|request| request.method.as_str() == "POST")
+                    .filter(|request| request.url.path().ends_with("/move"))
+                    .map(|request| {
+                        let body: Value = request.body_json().unwrap_or(Value::Null);
+                        (request.url.path().to_owned(), body)
+                    })
+                    .collect::<Vec<_>>()
+            };
+
+            // Sur elle-même, ou du côté où elle est déjà : rien ne part.
+            assert!(!imp.drop_project(EDITOR, EDITOR, false));
+            assert!(!imp.drop_project(EDITOR, PORTFOLIO, true));
+
+            // Lâchée sur la moitié gauche de la première, elle passe devant.
+            assert!(imp.drop_project(EDITOR, PROJECT, false));
+            until(|| order(&projects)[0].0 == "Éditeur").await;
+            assert_eq!(
+                order(&projects),
+                [
+                    ("Éditeur".to_owned(), "blue".to_owned()),
+                    ("Overkill".to_owned(), "copper".to_owned()),
+                    ("Portfolio".to_owned(), "teal".to_owned()),
+                ]
+            );
+            assert_eq!(card(&page, 0)[0], "Éditeur");
+            for _ in 0..200 {
+                if !moves().await.is_empty() {
+                    break;
+                }
+                glib::timeout_future(Duration::from_millis(10)).await;
+            }
+            assert_eq!(
+                moves().await,
+                [(
+                    format!("/v1/projects/{EDITOR}/move"),
+                    json!({ "position": 0 })
+                )]
+            );
+        });
+    }
+
+    #[gtk::test]
+    fn a_refused_move_puts_the_cards_back() {
+        let api = prepare(projects_server(500));
+        on_gtk_loop(async {
+            let (page, projects) = page(&api).await;
+            let imp = page.imp();
+            assert!(imp.drop_project(PROJECT, EDITOR, true));
+
+            // L'API a refusé : un toast le dit, et la liste relue retrouve
+            // son ordre.
+            until(|| texts(imp.toast.widget()).contains(&FAILURE.to_owned())).await;
+            assert_eq!(
+                order(&projects),
+                [
+                    ("Overkill".to_owned(), "blue".to_owned()),
+                    ("Portfolio".to_owned(), "copper".to_owned()),
+                    ("Éditeur".to_owned(), "teal".to_owned()),
+                ]
+            );
         });
     }
 }

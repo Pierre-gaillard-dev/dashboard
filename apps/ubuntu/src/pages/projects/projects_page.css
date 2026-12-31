@@ -104,6 +104,33 @@ projects-page .project-doing .nothing {
   color: var(--fg-muted);
 }
 
+/* Changer l'ordre : la carte glissée s'estompe, un trait dans la gouttière
+   montre où elle ira. */
+projects-page .project-place.dragged {
+  opacity: 0.45;
+}
+
+projects-page .project-place .drop-mark {
+  min-width: 4px;
+  margin: var(--space-6) 0;
+  border-radius: 4px;
+  background-color: var(--focus-ring);
+  opacity: 0;
+}
+
+projects-page .project-place .drop-mark.before {
+  transform: translateX(-11px);
+}
+
+projects-page .project-place .drop-mark.after {
+  transform: translateX(11px);
+}
+
+projects-page .project-place.drop-before .drop-mark.before,
+projects-page .project-place.drop-after .drop-mark.after {
+  opacity: 1;
+}
+
 @media (prefers-reduced-motion: reduce) {
   projects-page .project-card {
     transition: none;
