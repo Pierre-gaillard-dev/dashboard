@@ -6,7 +6,10 @@ import {
   type Project,
   type ProjectBloc,
   type ProjectDetail,
+  type ProjectFinished,
   type Stack,
+  type Status,
+  type Ticket,
 } from '@dashboard/shared';
 import { describe, expect, it } from 'vitest';
 import { deleteProject, purgeDeletedProjects } from '../src/data/database/projects/projects.mutations.ts';
@@ -284,6 +287,70 @@ describe('projects', () => {
     expect(all.map((p) => p.translations[0]?.title)).toEqual(['Premier', 'Ancien essai', 'Dernier']);
     expect((await request<unknown[]>('GET', `/v1/projects/${project.id}/tickets`)).body).toHaveLength(1);
     expect((await request<DeletedProject[]>('GET', '/v1/projects/deleted')).body).toEqual([]);
+  });
+
+  it('fin d’un projet : la date et les tickets ouverts archivés d’un coup, puis défaits', async () => {
+    const { body: project } = await request<Project>('POST', '/v1/projects', { name: 'À finir' });
+    const { body: other } = await request<Project>('POST', '/v1/projects', { name: 'Autre' });
+    const statuses = (await request<Status[]>('GET', '/v1/statuses')).body;
+    const statusId = (slug: string) => statuses.find((status) => status.slug === slug)?.id;
+    const add = async (projectId: string, name: string, more: object = {}) =>
+      (await request<Ticket>('POST', `/v1/projects/${projectId}/tickets`, { name, ...more })).body;
+    const todo = await add(project.id, 'À faire');
+    const doing = await add(project.id, 'En cours', { statusId: statusId('in-progress') });
+    await add(project.id, 'Terminé', { statusId: statusId('done') });
+    await add(project.id, 'Sous-ticket', { parentId: todo.id });
+    const old = await add(project.id, 'Déjà archivé');
+    await request('PATCH', `/v1/tickets/${old.id}`, { isArchived: true });
+    const elsewhere = await add(other.id, 'Ailleurs');
+    const archived = async (projectId: string) =>
+      (await request<Ticket[]>('GET', `/v1/projects/${projectId}/tickets?includeArchived=true`)).body
+        .filter((ticket) => ticket.isArchived)
+        .map((ticket) => ticket.name)
+        .sort();
+
+    // Sans archivage : seule la date change.
+    const kept = await request<ProjectFinished>('POST', `/v1/projects/${project.id}/finish`, {
+      endDate: '2026-12-28',
+      archiveOpenTickets: false,
+    });
+    expect(kept.status).toBe(200);
+    expect(kept.body.project.endDate).toBe('2026-12-28');
+    expect(kept.body.archivedTicketIds).toEqual([]);
+    expect(await archived(project.id)).toEqual(['Déjà archivé']);
+
+    // Avec : les tickets de premier niveau à faire et en cours, pas les autres.
+    const finished = await request<ProjectFinished>('POST', `/v1/projects/${project.id}/finish`, {
+      endDate: '2026-12-30',
+      archiveOpenTickets: true,
+    });
+    expect(finished.body.project.endDate).toBe('2026-12-30');
+    expect([...finished.body.archivedTicketIds].sort()).toEqual([todo.id, doing.id].sort());
+    expect(await archived(project.id)).toEqual(['Déjà archivé', 'En cours', 'À faire'].sort());
+    expect(await archived(other.id)).toEqual([]);
+
+    // Défaire : la date d'avant, et ces tickets-là seulement. Celui d'un autre projet est ignoré.
+    await request('PATCH', `/v1/tickets/${elsewhere.id}`, { isArchived: true });
+    const reopened = await request<Project>('POST', `/v1/projects/${project.id}/reopen`, {
+      endDate: null,
+      ticketIds: [...finished.body.archivedTicketIds, elsewhere.id],
+    });
+    expect(reopened.status).toBe(200);
+    expect(reopened.body.endDate).toBeNull();
+    expect(await archived(project.id)).toEqual(['Déjà archivé']);
+    expect(await archived(other.id)).toEqual(['Ailleurs']);
+
+    // Un projet inconnu ou supprimé, une date illisible.
+    const bad = await request('POST', `/v1/projects/${project.id}/finish`, {
+      endDate: 'demain',
+      archiveOpenTickets: true,
+    });
+    expect(bad.status).toBe(400);
+    await request('DELETE', `/v1/projects/${project.id}`);
+    const body = { endDate: '2026-12-30', archiveOpenTickets: true };
+    expect((await request('POST', `/v1/projects/${project.id}/finish`, body)).status).toBe(404);
+    const undo = { endDate: null, ticketIds: [] };
+    expect((await request('POST', `/v1/projects/${project.id}/reopen`, undo)).status).toBe(404);
   });
 
   it('effacement : au bout du délai, le projet et ses tickets n’existent plus', async () => {

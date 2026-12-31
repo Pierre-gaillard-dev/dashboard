@@ -9,6 +9,9 @@ import {
   ProjectBlocUpdateSchema,
   ProjectCreateSchema,
   ProjectDetailSchema,
+  ProjectFinishSchema,
+  ProjectFinishedSchema,
+  ProjectReopenSchema,
   ProjectSchema,
   ProjectTranslationParamsSchema,
   ProjectTranslationUpsertSchema,
@@ -152,6 +155,38 @@ export const restoreProjectRoute = createRoute({
   description: 'Il revient à sa place dans l’ordre, avec ses tickets et sa visibilité d’avant.',
   request: { params: IdParamsSchema },
   responses: { 200: jsonContent(ProjectSchema, 'Projet restauré'), 404: errors[404] },
+});
+
+export const finishProjectRoute = createRoute({
+  operationId: 'finishProject',
+  method: 'post',
+  path: `${API_PREFIX}/projects/{id}/finish`,
+  tags: ['projects'],
+  summary: 'Terminer un projet',
+  description:
+    'Pose la date de fin et, si demandé, archive d’un coup les tickets de premier niveau à faire ou en cours. Tout passe, ou rien.',
+  request: { params: IdParamsSchema, body: jsonBody(ProjectFinishSchema) },
+  responses: {
+    200: jsonContent(ProjectFinishedSchema, 'Projet terminé, avec les tickets archivés par cet appel'),
+    400: errors[400],
+    404: errors[404],
+  },
+});
+
+export const reopenProjectRoute = createRoute({
+  operationId: 'reopenProject',
+  method: 'post',
+  path: `${API_PREFIX}/projects/{id}/reopen`,
+  tags: ['projects'],
+  summary: 'Défaire la fin d’un projet',
+  description:
+    'Remet la date de fin donnée (null = en cours) et sort des archives les tickets cités. Un ticket d’un autre projet est ignoré.',
+  request: { params: IdParamsSchema, body: jsonBody(ProjectReopenSchema) },
+  responses: {
+    200: jsonContent(ProjectSchema, 'Projet remis comme avant'),
+    400: errors[400],
+    404: errors[404],
+  },
 });
 
 export const upsertProjectTranslationRoute = createRoute({

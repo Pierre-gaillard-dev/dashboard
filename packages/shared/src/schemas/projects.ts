@@ -119,6 +119,32 @@ export const ProjectTranslationUpsertSchema = ProjectTranslationSchema.omit({ la
   })
   .openapi('ProjectTranslationUpsert');
 
+/**
+ * Terminer un projet : sa date de fin et, au choix, ses tickets encore ouverts archivés d'un coup.
+ * Un ticket ouvert est un ticket de premier niveau, non archivé, à faire ou en cours.
+ */
+export const ProjectFinishSchema = z
+  .object({
+    endDate: DateSchema,
+    archiveOpenTickets: z.boolean().openapi({ description: 'Archiver les tickets à faire et en cours' }),
+  })
+  .openapi('ProjectFinish');
+
+export const ProjectFinishedSchema = z
+  .object({
+    project: ProjectSchema,
+    archivedTicketIds: z.array(UuidSchema).openapi({ description: 'Les tickets que cet appel a archivés' }),
+  })
+  .openapi('ProjectFinished');
+
+/** Défaire la fin d'un projet : la date de fin d'avant, et les tickets à sortir des archives. */
+export const ProjectReopenSchema = z
+  .object({
+    endDate: DateSchema.nullable(),
+    ticketIds: z.array(UuidSchema).max(1000).openapi({ description: 'Tickets du projet à désarchiver' }),
+  })
+  .openapi('ProjectReopen');
+
 /** Déplacement dans une liste ordonnée : index visé, borné à la taille de la liste. */
 export const MoveSchema = z
   .object({ position: PositionSchema.openapi({ description: 'Index visé (0 = premier)' }) })
@@ -205,4 +231,7 @@ export type Project = z.infer<typeof ProjectSchema>;
 export type DeletedProject = z.infer<typeof DeletedProjectSchema>;
 export type ProjectCreate = z.infer<typeof ProjectCreateSchema>;
 export type ProjectUpdate = z.infer<typeof ProjectUpdateSchema>;
+export type ProjectFinish = z.infer<typeof ProjectFinishSchema>;
+export type ProjectFinished = z.infer<typeof ProjectFinishedSchema>;
+export type ProjectReopen = z.infer<typeof ProjectReopenSchema>;
 export type ProjectTranslationUpsert = z.infer<typeof ProjectTranslationUpsertSchema>;

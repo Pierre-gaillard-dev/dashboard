@@ -12,7 +12,7 @@ import {
   writeBlocPositions,
 } from './projects.helpers.ts';
 import { findBloc, findProject, findStack } from './projects.queries.ts';
-import { label, ticket } from '../tickets/tickets.tables.ts';
+import { label, status, ticket } from '../tickets/tickets.tables.ts';
 import { project, projectBloc, stack, txProject, txProjectBloc } from './projects.tables.ts';
 import type {
   ProjectBlocRecord,
@@ -77,6 +77,78 @@ export const updateProject = async (
     return true;
   });
   return updated ? findProject(db, id) : undefined;
+};
+
+/**
+ * Termine le projet : pose sa date de fin et, si `archive`, archive ses tickets ouverts (premier
+ * niveau, non archivés, à faire ou en cours). Renvoie les tickets archivés, ou undefined si le
+ * projet n'existe pas.
+ */
+export const finishProject = async (
+  db: Executor,
+  id: string,
+  endDate: string,
+  archive: boolean,
+): Promise<{ project: ProjectRecord; archivedTicketIds: string[] } | undefined> => {
+  const archived = await db.transaction(async (tx) => {
+    const now = new Date();
+    const rows = await tx
+      .update(project)
+      .set({ endDate, updatedAt: now })
+      .where(and(eq(project.id, id), isNull(project.deletedAt)))
+      .returning({ id: project.id });
+    if (rows.length === 0) return undefined;
+    if (!archive) return [];
+    const open = tx
+      .select({ id: status.id })
+      .from(status)
+      .where(inArray(status.category, ['todo', 'in_progress']));
+    const tickets = await tx
+      .update(ticket)
+      .set({ isArchived: true, updatedAt: now })
+      .where(
+        and(
+          eq(ticket.projectId, id),
+          isNull(ticket.parentId),
+          eq(ticket.isArchived, false),
+          inArray(ticket.statusId, open),
+        ),
+      )
+      .returning({ id: ticket.id });
+    return tickets.map((row) => row.id);
+  });
+  if (!archived) return undefined;
+  const finished = await findProject(db, id);
+  return finished ? { project: finished, archivedTicketIds: archived } : undefined;
+};
+
+/**
+ * Défait la fin d'un projet : remet `endDate` et sort des archives ceux de ses tickets que
+ * `ticketIds` cite. Renvoie undefined si le projet n'existe pas.
+ */
+export const reopenProject = async (
+  db: Executor,
+  id: string,
+  endDate: string | null,
+  ticketIds: readonly string[],
+): Promise<ProjectRecord | undefined> => {
+  const reopened = await db.transaction(async (tx) => {
+    const now = new Date();
+    const rows = await tx
+      .update(project)
+      .set({ endDate, updatedAt: now })
+      .where(and(eq(project.id, id), isNull(project.deletedAt)))
+      .returning({ id: project.id });
+    if (rows.length === 0) return false;
+    if (ticketIds.length > 0) {
+      await tx
+        .update(ticket)
+        .set({ isArchived: false, updatedAt: now })
+        .where(and(eq(ticket.projectId, id), inArray(ticket.id, [...ticketIds])));
+    }
+    return true;
+  });
+  return reopened ? findProject(db, id) : undefined;
 };
 
 /** Donne aux projets leur rang dans cette liste (0..n-1). */

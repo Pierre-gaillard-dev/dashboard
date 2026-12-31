@@ -7,6 +7,7 @@ import {
   deleteProjectRoute,
   deleteProjectTranslationRoute,
   deleteStackRoute,
+  finishProjectRoute,
   getProjectRoute,
   listDeletedProjectsRoute,
   listProjectBlocsRoute,
@@ -14,6 +15,7 @@ import {
   listStacksRoute,
   moveProjectBlocRoute,
   moveProjectRoute,
+  reopenProjectRoute,
   restoreProjectRoute,
   updateProjectBlocRoute,
   updateProjectRoute,
@@ -31,8 +33,10 @@ import {
   deleteProject,
   deleteProjectTranslation,
   deleteStack,
+  finishProject,
   moveBloc,
   moveProject,
+  reopenProject,
   restoreProject,
   updateBloc,
   updateProject,
@@ -152,6 +156,23 @@ export const projectsRoutes = ({ db, config }: Deps) => {
 
       .openapi(restoreProjectRoute, async (c) => {
         const project = await restoreProject(db, c.req.valid('param').id);
+        if (!project) throw notFound('Projet');
+        return c.json(toProjectDto(project), 200);
+      })
+
+      .openapi(finishProjectRoute, async (c) => {
+        const { endDate, archiveOpenTickets } = c.req.valid('json');
+        const finished = await finishProject(db, c.req.valid('param').id, endDate, archiveOpenTickets);
+        if (!finished) throw notFound('Projet');
+        return c.json(
+          { project: toProjectDto(finished.project), archivedTicketIds: finished.archivedTicketIds },
+          200,
+        );
+      })
+
+      .openapi(reopenProjectRoute, async (c) => {
+        const { endDate, ticketIds } = c.req.valid('json');
+        const project = await reopenProject(db, c.req.valid('param').id, endDate, ticketIds);
         if (!project) throw notFound('Projet');
         return c.json(toProjectDto(project), 200);
       })

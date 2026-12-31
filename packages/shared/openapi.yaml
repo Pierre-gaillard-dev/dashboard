@@ -538,6 +538,33 @@ components:
         - title
         - slug
         - color
+    ProjectFinished:
+      type: object
+      properties:
+        project:
+          $ref: "#/components/schemas/Project"
+        archivedTicketIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: Les tickets que cet appel a archivés
+      required:
+        - project
+        - archivedTicketIds
+    ProjectFinish:
+      type: object
+      properties:
+        endDate:
+          type: string
+          format: date
+          example: 2026-12-15
+        archiveOpenTickets:
+          type: boolean
+          description: Archiver les tickets à faire et en cours
+      required:
+        - endDate
+        - archiveOpenTickets
     ProjectDetail:
       allOf:
         - $ref: "#/components/schemas/Project"
@@ -576,6 +603,25 @@ components:
           description: Index visé (0 = premier)
       required:
         - position
+    ProjectReopen:
+      type: object
+      properties:
+        endDate:
+          type:
+            - string
+            - "null"
+          format: date
+          example: 2026-12-15
+        ticketIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 1000
+          description: Tickets du projet à désarchiver
+      required:
+        - endDate
+        - ticketIds
     ProjectBlocUpdate:
       type: object
       properties:
@@ -1947,6 +1993,45 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /v1/projects/{id}/finish:
+    post:
+      operationId: finishProject
+      tags:
+        - projects
+      summary: Terminer un projet
+      description: Pose la date de fin et, si demandé, archive d’un coup les tickets de premier niveau à faire ou en cours. Tout passe, ou rien.
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProjectFinish"
+      responses:
+        "200":
+          description: Projet terminé, avec les tickets archivés par cet appel
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectFinished"
+        "400":
+          description: Requête invalide
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Ressource introuvable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /v1/projects/deleted:
     get:
       operationId: listDeletedProjects
@@ -2024,6 +2109,45 @@ paths:
       responses:
         "200":
           description: Projet déplacé
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Project"
+        "400":
+          description: Requête invalide
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Ressource introuvable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/projects/{id}/reopen:
+    post:
+      operationId: reopenProject
+      tags:
+        - projects
+      summary: Défaire la fin d’un projet
+      description: Remet la date de fin donnée (null = en cours) et sort des archives les tickets cités. Un ticket d’un autre projet est ignoré.
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProjectReopen"
+      responses:
+        "200":
+          description: Projet remis comme avant
           content:
             application/json:
               schema:

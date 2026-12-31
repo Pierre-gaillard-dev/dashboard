@@ -37,6 +37,13 @@ Ce domaine gère les projets (utilisés par le Kanban et le portfolio) et leur c
 - **Effacement** : au bout de **30 jours** (`PROJECT_RETENTION_DAYS`), l'API efface le projet, ses tickets et ses labels. Elle le fait au démarrage, puis toutes les six heures. Les diagrammes du projet restent, sans projet (`project_id` vidé).
 - À faire avec les pièces jointes : effacer aussi leurs fichiers sur le disque, quand elles auront leurs routes.
 
+### Fin d'un projet
+
+- Un projet est **terminé** quand son `end_date` est aujourd'hui ou passé. Il n'y a pas d'autre statut : vider la date le remet en cours.
+- **Terminer** (`POST /v1/projects/{id}/finish`) pose la date de fin et, avec `archiveOpenTickets`, archive d'un coup les tickets **ouverts** : premier niveau, non archivés, à faire ou en cours. Leurs sous-tickets suivent leur parent, sans être archivés eux-mêmes. La réponse cite les tickets archivés par cet appel.
+- **Défaire** (`POST /v1/projects/{id}/reopen`) remet la date de fin donnée et sort des archives les tickets cités. Un ticket d'un autre projet est ignoré.
+- Chaque appel passe en entier ou pas du tout. Modifier `end_date` par `PATCH` reste possible : il ne touche pas aux tickets.
+
 ### Publication
 
 - `is_public = false` par défaut : le projet existe dans le dashboard (Kanban, diagrammes) sans être visible dans le portfolio.
