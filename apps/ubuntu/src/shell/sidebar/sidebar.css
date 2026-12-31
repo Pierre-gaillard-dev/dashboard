@@ -57,6 +57,41 @@ app-sidebar .account image {
   -gtk-icon-size: var(--icon-ui);
 }
 
+app-sidebar .account-state .sync-icon {
+  color: var(--accent-text);
+  -gtk-icon-size: 12px;
+}
+
+/* « Réessayer », pendant une coupure. */
+app-sidebar .account button.retry {
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-item);
+  background: none;
+  box-shadow: none;
+  color: var(--warning);
+}
+
+app-sidebar .account button.retry:hover {
+  background-color: var(--neutral-soft);
+}
+
+app-sidebar .account button.retry image {
+  color: var(--warning);
+  -gtk-icon-size: 16px;
+}
+
+/* Le rail replié : l'état du serveur, en bas à droite de l'avatar. */
+app-sidebar .avatar-pip {
+  min-width: 8px;
+  min-height: 8px;
+  margin: 0 -3px -2px 0;
+  border: 2px solid var(--ground);
+  border-radius: 50%;
+}
+
 /* Avatar : initiale sur l'accent, avec un reflet. */
 app-sidebar .avatar {
   min-width: 34px;

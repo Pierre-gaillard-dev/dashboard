@@ -14,7 +14,7 @@ use crate::pages::projects::{NewProjectDialog, ProjectsPage};
 use crate::pages::settings::SettingsPage;
 use crate::services::board::Board;
 use crate::services::projects::Projects;
-use crate::services::session::SessionState;
+use crate::services::session::{Session, SessionState};
 use crate::shell::header::Header;
 use crate::shell::sidebar::Sidebar;
 use crate::tokens;
@@ -102,6 +102,7 @@ impl Window {
         let session = app.session();
         let projects = Projects::new(session);
         self.add_pages(&projects, &Board::new(session));
+        self.follow_link(session);
         // Le fil d'Ariane ne propose que les projets en cours.
         self.header.bind_projects(projects.active());
         self.sidebar.set_account_name(demo::ACCOUNT_NAME);
@@ -111,7 +112,7 @@ impl Window {
         let follow_session = glib::clone!(
             #[weak]
             projects,
-            move |session: &crate::services::session::Session| {
+            move |session: &Session| {
                 if session.state() == SessionState::SignedIn {
                     glib::spawn_future_local(async move { projects.load().await });
                 } else {
@@ -204,6 +205,50 @@ impl Window {
         ));
         obj.add_action(&open_ticket);
         self.show(&Route::DEFAULT);
+    }
+
+    /// L'état du serveur s'écrit sous le nom du compte. Pendant une coupure,
+    /// « Réessayer » (`win.retry-link`) lui demande s'il répond de nouveau,
+    /// et à son retour les pages relisent ce qu'elles montrent.
+    fn follow_link(&self, session: &Session) {
+        let link = session.link();
+        for (source, target) in [
+            ("state", "link-state"),
+            ("offline", "offline"),
+            ("retrying", "retrying"),
+        ] {
+            link.bind_property(source, &*self.sidebar, target)
+                .sync_create()
+                .build();
+        }
+
+        let retry = gio::SimpleAction::new("retry-link", None);
+        retry.connect_activate(glib::clone!(
+            #[weak]
+            session,
+            move |_, _| {
+                glib::spawn_future_local(async move {
+                    session.retry().await;
+                });
+            }
+        ));
+        self.obj().add_action(&retry);
+
+        link.connect_restored(glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
+            move || imp.reread()
+        ));
+    }
+
+    /// Relit les projets et le projet ouvert : le serveur répond de nouveau.
+    fn reread(&self) {
+        if let Some(projects) = self.projects.get().cloned() {
+            glib::spawn_future_local(async move { projects.load().await });
+        }
+        if let Some(page) = self.project_page.get() {
+            page.reread();
+        }
     }
 
     /// Une page par route. Tant qu'un écran n'est pas construit, une page

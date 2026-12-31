@@ -101,13 +101,30 @@ template $OverkillSidebar: Box {
         "account",
       ]
 
-      Label avatar {
+      Overlay {
         valign: center;
-        accessible-role: presentation;
 
-        styles [
-          "avatar",
-        ]
+        child: Label avatar {
+          accessible-role: presentation;
+
+          styles [
+            "avatar",
+          ]
+        };
+
+        // Repliée, l'état du serveur se lit à la couleur de ce point.
+
+        [overlay]
+        Box avatar_pip {
+          halign: end;
+          valign: end;
+          visible: bind template.collapsed;
+          accessible-role: presentation;
+
+          styles [
+            "avatar-pip",
+          ]
+        }
       }
 
       Box {
@@ -132,8 +149,9 @@ template $OverkillSidebar: Box {
             "t-caption",
           ]
 
-          Box {
+          Box pip {
             valign: center;
+            accessible-role: presentation;
 
             styles [
               "pip",
@@ -141,10 +159,39 @@ template $OverkillSidebar: Box {
             ]
           }
 
-          Label {
+          Image sync_icon {
+            icon-name: "ph-arrow-clockwise-symbolic";
+            visible: false;
+            accessible-role: presentation;
+
+            styles [
+              "sync-icon",
+              "turning",
+            ]
+          }
+
+          Label state_label {
             label: "Synchronisé";
           }
         }
+      }
+
+      // Pendant une coupure : demander au serveur s'il répond de nouveau.
+      Button retry_button {
+        icon-name: "ph-arrow-clockwise-symbolic";
+        tooltip-text: "Réessayer";
+        valign: center;
+        visible: false;
+        action-name: "win.retry-link";
+
+        accessibility {
+          label: "Réessayer";
+        }
+
+        styles [
+          "btn-icon",
+          "retry",
+        ]
       }
 
       Image {

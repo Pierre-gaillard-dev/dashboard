@@ -395,6 +395,19 @@ impl ProjectPage {
         glib::spawn_future_local(async move { board.open(&id).await });
     }
 
+    /// Relit les tickets du projet affiché, et sa fiche si elle est montrée
+    /// sans avoir pu être lue.
+    pub(super) fn reread(&self) {
+        if self.project.borrow().is_none() {
+            return;
+        }
+        let board = self.board.get().expect("la page est configurée").clone();
+        glib::spawn_future_local(async move { board.reread().await });
+        if *self.tab.borrow() == "infos" {
+            self.infos.load();
+        }
+    }
+
     pub(super) fn want_ticket(&self, ticket: &str) {
         self.obj().set_tab("tickets");
         self.tickets.want(ticket);

@@ -37,6 +37,7 @@
     <file>icons/scalable/actions/ph-browser-symbolic.svg</file>
     <file>icons/scalable/actions/ph-chart-bar-horizontal-symbolic.svg</file>
     <file>icons/scalable/actions/ph-archive-symbolic.svg</file>
+    <file>icons/scalable/actions/ph-arrow-clockwise-symbolic.svg</file>
     <file>icons/scalable/actions/ph-arrow-counter-clockwise-symbolic.svg</file>
     <file>icons/scalable/actions/ph-arrow-square-out-symbolic.svg</file>
     <file>icons/scalable/actions/ph-caret-down-symbolic.svg</file>
@@ -71,6 +72,7 @@
     <file>icons/scalable/actions/ph-square-symbolic.svg</file>
     <file>icons/scalable/actions/ph-tray-symbolic.svg</file>
     <file>icons/scalable/actions/ph-tree-structure-symbolic.svg</file>
+    <file>icons/scalable/actions/ph-warning-circle-symbolic.svg</file>
     <file>icons/scalable/actions/ph-x-symbolic.svg</file>
   </gresource>
 </gresources>

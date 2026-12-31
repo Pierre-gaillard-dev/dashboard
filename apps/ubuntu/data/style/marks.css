@@ -16,6 +16,10 @@
   background-color: var(--success);
 }
 
+.pip-warning {
+  background-color: var(--warning);
+}
+
 /* Planètes de projet, une par couleur. Les valeurs des dégradés viennent du
    design system (« Couleurs de projet ») : seuls le bleu et le cuivre ont un
    token pour leur valeur du milieu. */
@@ -69,8 +73,17 @@
   animation: spinner-turn 1100ms linear infinite;
 }
 
+/* Une icône qui tourne : la synchronisation, un essai en cours. Sur un
+   bouton, seule son icône tourne. */
+image.turning,
+button.turning > image {
+  animation: spinner-turn 1100ms linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .spinner {
+  .spinner,
+  image.turning,
+  button.turning > image {
     animation: none;
   }
 }

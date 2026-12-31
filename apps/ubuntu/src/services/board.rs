@@ -397,6 +397,19 @@ impl Board {
         self.reload().await;
     }
 
+    /// Relit le projet ouvert : le serveur répond de nouveau. Un projet qui
+    /// n'avait pas pu être lu l'est en entier.
+    pub async fn reread(&self) {
+        let Some(project) = self.project() else {
+            return;
+        };
+        if self.state() == LoadState::Ready {
+            self.reload().await;
+        } else {
+            self.open(&project).await;
+        }
+    }
+
     /// Relit les tickets après une modification.
     async fn reload(&self) {
         let imp = self.imp();

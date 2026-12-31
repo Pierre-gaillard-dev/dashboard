@@ -46,4 +46,9 @@ impl ProjectPage {
     pub fn start_new_ticket(&self) {
         self.imp().start_new_ticket();
     }
+
+    /// Relit le projet affiché : le serveur répond de nouveau.
+    pub fn reread(&self) {
+        self.imp().reread();
+    }
 }
