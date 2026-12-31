@@ -500,6 +500,22 @@ mod tests {
     }
 
     #[gtk::test]
+    fn managing_features_from_a_ticket_leads_to_the_sheet() {
+        let api = prepare(project_server(tickets()));
+        on_gtk_loop(async {
+            let (page, _) = page(&api).await;
+            let imp = page.imp();
+            assert_eq!(page.tab(), "tickets");
+
+            // La dernière ligne du menu « Feature » d'un ticket.
+            WidgetExt::activate_action(&*imp.tickets, "tickets.manage-features", None)
+                .expect("l'action existe");
+            assert_eq!(page.tab(), "infos");
+            assert_eq!(imp.tabs.visible_child_name().as_deref(), Some("infos"));
+        });
+    }
+
+    #[gtk::test]
     fn the_name_is_edited_in_place() {
         let api = prepare(project_server(tickets()));
         on_gtk_loop(async {

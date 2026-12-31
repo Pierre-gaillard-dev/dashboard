@@ -170,6 +170,25 @@ popover.menu .feature {
   border-spacing: var(--space-6);
 }
 
+/* « Gérer les features », sous la liste : la ligne mène à la fiche. */
+popover.menu.compact separator {
+  min-height: 1px;
+  margin: var(--space-4) 0;
+  background-color: var(--line);
+}
+
+popover.menu.compact button.menu-row.manage {
+  color: var(--fg-muted);
+}
+
+popover.menu.compact button.menu-row.manage > box {
+  border-spacing: var(--space-8);
+}
+
+popover.menu.compact button.menu-row.manage image {
+  -gtk-icon-size: 14px;
+}
+
 tickets-tab .meta .feature {
   border-spacing: var(--space-6);
 }

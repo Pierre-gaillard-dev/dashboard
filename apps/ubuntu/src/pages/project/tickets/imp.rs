@@ -376,6 +376,13 @@ impl TicketsTab {
                 board.set_feature(&id, feature).await
             });
         });
+        // La fiche du projet gère les features : le menu ne fait que choisir.
+        plain("manage-features", |imp| {
+            imp.feature_button.popdown();
+            imp.obj()
+                .activate_action("project.manage-features", None)
+                .ok();
+        });
         plain("swap-selected", Self::swap_selected);
         plain("add-sub", |imp| {
             imp.add_sub.set_visible(false);

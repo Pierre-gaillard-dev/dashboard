@@ -539,8 +539,33 @@ template $OverkillTicketsTab: Adw.Bin {
                             "compact",
                           ]
 
-                          child: Box feature_list {
+                          child: Box {
                             orientation: vertical;
+
+                            Box feature_list {
+                              orientation: vertical;
+                            }
+
+                            Separator {}
+
+                            Button {
+                              action-name: "tickets.manage-features";
+
+                              styles [
+                                "menu-row",
+                                "manage",
+                              ]
+
+                              child: Box {
+                                Image {
+                                  icon-name: "ph-pencil-simple-symbolic";
+                                }
+
+                                Label {
+                                  label: "Gérer les features";
+                                }
+                              };
+                            }
                           };
                         };
                       }
