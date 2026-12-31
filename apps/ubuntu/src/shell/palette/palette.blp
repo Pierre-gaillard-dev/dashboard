@@ -1,0 +1,134 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $OverkillPalette: Widget {
+  visible: false;
+  // La fenêtre : la saisie, puis la liste et l'aperçu, puis les touches.
+  Box sheet {
+    orientation: vertical;
+    overflow: hidden;
+    accessible-role: dialog;
+
+    accessibility {
+      label: "Rechercher ou lancer une commande";
+    }
+
+    styles [
+      "sheet",
+    ]
+
+    Box {
+      styles [
+        "field",
+      ]
+
+      Image {
+        icon-name: "ph-magnifying-glass-symbolic";
+        pixel-size: 18;
+        accessible-role: presentation;
+      }
+
+      Text field {
+        hexpand: true;
+        placeholder-text: "Rechercher ou lancer une commande";
+
+        accessibility {
+          label: "Rechercher ou lancer une commande";
+        }
+
+        styles [
+          "t-palette-input",
+        ]
+      }
+
+      // La couleur de la part trouvée d'un titre.
+      Box found_ink {
+        styles [
+          "found-ink",
+        ]
+      }
+
+      Button {
+        label: "Échap";
+        tooltip-text: "Fermer";
+        action-name: "palette.close";
+        valign: center;
+        can-focus: false;
+
+        styles [
+          "escape",
+        ]
+      }
+    }
+
+    Box body {
+      vexpand: true;
+
+      styles [
+        "body",
+      ]
+
+      // La liste garde sa largeur, quel que soit le titre le plus long.
+      Adw.Clamp list_width {
+        child: ScrolledWindow list_scroll {
+          hscrollbar-policy: never;
+          can-focus: false;
+
+          child: Box list {
+            orientation: vertical;
+            accessible-role: list;
+
+            accessibility {
+              label: "Résultats";
+            }
+
+            styles [
+              "results",
+            ]
+          };
+        };
+      }
+
+      ScrolledWindow pane {
+        hexpand: true;
+        hscrollbar-policy: never;
+        can-focus: false;
+
+        styles [
+          "pane",
+        ]
+
+        child: Box preview {
+          orientation: vertical;
+          accessible-role: group;
+
+          accessibility {
+            label: "Aperçu";
+          }
+
+          styles [
+            "preview",
+          ]
+        };
+      }
+    }
+
+    Box foot {
+      styles [
+        "foot",
+      ]
+
+      Label {
+        label: "↑ ↓ naviguer";
+      }
+
+      Label {
+        label: "Entrée ouvrir";
+      }
+
+      Label {
+        label: "Échap fermer";
+      }
+    }
+  }
+}

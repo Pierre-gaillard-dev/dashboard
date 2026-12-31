@@ -1,0 +1,361 @@
+/* Palette Ctrl K : 900 × 590 px à 96 px du haut, le verre des fenêtres de
+   saisie. La liste à gauche sur 372 px, l'aperçu du résultat choisi à
+   droite. */
+palette {
+  background-color: var(--scrim);
+  animation: palette-veil var(--duration-float) ease-out;
+}
+
+@keyframes palette-veil {
+  from {
+    opacity: 0;
+  }
+}
+
+palette > .sheet {
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-panel);
+  background-image: linear-gradient(160deg, var(--glass-form-top), var(--glass-form-bottom));
+  backdrop-filter: var(--blur-form);
+  box-shadow: var(--shadow-dialog);
+  color: var(--fg);
+  animation: palette-arrive var(--duration-float) ease-out;
+}
+
+@keyframes palette-arrive {
+  from {
+    transform: translateY(4px);
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  palette > .sheet {
+    backdrop-filter: var(--blur-form-nuit);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  palette,
+  palette > .sheet {
+    animation: none;
+  }
+}
+
+/* La saisie, sur 58 px. */
+palette .field {
+  min-height: 58px;
+  padding: 0 var(--space-16) 0 var(--space-20);
+  border-spacing: var(--space-12);
+}
+
+palette .field > image {
+  color: var(--accent-text);
+}
+
+palette .field > text {
+  background: none;
+  color: var(--fg);
+}
+
+palette .field > text > placeholder {
+  color: var(--fg-muted);
+}
+
+palette .found-ink {
+  color: var(--accent-strong);
+}
+
+palette button.escape {
+  min-height: 22px;
+  padding: 0 var(--space-8);
+  border: 1px solid var(--control-border);
+  border-radius: 7px;
+  background: none;
+  box-shadow: none;
+  color: var(--fg-nav);
+  font-size: 11px;
+  font-weight: 600;
+  transition: background-color var(--duration-hover) ease-out;
+}
+
+palette button.escape:hover {
+  background-color: var(--accent-selected);
+}
+
+palette .body {
+  border-top: 1px solid var(--line);
+}
+
+/* La liste : des lignes de 40 px, groupées sous un titre. */
+palette .results {
+  padding: var(--space-8);
+}
+
+palette .group-title {
+  padding: var(--space-8) var(--space-12) var(--space-4);
+  color: var(--fg-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+palette .none {
+  padding: 14px var(--space-12) 10px;
+  color: var(--fg-muted);
+}
+
+palette .result {
+  min-height: 40px;
+  padding: 0 var(--space-12);
+  border-radius: var(--radius-item);
+  border-spacing: var(--space-12);
+}
+
+palette .result.chosen {
+  background-color: var(--accent-selected);
+}
+
+palette .result > .title {
+  font-weight: 500;
+}
+
+palette .sign {
+  color: var(--fg-muted);
+}
+
+palette .sign.done {
+  color: var(--success);
+}
+
+/* Une planète de 16 px, centrée sur les 18 px d'une icône. */
+palette .result > .planet {
+  min-width: 16px;
+  min-height: 16px;
+  margin: 0 1px;
+}
+
+palette .item > .planet {
+  min-width: 16px;
+  min-height: 16px;
+}
+
+palette .result > .doing {
+  padding: 2px var(--space-8);
+  border-radius: var(--radius-pill);
+  background-color: var(--accent-selected);
+  color: var(--accent-strong);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+palette .result > .detail,
+palette .item > .detail {
+  color: var(--fg-muted);
+  font-size: 12px;
+}
+
+/* Les tickets pas encore lus : trois lignes grises, ou la panne. */
+palette .unread {
+  min-height: 40px;
+  padding: 0 var(--space-4) 0 var(--space-12);
+  border-spacing: var(--space-12);
+  color: var(--fg-muted);
+}
+
+palette .unread button {
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-item);
+  background: none;
+  box-shadow: none;
+  color: var(--fg);
+  transition: background-color var(--duration-hover) ease-out;
+}
+
+palette .unread button:hover {
+  background-color: var(--accent-selected);
+}
+
+palette .waiting-line {
+  min-height: 40px;
+  padding: 0 var(--space-12);
+}
+
+/* L'aperçu du résultat choisi. Rien ne s'y modifie. */
+palette .pane {
+  border-left: 1px solid var(--line);
+}
+
+palette .preview {
+  padding: var(--space-20) var(--space-24);
+  border-spacing: 14px;
+}
+
+palette .preview-head {
+  border-spacing: var(--space-12);
+}
+
+palette .preview-head > .planet {
+  min-width: 28px;
+  min-height: 28px;
+}
+
+palette .preview-title {
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+palette .metas {
+  color: var(--fg-nav);
+  font-size: 13px;
+}
+
+palette .meta {
+  border-spacing: 7px;
+}
+
+palette .meta > .planet {
+  min-width: 8px;
+  min-height: 8px;
+}
+
+palette .preview-text {
+  line-height: 1.6;
+}
+
+palette .shortcut {
+  border-spacing: 10px;
+  color: var(--fg-muted);
+  font-size: 13px;
+}
+
+palette .stacks {
+  color: var(--fg-muted);
+  font-size: 13px;
+}
+
+palette .items {
+  border-spacing: var(--space-8);
+}
+
+palette .list-title {
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+palette .item {
+  border-spacing: 10px;
+}
+
+palette .item.strong > .text {
+  font-weight: 600;
+}
+
+palette .item.muted > .text {
+  color: var(--fg-muted);
+}
+
+/* La vignette de l'app dans l'autre thème, sur 210 px : ses couleurs sont
+   celles de ce thème, quel que soit celui qui est affiché. */
+palette .theme {
+  min-height: 180px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  border-spacing: 10px;
+}
+
+palette .theme.night {
+  background-color: #0a0c1a;
+  background-image:
+    radial-gradient(320px 220px at 4% -6%, rgba(139, 112, 232, 0.42), transparent 70%),
+    radial-gradient(320px 220px at 104% 106%, rgba(64, 196, 170, 0.3), transparent 70%);
+}
+
+palette .theme.light {
+  background-color: #eff0fa;
+  background-image:
+    radial-gradient(320px 220px at 4% -6%, rgba(139, 112, 232, 0.3), transparent 70%),
+    radial-gradient(320px 220px at 104% 106%, rgba(64, 196, 170, 0.24), transparent 70%);
+}
+
+palette .theme .glass {
+  border: 1px solid;
+  border-radius: 10px;
+}
+
+palette .theme .side {
+  min-width: 74px;
+  padding: 12px 10px;
+  border-spacing: 11px;
+}
+
+palette .theme .main {
+  padding: 14px;
+  border-spacing: 12px;
+}
+
+palette .theme .main > box {
+  border-spacing: var(--space-8);
+}
+
+palette .theme .planet {
+  min-width: 16px;
+  min-height: 16px;
+}
+
+palette .theme .bar {
+  border-radius: 4px;
+}
+
+palette .theme .bar.pill {
+  border-radius: 8px;
+}
+
+palette .theme.night .glass {
+  border-color: rgba(240, 241, 249, 0.2);
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+palette .theme.night .bar.title {
+  background-color: rgba(240, 241, 249, 0.85);
+}
+
+palette .theme.night .bar {
+  background-color: rgba(240, 241, 249, 0.3);
+}
+
+palette .theme.night .bar.pill {
+  background-color: #6e5de0;
+}
+
+palette .theme.light .glass {
+  border-color: rgba(255, 255, 255, 0.9);
+  background-color: rgba(255, 255, 255, 0.66);
+}
+
+palette .theme.light .bar.title {
+  background-color: rgba(23, 26, 51, 0.8);
+}
+
+palette .theme.light .bar {
+  background-color: rgba(23, 26, 51, 0.26);
+}
+
+palette .theme.light .bar.pill {
+  background-color: #5b4bc4;
+}
+
+/* Les touches, en bas. */
+palette .foot {
+  min-height: 36px;
+  padding: 0 var(--space-20);
+  border-top: 1px solid var(--line);
+  border-spacing: 18px;
+  color: var(--fg-muted);
+  font-size: 12px;
+}

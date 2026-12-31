@@ -9,6 +9,7 @@
     <file alias="ui/nav_item.ui">ui/ui/nav_item/nav_item.ui</file>
     <file alias="ui/home_page.ui">ui/pages/home/home_page.ui</file>
     <file alias="ui/settings_dialog.ui">ui/shell/settings/settings_dialog.ui</file>
+    <file alias="ui/palette.ui">ui/shell/palette/palette.ui</file>
     <file alias="ui/onboarding.ui">ui/pages/onboarding/onboarding.ui</file>
     <file alias="ui/projects_page.ui">ui/pages/projects/projects_page.ui</file>
     <file alias="ui/project_page.ui">ui/pages/project/project_page.ui</file>
@@ -56,6 +57,7 @@
     <file>icons/scalable/actions/ph-github-logo-symbolic.svg</file>
     <file>icons/scalable/actions/ph-globe-symbolic.svg</file>
     <file>icons/scalable/actions/ph-image-symbolic.svg</file>
+    <file>icons/scalable/actions/ph-moon-symbolic.svg</file>
     <file>icons/scalable/actions/ph-pencil-simple-symbolic.svg</file>
     <file>icons/scalable/actions/ph-play-symbolic.svg</file>
     <file>icons/scalable/actions/ph-text-align-left-symbolic.svg</file>
