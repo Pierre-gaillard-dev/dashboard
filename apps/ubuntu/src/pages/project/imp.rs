@@ -447,6 +447,14 @@ impl ProjectPage {
         }
     }
 
+    pub(super) fn forget(&self) {
+        self.project.replace(None);
+        self.infos.forget();
+        if let Some(board) = self.board.get() {
+            board.forget();
+        }
+    }
+
     pub(super) fn want_ticket(&self, ticket: &str) {
         self.obj().set_tab("tickets");
         self.tickets.want(ticket);

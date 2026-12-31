@@ -1097,6 +1097,25 @@ mod tests {
     }
 
     #[gtk::test]
+    fn projects_already_read_stay_when_a_later_reading_fails() {
+        let api = prepare(projects_server(200));
+        on_gtk_loop(async {
+            let (page, projects) = page(&api).await;
+            let read = projects.list().n_items();
+            assert!(read > 0);
+
+            // Le faux serveur oublie tout : la relecture échoue.
+            api.reset().await;
+            projects.load().await;
+            assert_eq!(projects.list().n_items(), read);
+            assert_eq!(
+                page.imp().stack.visible_child_name().as_deref(),
+                Some("list")
+            );
+        });
+    }
+
+    #[gtk::test]
     fn a_refused_move_puts_the_cards_back() {
         let api = prepare(projects_server(500));
         on_gtk_loop(async {

@@ -1,5 +1,5 @@
 use std::cell::{Cell, OnceCell, RefCell};
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 
 use gtk::prelude::*;
 use gtk::subclass::prelude::*;
@@ -201,6 +201,9 @@ pub struct InfosTab {
     loaded: Cell<bool>,
     /// La fiche montrée a été lue : une relecture qui échoue la laisse.
     read: Cell<bool>,
+    /// La fiche enregistrée de chaque projet déjà lu : un projet rouvert la
+    /// montre sans attendre, et un choix refusé y revient.
+    known: RefCell<HashMap<String, ProjectInfo>>,
     /// La fiche affichée, et la langue de la présentation montrée.
     pub(super) info: RefCell<ProjectInfo>,
     language: RefCell<Option<String>>,
@@ -450,7 +453,11 @@ impl InfosTab {
                             reopened
                         }
                     };
-                    if !saved {
+                    if saved {
+                        if imp.shows(&id) {
+                            imp.settled();
+                        }
+                    } else {
                         // Ce qui suivait partait d'un état que l'API n'a pas.
                         imp.queue.borrow_mut().clear();
                         if imp.shows(&id) {
@@ -464,6 +471,7 @@ impl InfosTab {
                                 move || imp.redo(job.clone())
                             );
                             refuse(&projects.link(), &imp.toast, job.refusal(), again);
+                            imp.revert();
                             imp.reload();
                         }
                     }
@@ -756,6 +764,7 @@ impl InfosTab {
                 if saved {
                     imp.image_panel.popdown();
                     imp.fill(&info);
+                    imp.settled();
                 } else {
                     tell(&imp.image_error, Some(FAILURE));
                     imp.image_entry.grab_focus();
@@ -814,10 +823,40 @@ impl InfosTab {
         self.close_page();
         self.close_panels();
         self.paint_as(&project.color());
-        self.read.set(false);
-        self.views.set_visible_child_name("loading");
-        self.fill(&ProjectInfo::default());
+        // Une fiche déjà lue se montre tout de suite, puis se relit.
+        let known = self.known.borrow().get(&project.id()).cloned();
+        self.read.set(known.is_some());
+        self.views
+            .set_visible_child_name(if known.is_some() { "sheet" } else { "loading" });
+        self.fill(&known.unwrap_or_default());
         self.fill_features();
+    }
+
+    /// Ce que la fiche montre est enregistré : c'est ce qu'un choix refusé
+    /// retrouvera. Rien n'est retenu tant qu'un enregistrement attend.
+    pub(super) fn settled(&self) {
+        let project = self.project.borrow().clone();
+        if let Some(project) = project
+            && self.read.get()
+            && self.queue.borrow().is_empty()
+        {
+            let info = self.info.borrow().clone();
+            self.known.borrow_mut().insert(project, info);
+        }
+    }
+
+    /// Remet la fiche enregistrée après un choix refusé.
+    pub(super) fn revert(&self) {
+        let project = self.project.borrow().clone();
+        let known = project.and_then(|project| self.known.borrow().get(&project).cloned());
+        if let Some(known) = known {
+            self.fill(&known);
+        }
+    }
+
+    /// Oublie les fiches lues : la session est fermée.
+    pub(super) fn forget(&self) {
+        self.known.borrow_mut().clear();
     }
 
     /// Met le fond de l'image et sa planète à la couleur du projet.
@@ -852,6 +891,7 @@ impl InfosTab {
                     Some(info) => {
                         imp.fill(&info);
                         imp.read.set(true);
+                        imp.settled();
                         ui::skeleton::show(&imp.views, "sheet");
                     }
                     None => {
@@ -969,6 +1009,8 @@ mod tests {
     use crate::services::session::tests::{MemoryStore, on_gtk_loop, prepare, server, session};
 
     const FRENCH: &str = "Un tableau de bord.";
+    /// Un projet que le faux serveur ne connaît pas.
+    const OTHER: &str = "78844650-e452-4b06-8d9b-e66828be14ab";
     const RUST: &str = "00000000-0000-4000-8000-0000000000b1";
     const HONO: &str = "00000000-0000-4000-8000-0000000000b2";
     const ZIG: &str = "00000000-0000-4000-8000-0000000000b3";
@@ -1165,6 +1207,43 @@ mod tests {
             tab.load();
             until(async || imp.views.visible_child_name().as_deref() == Some("sheet")).await;
             assert_eq!(imp.description.label(), FRENCH);
+        });
+    }
+
+    #[gtk::test]
+    fn a_sheet_already_read_is_shown_again_without_the_server() {
+        let api = prepare(project_server(project(FRENCH), &[]));
+        on_gtk_loop(async {
+            let tab = tab(&api).await;
+            let imp = tab.imp();
+            assert_eq!(imp.views.visible_child_name().as_deref(), Some("sheet"));
+
+            // Un autre projet, que le faux serveur ne connaît pas : rien à
+            // montrer, donc l'éclipse.
+            tab.show(&Project::new(OTHER, "Portfolio", "copper"));
+            assert_eq!(imp.views.visible_child_name().as_deref(), Some("loading"));
+            assert_ne!(imp.description.label(), FRENCH);
+            tab.load();
+            until(async || imp.views.visible_child_name().as_deref() == Some("failed")).await;
+
+            // Le premier projet revient avec sa fiche, sans rien attendre,
+            // même si le serveur ne la rend plus.
+            api.reset().await;
+            tab.show(&Project::new(PROJECT, "Overkill", "blue"));
+            assert_eq!(imp.views.visible_child_name().as_deref(), Some("sheet"));
+            assert_eq!(imp.description.label(), FRENCH);
+            tab.load();
+            until(async || !imp.loaded.get()).await;
+            assert_eq!(imp.views.visible_child_name().as_deref(), Some("sheet"));
+            assert_eq!(imp.description.label(), FRENCH);
+
+            // Un choix refusé remet ce qui est enregistré.
+            let public = imp.public.is_active();
+            imp.apply(Change::Public(!public));
+            assert_eq!(imp.public.is_active(), !public);
+            until(async || imp.toast.is_shown()).await;
+            assert_eq!(imp.toast.text(), "La visibilité n'a pas été enregistrée");
+            assert_eq!(imp.public.is_active(), public);
         });
     }
 

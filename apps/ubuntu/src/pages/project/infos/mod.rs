@@ -43,4 +43,9 @@ impl InfosTab {
     pub fn load(&self) {
         self.imp().load();
     }
+
+    /// Oublie les fiches lues : la session est fermée.
+    pub fn forget(&self) {
+        self.imp().forget();
+    }
 }

@@ -390,12 +390,15 @@ impl Projects {
     }
 
     /// Lit les projets, puis le résumé de leurs tickets. Un projet déjà
-    /// affiché garde son objet : seules ses propriétés changent.
+    /// affiché garde son objet : seules ses propriétés changent. Une liste
+    /// déjà lue reste affichée si sa relecture échoue.
     pub async fn load(&self) {
         if self.state() == LoadState::Loading {
             return;
         }
-        if self.list().n_items() == 0 {
+        // Une liste déjà lue reste pendant sa relecture, même vide.
+        let read = self.state() == LoadState::Ready;
+        if !read {
             self.set_state(LoadState::Loading);
         }
         let answer = self
@@ -403,7 +406,12 @@ impl Projects {
             .read(|client| async move { client.list_projects().await })
             .await;
         let Some(mut fetched) = heard(answer) else {
-            self.set_state(LoadState::Failed);
+            if read {
+                // La liste affichée reste : c'est le lien qui dit la coupure.
+                self.link().reading_failed();
+            } else {
+                self.set_state(LoadState::Failed);
+            }
             return;
         };
         // Sans réponse, la liste des supprimés reste celle d'avant.

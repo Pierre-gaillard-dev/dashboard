@@ -85,6 +85,7 @@ impl InfosTab {
                 if saved {
                     imp.links_panel.popdown();
                     imp.fill(&info);
+                    imp.settled();
                 } else {
                     tell(&imp.site_error, Some(FAILURE));
                 }

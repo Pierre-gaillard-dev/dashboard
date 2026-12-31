@@ -51,4 +51,9 @@ impl ProjectPage {
     pub fn reread(&self) {
         self.imp().reread();
     }
+
+    /// Oublie ce qui a été lu des projets : la session est fermée.
+    pub fn forget(&self) {
+        self.imp().forget();
+    }
 }

@@ -303,6 +303,9 @@ impl TicketsTab {
     /// Montrera ce ticket une fois les tickets du projet lus.
     pub(super) fn want(&self, id: &str) {
         self.wanted.replace(Some(id.to_owned()));
+        // Les tickets d'un projet déjà lu restent affichés : sans ça, un
+        // ticket attendu qui n'est plus ouvert laisserait l'ancien choix.
+        self.selected.replace(None);
     }
 
     pub(super) fn reset(&self) {

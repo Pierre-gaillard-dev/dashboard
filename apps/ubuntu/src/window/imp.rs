@@ -110,6 +110,8 @@ impl Window {
         // Les projets sont lus dès que la session est ouverte, et oubliés
         // quand elle se ferme.
         let follow_session = glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
             #[weak]
             projects,
             move |session: &Session| {
@@ -117,6 +119,9 @@ impl Window {
                     glib::spawn_future_local(async move { projects.load().await });
                 } else {
                     projects.clear();
+                    if let Some(page) = imp.project_page.get() {
+                        page.forget();
+                    }
                 }
             }
         );

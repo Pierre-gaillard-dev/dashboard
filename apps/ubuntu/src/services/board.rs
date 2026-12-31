@@ -200,6 +200,9 @@ enum Undo {
     },
 }
 
+/// Ce qui a été lu d'un projet : ses features, puis ses tickets.
+type Known = (Vec<api::Label>, Vec<api::Ticket>);
+
 mod imp {
     use super::*;
 
@@ -215,6 +218,9 @@ mod imp {
         pub statuses: RefCell<Vec<api::Status>>,
         pub labels: RefCell<Vec<api::Label>>,
         pub tickets: RefCell<Vec<api::Ticket>>,
+        /// Les features et les tickets déjà lus, par projet : un projet
+        /// rouvert les montre sans attendre, même sans serveur.
+        pub known: RefCell<HashMap<String, Known>>,
         pub lists: OnceCell<[gio::ListStore; 4]>,
         pub(super) undo: RefCell<Option<Undo>>,
     }
@@ -330,18 +336,26 @@ impl Board {
         }
     }
 
-    /// Ouvre un projet : vide les listes, puis charge ses tickets.
+    /// Ouvre un projet et lit ses tickets. Un projet déjà lu montre tout de
+    /// suite ce qui est connu de lui ; les autres vident les listes.
     pub async fn open(&self, project_id: &str) {
         let imp = self.imp();
         let generation = imp.generation.get() + 1;
         imp.generation.set(generation);
         imp.project.replace(Some(project_id.to_owned()));
-        imp.tickets.replace(Vec::new());
-        // Les features sont propres au projet : celles du précédent partent.
-        imp.labels.replace(Vec::new());
         imp.undo.replace(None);
+        let known = imp.known.borrow().get(project_id).cloned();
+        let read = known.is_some();
+        // Les features sont propres au projet : celles du précédent partent.
+        let (labels, tickets) = known.unwrap_or_default();
+        imp.labels.replace(labels);
+        imp.tickets.replace(tickets);
         self.rebuild();
-        self.set_state(LoadState::Loading);
+        self.set_state(if read {
+            LoadState::Ready
+        } else {
+            LoadState::Loading
+        });
 
         let session = self.session();
         let statuses = session
@@ -364,10 +378,45 @@ impl Board {
                 imp.statuses.replace(statuses);
                 imp.labels.replace(labels);
                 imp.tickets.replace(tickets);
+                self.keep();
                 self.rebuild();
-                self.set_state(LoadState::Ready);
+                self.settle(LoadState::Ready);
             }
-            _ => self.set_state(LoadState::Failed),
+            // Les tickets affichés restent : c'est le lien qui dit la coupure.
+            _ if read => {
+                self.link().reading_failed();
+                self.settle(LoadState::Ready);
+            }
+            _ => self.settle(LoadState::Failed),
+        }
+    }
+
+    /// La lecture d'un projet est finie. L'état est dit même s'il n'a pas
+    /// changé : un projet déjà lu était prêt avant d'être relu.
+    fn settle(&self, state: LoadState) {
+        self.imp().state.set(state);
+        self.notify_state();
+    }
+
+    /// Oublie tout ce qui a été lu : la session est fermée.
+    pub fn forget(&self) {
+        let imp = self.imp();
+        imp.generation.set(imp.generation.get() + 1);
+        imp.project.replace(None);
+        imp.known.borrow_mut().clear();
+        imp.labels.replace(Vec::new());
+        imp.tickets.replace(Vec::new());
+        imp.undo.replace(None);
+        self.rebuild();
+        self.set_state(LoadState::Idle);
+    }
+
+    /// Retient ce qui vient d'être lu du projet ouvert.
+    fn keep(&self) {
+        let imp = self.imp();
+        if let Some(project) = imp.project.borrow().clone() {
+            let read = (imp.labels.borrow().clone(), imp.tickets.borrow().clone());
+            imp.known.borrow_mut().insert(project, read);
         }
     }
 
@@ -417,6 +466,7 @@ impl Board {
         match tickets {
             Some(tickets) => {
                 imp.tickets.replace(tickets);
+                self.keep();
                 self.rebuild();
             }
             // Les tickets affichés restent : c'est le lien qui dit la coupure.
@@ -810,6 +860,7 @@ impl Board {
             (Some(labels), Some(tickets)) => {
                 imp.labels.replace(labels);
                 imp.tickets.replace(tickets);
+                self.keep();
                 self.rebuild();
             }
             _ => self.link().reading_failed(),
@@ -1082,11 +1133,17 @@ pub mod tests {
     use wiremock::matchers::{body_json, method, path};
     use wiremock::{Mock, MockServer, ResponseTemplate};
 
+    use std::rc::Rc;
+
     use super::*;
     use crate::services::session::SessionState;
-    use crate::services::session::tests::{MemoryStore, on_main_loop, server, session};
+    use crate::services::session::tests::{
+        MemoryStore, lone_server, on_main_loop, server, session, stop,
+    };
 
     pub const PROJECT: &str = "78844650-e452-4b06-8d9b-e66828be14aa";
+    /// Un projet que le faux serveur ne connaît pas.
+    const OTHER: &str = "78844650-e452-4b06-8d9b-e66828be14ab";
     pub const TODO: &str = "00000000-0000-4000-8000-000000000001";
     pub const DOING: &str = "00000000-0000-4000-8000-000000000002";
     pub const DONE: &str = "00000000-0000-4000-8000-000000000003";
@@ -1771,6 +1828,58 @@ pub mod tests {
             assert!(!board.set_archived(&id(1), true).await);
             assert!(!board.link().refused());
             assert!(!board.can_undo());
+        });
+    }
+
+    #[test]
+    fn a_project_already_read_keeps_its_tickets_when_the_server_is_silent() {
+        let api = runtime::block_on(async {
+            let api = lone_server().await;
+            mount_project(&api).await;
+            api
+        });
+        on_main_loop(|| async {
+            let session = session(api.uri(), MemoryStore::holding("renouv-1"), None);
+            session.restore().await;
+            let board = Board::new(&session);
+            let lost = Rc::new(Cell::new(0));
+            board.link().connect_lost({
+                let lost = lost.clone();
+                move || lost.set(lost.get() + 1)
+            });
+            board.open(PROJECT).await;
+            assert_eq!(board.state(), LoadState::Ready);
+            let read = board.todo().n_items();
+            assert!(read > 0);
+
+            // Le serveur se tait. Rouvert, le projet montre ce qui était lu,
+            // et le lien dit la coupure.
+            stop(api);
+            board.open(PROJECT).await;
+            assert_eq!(board.state(), LoadState::Ready);
+            assert_eq!(board.todo().n_items(), read);
+            assert_eq!(lost.get(), 1);
+
+            // Une seule fois par coupure, quelle que soit la relecture.
+            board.reread().await;
+            board.open(PROJECT).await;
+            assert_eq!(board.todo().n_items(), read);
+            assert_eq!(lost.get(), 1);
+
+            // Un projet jamais lu, lui, n'a rien à montrer.
+            board.open(OTHER).await;
+            assert_eq!(board.state(), LoadState::Failed);
+            assert_eq!(board.todo().n_items(), 0);
+
+            // Les tickets lus reviennent avec leur projet.
+            board.open(PROJECT).await;
+            assert_eq!(board.state(), LoadState::Ready);
+            assert_eq!(board.todo().n_items(), read);
+
+            // La session fermée, plus rien n'est retenu.
+            board.forget();
+            board.open(PROJECT).await;
+            assert_eq!(board.state(), LoadState::Failed);
         });
     }
 
