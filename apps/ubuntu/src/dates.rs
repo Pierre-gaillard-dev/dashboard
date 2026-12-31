@@ -22,6 +22,10 @@ const SHORT_MONTHS: [&str; 12] = [
     "déc.",
 ];
 
+const WEEKDAYS: [&str; 7] = [
+    "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche",
+];
+
 /// Le jour d'un instant, dans le fuseau de l'ordinateur.
 pub fn local_day(instant: DateTime<Utc>) -> NaiveDate {
     instant.with_timezone(&Local).date_naive()
@@ -58,6 +62,16 @@ pub fn long(day: NaiveDate, today: NaiveDate) -> String {
         day_number(day),
         MONTHS[month_index(day)],
         year_suffix(day, today)
+    )
+}
+
+/// « Lundi 28 décembre » : le titre d'un jour.
+pub fn day_title(day: NaiveDate) -> String {
+    format!(
+        "{} {} {}",
+        WEEKDAYS[day.weekday().num_days_from_monday() as usize],
+        day_number(day),
+        MONTHS[month_index(day)]
     )
 }
 
