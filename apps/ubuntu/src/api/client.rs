@@ -376,7 +376,6 @@ pub enum DeleteLabelApiError {
 #[derive(Debug, Clone)]
 pub enum DeleteProjectApiError {
     Status404(Error),
-    Status409(Error),
 }
 ///Typed error responses for `deleteProjectBloc`. One variant per declared non-2xx response.
 #[derive(Debug, Clone)]
@@ -503,6 +502,11 @@ pub enum MoveTicketApiError {
 #[derive(Debug, Clone)]
 pub enum RefreshApiError {
     Status401(Error),
+}
+///Typed error responses for `restoreProject`. One variant per declared non-2xx response.
+#[derive(Debug, Clone)]
+pub enum RestoreProjectApiError {
+    Status404(Error),
 }
 ///Typed error responses for `revokeSession`. One variant per declared non-2xx response.
 #[derive(Debug, Clone)]
@@ -1382,7 +1386,7 @@ impl HttpClient {
     }
     /// Supprimer un projet
     ///
-    /// Refusé (409) si le projet a encore des tickets ou des labels.
+    /// Le projet part avec ses tickets, ses labels et ses blocs. Il reste récupérable 30 jours (`restoreProject`), puis il est effacé pour de bon. Entre-temps il n’apparaît plus nulle part, portfolio compris, et ses adresses de page restent réservées.
     ///
     /// `DELETE /v1/projects/{id}`
     pub async fn delete_project(
@@ -1440,18 +1444,6 @@ impl HttpClient {
                     match serde_json::from_str::<Error>(&body_text) {
                         Ok(v) => {
                             typed = Some(DeleteProjectApiError::Status404(v));
-                            parse_error = None;
-                        }
-                        Err(e) => {
-                            typed = None;
-                            parse_error = Some(e.to_string());
-                        }
-                    }
-                }
-                409u16 => {
-                    match serde_json::from_str::<Error>(&body_text) {
-                        Ok(v) => {
-                            typed = Some(DeleteProjectApiError::Status409(v));
                             parse_error = None;
                         }
                         Err(e) => {
@@ -2853,6 +2845,99 @@ impl HttpClient {
             )
         }
     }
+    /// Lister les projets supprimés, encore récupérables
+    ///
+    /// Le dernier supprimé en premier.
+    ///
+    /// `GET /v1/projects/deleted`
+    pub async fn list_deleted_projects(
+        &self,
+    ) -> Result<ListDeletedProjectsResponse, ApiOpError<serde_json::Value>> {
+        let request_url = format!("{}{}", self.base_url, "/v1/projects/deleted");
+        let mut req = self.http_client.get(request_url);
+        if let Some(api_key) = &self.api_key {
+            req = req.bearer_auth(api_key);
+        }
+        for (name, value) in &self.custom_headers {
+            if !name.eq_ignore_ascii_case("accept") {
+                req = req.header(name, value);
+            }
+        }
+        req = req.header(reqwest::header::ACCEPT, "application/json");
+        let response = req.send().await?;
+        let status = response.status();
+        let status_code = status.as_u16();
+        let headers = response.headers().clone();
+        let body_bytes = __read_bounded_response_body(
+                response,
+                self.max_response_body_bytes,
+            )
+            .await?;
+        let raw_body = body_bytes;
+        let body_text = String::from_utf8_lossy(&raw_body).into_owned();
+        if false || status_code == 200u16 {
+            match serde_json::from_str(&body_text) {
+                Ok(body) => Ok(body),
+                Err(e) => {
+                    Err(
+                        ApiOpError::Api(ApiError {
+                            status: status_code,
+                            headers: headers,
+                            body: body_text,
+                            raw_body,
+                            typed: None,
+                            parse_error: Some(
+                                format!("failed to deserialize 2xx response body: {}", e),
+                            ),
+                        }),
+                    )
+                }
+            }
+        } else if status.is_success() {
+            Err(
+                ApiOpError::Api(ApiError {
+                    status: status_code,
+                    headers,
+                    body: body_text,
+                    raw_body,
+                    typed: None,
+                    parse_error: Some(
+                        format!(
+                            "unexpected successful status {}; generated return type selects `{}`",
+                            status_code, "200",
+                        ),
+                    ),
+                }),
+            )
+        } else {
+            let typed: Option<serde_json::Value>;
+            let parse_error: Option<String>;
+            match status_code {
+                _ => {
+                    match serde_json::from_str::<serde_json::Value>(&body_text) {
+                        Ok(v) => {
+                            typed = Some(v);
+                            parse_error = None;
+                        }
+                        Err(e) => {
+                            typed = None;
+                            parse_error = Some(e.to_string());
+                        }
+                    }
+                }
+            }
+            Err(
+                ApiOpError::Api(ApiError {
+                    status: status_code,
+                    headers,
+                    body: body_text,
+                    raw_body,
+                    typed,
+                    parse_error,
+                }),
+            )
+        }
+    }
     /// Lister les labels d’un projet
     ///
     /// `GET /v1/projects/{projectId}/labels`
@@ -3291,6 +3376,8 @@ impl HttpClient {
         }
     }
     /// Lister les projets (triés par position)
+    ///
+    /// Sans les projets supprimés.
     ///
     /// `GET /v1/projects`
     pub async fn list_projects(
@@ -4288,6 +4375,108 @@ impl HttpClient {
                     match serde_json::from_str::<Error>(&body_text) {
                         Ok(v) => {
                             typed = Some(RefreshApiError::Status401(v));
+                            parse_error = None;
+                        }
+                        Err(e) => {
+                            typed = None;
+                            parse_error = Some(e.to_string());
+                        }
+                    }
+                }
+                _ => {
+                    typed = None;
+                    parse_error = None;
+                }
+            }
+            Err(
+                ApiOpError::Api(ApiError {
+                    status: status_code,
+                    headers,
+                    body: body_text,
+                    raw_body,
+                    typed,
+                    parse_error,
+                }),
+            )
+        }
+    }
+    /// Restaurer un projet supprimé
+    ///
+    /// Il revient à sa place dans l’ordre, avec ses tickets et sa visibilité d’avant.
+    ///
+    /// `POST /v1/projects/{id}/restore`
+    pub async fn restore_project(
+        &self,
+        id: impl AsRef<str>,
+    ) -> Result<Project, ApiOpError<RestoreProjectApiError>> {
+        let request_url = format!(
+            "{}{}", self.base_url, format!("/v1/projects/{}/restore",
+            __pct_encode_path_segment(id.as_ref()))
+        );
+        let mut req = self.http_client.post(request_url);
+        req = req.header(reqwest::header::CONTENT_LENGTH, "0");
+        if let Some(api_key) = &self.api_key {
+            req = req.bearer_auth(api_key);
+        }
+        for (name, value) in &self.custom_headers {
+            if !name.eq_ignore_ascii_case("accept") {
+                req = req.header(name, value);
+            }
+        }
+        req = req.header(reqwest::header::ACCEPT, "application/json");
+        let response = req.send().await?;
+        let status = response.status();
+        let status_code = status.as_u16();
+        let headers = response.headers().clone();
+        let body_bytes = __read_bounded_response_body(
+                response,
+                self.max_response_body_bytes,
+            )
+            .await?;
+        let raw_body = body_bytes;
+        let body_text = String::from_utf8_lossy(&raw_body).into_owned();
+        if false || status_code == 200u16 {
+            match serde_json::from_str(&body_text) {
+                Ok(body) => Ok(body),
+                Err(e) => {
+                    Err(
+                        ApiOpError::Api(ApiError {
+                            status: status_code,
+                            headers: headers,
+                            body: body_text,
+                            raw_body,
+                            typed: None,
+                            parse_error: Some(
+                                format!("failed to deserialize 2xx response body: {}", e),
+                            ),
+                        }),
+                    )
+                }
+            }
+        } else if status.is_success() {
+            Err(
+                ApiOpError::Api(ApiError {
+                    status: status_code,
+                    headers,
+                    body: body_text,
+                    raw_body,
+                    typed: None,
+                    parse_error: Some(
+                        format!(
+                            "unexpected successful status {}; generated return type selects `{}`",
+                            status_code, "200",
+                        ),
+                    ),
+                }),
+            )
+        } else {
+            let typed: Option<RestoreProjectApiError>;
+            let parse_error: Option<String>;
+            match status_code {
+                404u16 => {
+                    match serde_json::from_str::<Error>(&body_text) {
+                        Ok(v) => {
+                            typed = Some(RestoreProjectApiError::Status404(v));
                             parse_error = None;
                         }
                         Err(e) => {

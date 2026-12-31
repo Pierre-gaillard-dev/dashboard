@@ -1256,94 +1256,6 @@ impl AsRef<str> for SessionPlatform {
     }
 }
 pub type ListProjectsResponse = Vec<Project>;
-#[derive(Debug, Clone, Deserialize, Serialize)]
-pub struct Project {
-    pub color: ProjectColor,
-    ///Constraint: maxLength=2048
-    #[serde(rename = "coverUrl")]
-    pub cover_url: Option<url::Url>,
-    #[serde(rename = "createdAt")]
-    pub created_at: chrono::DateTime<chrono::Utc>,
-    #[serde(rename = "endDate")]
-    pub end_date: Option<chrono::NaiveDate>,
-    ///Constraint: maxLength=2048
-    #[serde(rename = "githubUrl")]
-    pub github_url: Option<url::Url>,
-    pub id: uuid::Uuid,
-    #[serde(rename = "isFeatured")]
-    pub is_featured: bool,
-    #[serde(rename = "isPublic")]
-    pub is_public: bool,
-    ///Constraint: minimum=0
-    pub position: i64,
-    ///Constraint: maxLength=2048
-    #[serde(rename = "prodUrl")]
-    pub prod_url: Option<url::Url>,
-    #[serde(rename = "stackIds")]
-    pub stack_ids: Vec<String>,
-    #[serde(rename = "startDate")]
-    pub start_date: Option<chrono::NaiveDate>,
-    pub translations: Vec<ProjectTranslation>,
-    #[serde(rename = "updatedAt")]
-    pub updated_at: chrono::DateTime<chrono::Utc>,
-}
-#[derive(Debug, Clone, Deserialize, Serialize)]
-pub struct ProjectTranslation {
-    ///Constraint: minLength=2, maxLength=10, pattern=`^[a-z]{2}(?:-[A-Z]{2})?$`
-    #[serde(rename = "languageCode")]
-    pub language_code: String,
-    ///Constraint: minLength=1, maxLength=500
-    #[serde(rename = "metaDescription")]
-    pub meta_description: Option<String>,
-    ///Constraint: minLength=1, maxLength=200
-    #[serde(rename = "metaTitle")]
-    pub meta_title: Option<String>,
-    ///Constraint: minLength=1, maxLength=120, pattern=`^[a-z0-9]+(?:-[a-z0-9]+)*$`
-    pub slug: String,
-    ///Constraint: minLength=1, maxLength=200
-    pub title: String,
-}
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, Default)]
-pub enum ProjectColor {
-    #[default]
-    #[serde(rename = "blue")]
-    Blue,
-    #[serde(rename = "copper")]
-    Copper,
-    #[serde(rename = "teal")]
-    Teal,
-    #[serde(rename = "pink")]
-    Pink,
-    #[serde(rename = "purple")]
-    Purple,
-    #[serde(rename = "olive")]
-    Olive,
-    #[serde(rename = "grey")]
-    Grey,
-}
-impl ProjectColor {
-    pub fn as_str(&self) -> &'static str {
-        match self {
-            Self::Blue => "blue",
-            Self::Copper => "copper",
-            Self::Teal => "teal",
-            Self::Pink => "pink",
-            Self::Purple => "purple",
-            Self::Olive => "olive",
-            Self::Grey => "grey",
-        }
-    }
-}
-impl ::std::fmt::Display for ProjectColor {
-    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
-        f.write_str(self.as_str())
-    }
-}
-impl AsRef<str> for ProjectColor {
-    fn as_ref(&self) -> &str {
-        self.as_str()
-    }
-}
 pub type ListProjectBlocsResponse = Vec<ProjectBloc>;
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct ProjectBloc {
@@ -1464,6 +1376,7 @@ pub struct Label {
     ///Constraint: minLength=1, maxLength=120, pattern=`^[a-z0-9]+(?:-[a-z0-9]+)*$`
     pub slug: String,
 }
+pub type ListDeletedProjectsResponse = Vec<DeletedProject>;
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct Health {
     pub status: HealthStatus,
@@ -1583,6 +1496,131 @@ pub struct ErrorError {
 pub struct ErrorErrorIssuesItem {
     pub message: String,
     pub path: String,
+}
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct DeletedProject {
+    pub color: ProjectColor,
+    ///Constraint: maxLength=2048
+    #[serde(rename = "coverUrl")]
+    pub cover_url: Option<url::Url>,
+    #[serde(rename = "createdAt")]
+    pub created_at: chrono::DateTime<chrono::Utc>,
+    ///Date de la suppression
+    #[serde(rename = "deletedAt")]
+    pub deleted_at: chrono::DateTime<chrono::Utc>,
+    #[serde(rename = "endDate")]
+    pub end_date: Option<chrono::NaiveDate>,
+    ///Constraint: maxLength=2048
+    #[serde(rename = "githubUrl")]
+    pub github_url: Option<url::Url>,
+    pub id: uuid::Uuid,
+    #[serde(rename = "isFeatured")]
+    pub is_featured: bool,
+    #[serde(rename = "isPublic")]
+    pub is_public: bool,
+    ///Constraint: minimum=0
+    pub position: i64,
+    ///Constraint: maxLength=2048
+    #[serde(rename = "prodUrl")]
+    pub prod_url: Option<url::Url>,
+    ///Date de l’effacement définitif
+    #[serde(rename = "purgeAt")]
+    pub purge_at: chrono::DateTime<chrono::Utc>,
+    #[serde(rename = "stackIds")]
+    pub stack_ids: Vec<String>,
+    #[serde(rename = "startDate")]
+    pub start_date: Option<chrono::NaiveDate>,
+    pub translations: Vec<ProjectTranslation>,
+    #[serde(rename = "updatedAt")]
+    pub updated_at: chrono::DateTime<chrono::Utc>,
+}
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct Project {
+    pub color: ProjectColor,
+    ///Constraint: maxLength=2048
+    #[serde(rename = "coverUrl")]
+    pub cover_url: Option<url::Url>,
+    #[serde(rename = "createdAt")]
+    pub created_at: chrono::DateTime<chrono::Utc>,
+    #[serde(rename = "endDate")]
+    pub end_date: Option<chrono::NaiveDate>,
+    ///Constraint: maxLength=2048
+    #[serde(rename = "githubUrl")]
+    pub github_url: Option<url::Url>,
+    pub id: uuid::Uuid,
+    #[serde(rename = "isFeatured")]
+    pub is_featured: bool,
+    #[serde(rename = "isPublic")]
+    pub is_public: bool,
+    ///Constraint: minimum=0
+    pub position: i64,
+    ///Constraint: maxLength=2048
+    #[serde(rename = "prodUrl")]
+    pub prod_url: Option<url::Url>,
+    #[serde(rename = "stackIds")]
+    pub stack_ids: Vec<String>,
+    #[serde(rename = "startDate")]
+    pub start_date: Option<chrono::NaiveDate>,
+    pub translations: Vec<ProjectTranslation>,
+    #[serde(rename = "updatedAt")]
+    pub updated_at: chrono::DateTime<chrono::Utc>,
+}
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct ProjectTranslation {
+    ///Constraint: minLength=2, maxLength=10, pattern=`^[a-z]{2}(?:-[A-Z]{2})?$`
+    #[serde(rename = "languageCode")]
+    pub language_code: String,
+    ///Constraint: minLength=1, maxLength=500
+    #[serde(rename = "metaDescription")]
+    pub meta_description: Option<String>,
+    ///Constraint: minLength=1, maxLength=200
+    #[serde(rename = "metaTitle")]
+    pub meta_title: Option<String>,
+    ///Constraint: minLength=1, maxLength=120, pattern=`^[a-z0-9]+(?:-[a-z0-9]+)*$`
+    pub slug: String,
+    ///Constraint: minLength=1, maxLength=200
+    pub title: String,
+}
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, Default)]
+pub enum ProjectColor {
+    #[default]
+    #[serde(rename = "blue")]
+    Blue,
+    #[serde(rename = "copper")]
+    Copper,
+    #[serde(rename = "teal")]
+    Teal,
+    #[serde(rename = "pink")]
+    Pink,
+    #[serde(rename = "purple")]
+    Purple,
+    #[serde(rename = "olive")]
+    Olive,
+    #[serde(rename = "grey")]
+    Grey,
+}
+impl ProjectColor {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Blue => "blue",
+            Self::Copper => "copper",
+            Self::Teal => "teal",
+            Self::Pink => "pink",
+            Self::Purple => "purple",
+            Self::Olive => "olive",
+            Self::Grey => "grey",
+        }
+    }
+}
+impl ::std::fmt::Display for ProjectColor {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+impl AsRef<str> for ProjectColor {
+    fn as_ref(&self) -> &str {
+        self.as_str()
+    }
 }
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct LabelCreate {
