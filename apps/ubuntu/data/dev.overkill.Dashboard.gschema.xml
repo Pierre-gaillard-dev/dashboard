@@ -20,6 +20,10 @@
       <default>false</default>
       <summary>Barre latérale réduite à ses icônes</summary>
     </key>
+    <key name="recently-opened" type="as">
+      <default>[]</default>
+      <summary>Derniers tickets et projets ouverts, le plus récent d'abord</summary>
+    </key>
     <key name="window-width" type="i">
       <default>1280</default>
       <summary>Largeur de la fenêtre à la fermeture</summary>
