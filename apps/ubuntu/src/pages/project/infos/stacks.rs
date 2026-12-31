@@ -5,22 +5,9 @@ use gtk::glib;
 use gtk::prelude::*;
 
 use super::imp::{FAILURE, InfosTab, clear};
-use crate::models::{Change, ProjectInfo, Stack};
+use crate::models::{Change, ProjectInfo};
+use crate::services::projects::matching_stacks;
 use crate::ui;
-
-/// Les technologies dont le nom contient la recherche, et s'il faut
-/// proposer de créer celle qui est cherchée : aucune ne porte déjà ce nom.
-pub(super) fn matching<'a>(catalog: &'a [Stack], query: &str) -> (Vec<&'a Stack>, bool) {
-    let query = query.trim().to_lowercase();
-    let found = catalog
-        .iter()
-        .filter(|stack| stack.title.to_lowercase().contains(&query))
-        .collect();
-    let known = catalog
-        .iter()
-        .any(|stack| stack.title.to_lowercase() == query);
-    (found, !query.is_empty() && !known)
-}
 
 impl InfosTab {
     pub(super) fn setup_stacks(&self) {
@@ -46,7 +33,7 @@ impl InfosTab {
                 let query = imp.stack_search.text();
                 let (found, create) = {
                     let info = imp.info.borrow();
-                    let (found, create) = matching(&info.catalog, &query);
+                    let (found, create) = matching_stacks(&info.catalog, &query);
                     (
                         found
                             .into_iter()
@@ -144,7 +131,7 @@ impl InfosTab {
         clear(&self.stack_rows);
         let info = self.info.borrow().clone();
         let query = self.stack_search.text();
-        let (found, create) = matching(&info.catalog, &query);
+        let (found, create) = matching_stacks(&info.catalog, &query);
         for stack in found {
             let name = gtk::Label::builder()
                 .label(&stack.title)

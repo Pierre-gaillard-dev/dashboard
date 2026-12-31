@@ -226,6 +226,18 @@ impl BlocDraft {
     }
 }
 
+/// Ce qu'il faut pour créer un projet. Seul le nom est obligatoire : le
+/// reste de la fiche se complète ensuite.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct NewProject {
+    pub name: String,
+    /// L'adresse de son dépôt GitHub.
+    pub github: Option<url::Url>,
+    /// Les identifiants de ses technologies.
+    pub stacks: Vec<String>,
+    pub started: Option<NaiveDate>,
+}
+
 /// Une technologie du catalogue.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Stack {

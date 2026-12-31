@@ -15,7 +15,8 @@ use super::session::Session;
 use crate::api;
 use crate::dates;
 use crate::models::{
-    BlocDraft, BlocText, Change, Project, ProjectBloc, ProjectInfo, ProjectText, Stack, color_at,
+    BlocDraft, BlocText, Change, NewProject, Project, ProjectBloc, ProjectInfo, ProjectText, Stack,
+    color_at,
 };
 
 /// La langue dans laquelle l'app nomme un projet.
@@ -135,6 +136,20 @@ pub fn web_address(text: &str) -> Result<Option<url::Url>, ()> {
         }
         _ => Err(()),
     }
+}
+
+/// Les technologies dont le nom contient la recherche, et s'il faut
+/// proposer de créer celle qui est cherchée : aucune ne porte déjà ce nom.
+pub fn matching_stacks<'a>(catalog: &'a [Stack], query: &str) -> (Vec<&'a Stack>, bool) {
+    let query = query.trim().to_lowercase();
+    let found = catalog
+        .iter()
+        .filter(|stack| stack.title.to_lowercase().contains(&query))
+        .collect();
+    let known = catalog
+        .iter()
+        .any(|stack| stack.title.to_lowercase() == query);
+    (found, !query.is_empty() && !known)
 }
 
 /// Une image principale ne dépasse pas ce poids, ni ce temps de chargement.
@@ -652,6 +667,37 @@ impl Projects {
         Ok(())
     }
 
+    /// Crée un projet, en dernière place, et relit la liste. Rend son
+    /// identifiant. L'API déduit l'adresse de sa page de son nom.
+    pub async fn create(&self, new: NewProject) -> Result<String, SaveError> {
+        let mut request = api::ProjectCreate::new(new.name.trim().to_owned());
+        request.github_url = new.github.map(Some);
+        request.stack_ids = (!new.stacks.is_empty()).then_some(new.stacks);
+        request.start_date = new.started.map(Some);
+        let created = self
+            .session()
+            .call(move |client| {
+                let request = request.clone();
+                async move { client.create_project(request).await }
+            })
+            .await
+            .map_err(|error| refusal(error, SaveError::Taken))?;
+        self.load().await;
+        Ok(created.id.to_string())
+    }
+
+    /// Les technologies du catalogue, par ordre alphabétique. `None` si
+    /// l'API ne répond pas.
+    pub async fn catalog(&self) -> Option<Vec<Stack>> {
+        let answer = self
+            .session()
+            .call(|client| async move { client.list_stacks().await })
+            .await;
+        let mut catalog: Vec<Stack> = heard(answer)?.iter().map(stack).collect();
+        catalog.sort_by_key(|stack| stack.title.to_lowercase());
+        Some(catalog)
+    }
+
     /// Ajoute une technologie au catalogue.
     pub async fn create_stack(&self, title: &str) -> Option<Stack> {
         let request = api::StackCreate {
@@ -884,6 +930,27 @@ mod tests {
         ] {
             assert_eq!(web_address(refused), Err(()), "{refused}");
         }
+    }
+
+    #[test]
+    fn a_search_finds_technologies_and_offers_to_create_one() {
+        let stack = |title: &str| Stack {
+            id: title.to_lowercase(),
+            title: title.to_owned(),
+            color: "#8A8FA3".to_owned(),
+        };
+        let catalog = [stack("GTK 4"), stack("Kotlin"), stack("Rust")];
+        let titles = |query: &str| {
+            let (found, create) = matching_stacks(&catalog, query);
+            let found: Vec<&str> = found.iter().map(|stack| stack.title.as_str()).collect();
+            (found, create)
+        };
+        assert_eq!(titles(""), (vec!["GTK 4", "Kotlin", "Rust"], false));
+        assert_eq!(titles(" t "), (vec!["GTK 4", "Kotlin", "Rust"], true));
+        assert_eq!(titles("kot"), (vec!["Kotlin"], true));
+        // Le nom existe déjà, à la casse près : rien à créer.
+        assert_eq!(titles("rust"), (vec!["Rust"], false));
+        assert_eq!(titles("Zig"), (vec![], true));
     }
 
     #[test]
