@@ -7,6 +7,7 @@ mod eclipse;
 pub mod form;
 mod keys;
 pub mod markdown;
+pub mod markdown_edit;
 mod month;
 pub mod nav_item;
 mod planet;

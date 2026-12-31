@@ -1,0 +1,22 @@
+/* La saisie en Markdown : la couleur du texte de chacun de ces enfants sans
+   taille est celle d'une étiquette du champ (markdown_edit.rs). */
+textview .md-ink {
+  min-width: 0;
+  min-height: 0;
+}
+
+textview .md-ink.sign {
+  color: var(--fg-muted);
+}
+
+textview .md-ink.bullet {
+  color: var(--accent-text);
+}
+
+textview .md-ink.code {
+  color: var(--neutral-soft);
+}
+
+textview .md-ink.heading {
+  font-family: var(--font-display);
+}
