@@ -248,16 +248,53 @@ template $OverkillTicketsTab: Adw.Bin {
             child: Stack detail_stack {
               StackPage {
                 name: "empty";
-
-                child: Label {
-                  label: "Aucun ticket ouvert dans ce projet.";
-                  xalign: 0;
+                // Rien à faire ni en cours : de quoi créer le premier ticket.
+                child: Box {
+                  orientation: vertical;
+                  halign: center;
                   valign: start;
 
                   styles [
-                    "muted",
                     "no-ticket",
                   ]
+
+                  Label {
+                    label: "Aucun ticket";
+
+                    styles [
+                      "no-ticket-title",
+                    ]
+                  }
+
+                  Label {
+                    label: "Les tickets à faire et en cours s'affichent ici.";
+                    wrap: true;
+                    justify: center;
+
+                    styles [
+                      "muted",
+                    ]
+                  }
+
+                  Button {
+                    halign: center;
+                    action-name: "win.new-ticket";
+
+                    styles [
+                      "btn",
+                      "btn-ghost",
+                    ]
+
+                    child: Box {
+                      Image {
+                        icon-name: "ph-plus-symbolic";
+                      }
+
+                      Label {
+                        label: "Créer un ticket";
+                      }
+                    };
+                  }
                 };
               }
 
