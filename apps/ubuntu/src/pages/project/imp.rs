@@ -354,6 +354,10 @@ impl ProjectPage {
         glib::spawn_future_local(async move { board.open(&id).await });
     }
 
+    pub(super) fn want_ticket(&self, ticket: &str) {
+        self.tickets.want(ticket);
+    }
+
     pub(super) fn start_new_ticket(&self) {
         self.obj().set_view(DEFAULT_VIEW);
         self.obj().set_tab("tickets");

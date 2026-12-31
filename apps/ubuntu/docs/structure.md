@@ -77,12 +77,13 @@ Limites : le fondu ne joue pas sous « réduire les animations », ni quand c'es
 
 ### Actions de la coque
 
-| Action                        | Effet                                                  | Raccourci                |
-| ----------------------------- | ------------------------------------------------------ | ------------------------ |
-| `win.navigate('<route>')`     | Affiche une page. Son état est la route affichée       | `Ctrl ,` pour `settings` |
-| `win.sidebar-collapsed`       | Replie la barre latérale en rail d'icônes (préférence) | `F9`                     |
-| `app.color-scheme('<thème>')` | `clair`, `nuit` ou `systeme` (préférence)              |                          |
-| `app.quit`                    | Ferme les fenêtres, ce qui enregistre leur taille      | `Ctrl Q`                 |
+| Action                                 | Effet                                                  | Raccourci                |
+| -------------------------------------- | ------------------------------------------------------ | ------------------------ |
+| `win.navigate('<route>')`              | Affiche une page. Son état est la route affichée       | `Ctrl ,` pour `settings` |
+| `win.open-ticket('<projet>/<ticket>')` | Ouvre un projet sur un de ses tickets                  |                          |
+| `win.sidebar-collapsed`                | Replie la barre latérale en rail d'icônes (préférence) | `F9`                     |
+| `app.color-scheme('<thème>')`          | `clair`, `nuit` ou `systeme` (préférence)              |                          |
+| `app.quit`                             | Ferme les fenêtres, ce qui enregistre leur taille      | `Ctrl Q`                 |
 
 Les gabarits citent aussi `win.new-ticket`, `win.open-palette` et `win.show-notifications`, qui n'existent pas encore : leurs boutons restent inactifs jusque-là.
 

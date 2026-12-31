@@ -166,6 +166,32 @@ impl Window {
             }
         ));
         obj.add_action(&navigate);
+
+        // Un ticket choisi hors de son projet : la cible est
+        // `<projet>/<ticket>`. Le projet s'ouvre sur ce ticket.
+        let open_ticket = gio::SimpleAction::new("open-ticket", Some(glib::VariantTy::STRING));
+        open_ticket.connect_activate(glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
+            #[weak]
+            navigate,
+            move |_, target| {
+                let Some((project, ticket)) =
+                    target.and_then(|t| t.str()).and_then(|t| t.split_once('/'))
+                else {
+                    return;
+                };
+                let route = Route::Project(project.to_owned());
+                if !imp.show(&route) {
+                    return;
+                }
+                navigate.set_state(&route.path().to_variant());
+                if let Some(page) = imp.project_page.get() {
+                    page.want_ticket(ticket);
+                }
+            }
+        ));
+        obj.add_action(&open_ticket);
         self.show(&Route::DEFAULT);
     }
 

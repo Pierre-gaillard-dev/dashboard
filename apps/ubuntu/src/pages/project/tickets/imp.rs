@@ -159,6 +159,9 @@ pub struct TicketsTab {
     board: OnceCell<Board>,
     /// Le ticket montré dans le détail.
     selected: RefCell<Option<String>>,
+    /// Le ticket à montrer dès que ceux du projet sont lus : il a été
+    /// choisi ailleurs, sur la carte de son projet.
+    wanted: RefCell<Option<String>>,
     /// Le ticket que le détail affichait au dernier rafraîchissement : une
     /// modification en cours ne survit pas à un changement de ticket.
     shown: RefCell<Option<String>>,
@@ -270,8 +273,14 @@ impl TicketsTab {
         self.refresh();
     }
 
+    /// Montrera ce ticket une fois les tickets du projet lus.
+    pub(super) fn want(&self, id: &str) {
+        self.wanted.replace(Some(id.to_owned()));
+    }
+
     pub(super) fn reset(&self) {
         self.selected.replace(None);
+        self.wanted.replace(None);
         self.shown.replace(None);
         self.shown_parent.replace(None);
         self.dragged.replace(None);
@@ -291,6 +300,11 @@ impl TicketsTab {
             LoadState::Ready => "board",
         };
         self.stack.set_visible_child_name(page);
+        // La lecture est finie : le ticket attendu est montré, ou n'est plus
+        // ouvert.
+        if matches!(self.board().state(), LoadState::Ready | LoadState::Failed) {
+            self.wanted.replace(None);
+        }
     }
 
     /* ───────────── Actions ───────────── */
@@ -1386,6 +1400,10 @@ impl TicketsTab {
         self.todo_count
             .set_label(&board.todo().n_items().to_string());
 
+        let wanted = self.wanted.borrow().clone();
+        if let Some(wanted) = wanted.filter(|wanted| self.find_open(wanted).is_some()) {
+            self.selected.replace(Some(wanted));
+        }
         let parent = self.shown_parent.borrow().clone();
         let ticket = self
             .selected_ticket()
@@ -1826,6 +1844,34 @@ mod tests {
             );
             assert_eq!(imp.body_stack.visible_child_name().as_deref(), Some("read"));
             assert_eq!(imp.detail_title.label(), "Version 1.0");
+        });
+    }
+
+    #[gtk::test]
+    fn a_wanted_ticket_is_shown_once_the_tickets_are_read() {
+        let api = prepare(async {
+            let api = server().await;
+            mount_project(&api).await;
+            api
+        });
+        on_gtk_loop(async {
+            let tab = tab(&api).await;
+            let imp = tab.imp();
+            // Sans rien demander, le premier ticket en cours est montré.
+            assert_eq!(imp.selected.borrow().clone(), Some(id(5)));
+
+            // Choisi sur la carte du projet, le ticket attend la lecture.
+            tab.want(&id(2));
+            imp.board().open(PROJECT).await;
+            assert_eq!(imp.selected.borrow().clone(), Some(id(2)));
+            assert_eq!(imp.detail_title.label(), "Version 1.0");
+            assert!(imp.wanted.borrow().is_none());
+
+            // Un ticket qui n'est plus ouvert laisse la place au premier.
+            tab.want(&id(8));
+            imp.board().open(PROJECT).await;
+            assert_eq!(imp.selected.borrow().clone(), Some(id(5)));
+            assert!(imp.wanted.borrow().is_none());
         });
     }
 

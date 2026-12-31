@@ -25,6 +25,11 @@ impl TicketsTab {
         self.imp().start_adding(crate::models::Category::Todo);
     }
 
+    /// Montrera ce ticket dès que les tickets du projet sont lus.
+    pub fn want(&self, id: &str) {
+        self.imp().want(id);
+    }
+
     /// Oublie la sélection : un autre projet s'ouvre.
     pub fn reset(&self) {
         self.imp().reset();

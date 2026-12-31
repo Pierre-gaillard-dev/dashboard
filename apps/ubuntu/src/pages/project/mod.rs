@@ -34,6 +34,12 @@ impl ProjectPage {
         self.imp().open(project);
     }
 
+    /// Montrera ce ticket du projet qui vient de s'ouvrir, dès que ses
+    /// tickets sont lus : il a été choisi sur la carte du projet.
+    pub fn want_ticket(&self, ticket: &str) {
+        self.imp().want_ticket(ticket);
+    }
+
     /// Ouvre la saisie d'un nouveau ticket.
     pub fn start_new_ticket(&self) {
         self.imp().start_new_ticket();
