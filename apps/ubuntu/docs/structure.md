@@ -48,7 +48,7 @@ apps/ubuntu/
 │   │   ├── dialog.rs             # La fenêtre de confirmation ; un clic à côté ferme une fenêtre
 │   │   └── dot.rs                # Point de couleur (feature d'un ticket)
 │   ├── shell/                    # Barre latérale et menu du compte, en-tête, fenêtre Paramètres (settings/),
-│   │                             #   fenêtre « Connexion perdue » ; plus tard palette Ctrl K
+│   │                             #   fenêtre « Connexion perdue », recherche Ctrl K (palette/)
 │   ├── pages/                    # Un dossier par écran : onboarding (bienvenue et connexion), home (accueil),
 │   │                             #   projects (liste), project (onglets Infos, Tickets, Diagrammes).
 │   │                             #   attempt.rs dit une action refusée dans le toast de la page
@@ -63,7 +63,7 @@ apps/ubuntu/
 
 - **Application, fenêtre, arbre de widgets.** L'app crée une fenêtre, qui contient un arbre de widgets : des objets natifs qui restent en mémoire, pas une vue recalculée.
 - **Un seul fil pour l'interface.** Tous les widgets vivent sur le fil de la boucle principale. Un appel réseau part ailleurs et son résultat revient sur ce fil.
-- **Actions.** Une commande (« nouveau ticket », « aller aux tickets ») est une action nommée, déclarée sur l'app ou la fenêtre, à laquelle on attache un raccourci. La palette Ctrl K listera ces actions. Voir [Actions de la coque](#actions-de-la-coque).
+- **Actions.** Une commande (« nouveau ticket », « aller aux tickets ») est une action nommée, déclarée sur l'app ou la fenêtre, à laquelle on attache un raccourci. La palette Ctrl K en lance quelques-unes. Voir [Actions de la coque](#actions-de-la-coque).
 - **Ressources.** Gabarits, CSS, polices et icônes sont compilés dans le binaire, sous le chemin `/dev/overkill/Dashboard`. libadwaita charge de lui-même `style.css` et GTK le dossier `icons/` qui s'y trouvent.
 - **Modèles de liste.** Une liste GTK n'affiche que des objets GObject : d'où le dossier `models/`.
 - **Préférences.** GSettings garde des clés typées, décrites par un schéma. Une clé se lie à une propriété de widget ou s'expose en action, sans code intermédiaire.
@@ -93,6 +93,7 @@ Limites : le fondu ne joue pas sous « réduire les animations », ni quand c'es
 | `win.navigate('<route>')`              | Affiche une page. Son état est la route affichée       |                    |
 | `win.open-settings('<rubrique>')`      | Ouvre la fenêtre Paramètres sur une rubrique           | `Ctrl ,`, `Ctrl ?` |
 | `win.open-ticket('<projet>/<ticket>')` | Ouvre un projet sur un de ses tickets                  |                    |
+| `win.open-palette`                     | Ouvre ou ferme la recherche Ctrl K                     | `Ctrl K`           |
 | `win.new-ticket`                       | Ouvre la saisie d'un ticket, dans l'onglet Tickets     | `N`                |
 | `win.new-project`                      | Ouvre la modale « Nouveau projet »                     |                    |
 | `win.sidebar-collapsed`                | Replie la barre latérale en rail d'icônes (préférence) | `F9`               |
@@ -100,7 +101,9 @@ Limites : le fondu ne joue pas sous « réduire les animations », ni quand c'es
 | `app.color-scheme('<thème>')`          | `clair`, `nuit` ou `systeme` (préférence)              |                    |
 | `app.quit`                             | Ferme les fenêtres, ce qui enregistre leur taille      | `Ctrl Q`           |
 
-Le bouton primaire de l'en-tête appelle `win.new-project` sur la liste des projets et `win.new-ticket` dans un projet. Il est masqué sur l'accueil. Le gabarit de l'en-tête cite aussi `win.open-palette`, qui n'existe pas encore : son bouton reste inactif jusque-là.
+Le bouton primaire de l'en-tête appelle `win.new-project` sur la liste des projets et `win.new-ticket` dans un projet. Il est masqué sur l'accueil. La pilule de recherche de l'en-tête appelle `win.open-palette`.
+
+`win.open-ticket` suit l'état du ticket : en cours ou à faire, son détail ; terminé, la frise à la période de sa fin ; archivé, la fenêtre « Terminés et archivés » sur son titre. La recherche ne fait rien elle-même : elle rend à la fenêtre une commande, qui passe par ces actions ([recherche.md](recherche.md#dans-le-code)).
 
 `Ctrl ,` ouvre les paramètres sur Apparence, `Ctrl ?` sur Raccourcis. « N » n'est pas attaché à son action : la fenêtre lit la touche après le widget qui a le focus, pour qu'une lettre tapée dans un champ y reste, et l'ignore tant qu'une fenêtre ou un menu est ouvert.
 
