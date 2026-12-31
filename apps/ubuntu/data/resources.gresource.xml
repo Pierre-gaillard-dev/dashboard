@@ -7,7 +7,7 @@
     <file alias="ui/sidebar.ui">ui/shell/sidebar/sidebar.ui</file>
     <file alias="ui/header.ui">ui/shell/header/header.ui</file>
     <file alias="ui/nav_item.ui">ui/ui/nav_item/nav_item.ui</file>
-    <file alias="ui/placeholder_page.ui">ui/pages/placeholder/placeholder_page.ui</file>
+    <file alias="ui/home_page.ui">ui/pages/home/home_page.ui</file>
     <file alias="ui/settings_dialog.ui">ui/shell/settings/settings_dialog.ui</file>
     <file alias="ui/onboarding.ui">ui/pages/onboarding/onboarding.ui</file>
     <file alias="ui/projects_page.ui">ui/pages/projects/projects_page.ui</file>

@@ -1,0 +1,276 @@
+/* L'accueil : des cartes en verre autour du système des projets. */
+home-page .cards,
+home-page .figures {
+  border-spacing: var(--space-16);
+}
+
+/* Un chiffre, son nom et ce qui le précise. */
+home-page .figure {
+  padding: 14px var(--space-20);
+  border-spacing: 14px;
+}
+
+home-page .figure .number {
+  font-family: var(--font-display);
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 37px;
+}
+
+home-page .figure .label {
+  font-weight: 500;
+}
+
+/* La grille donne au système 29 colonnes sur 49 et à la colonne de droite
+   les 20 autres. Les 16 px qui les séparent sont pris sur chacun à
+   proportion, pour garder 1,45 part contre 1. */
+home-page .system-card {
+  margin-right: 9px;
+}
+
+/* Le système : les orbites prennent la couleur du texte, à trois opacités. */
+home-page system {
+  color: var(--accent-text);
+}
+
+home-page skeleton system {
+  color: var(--line);
+}
+
+home-page system > .halo {
+  min-width: 236px;
+  min-height: 236px;
+  border-radius: 50%;
+  background-image: radial-gradient(
+    circle,
+    rgba(244, 176, 95, 0.34) 30%,
+    rgba(244, 176, 95, 0.12) 50%,
+    transparent 70%
+  );
+}
+
+home-page system > .sun {
+  min-width: 88px;
+  min-height: 88px;
+  border-radius: 50%;
+  background-image: radial-gradient(circle at 36% 32%, #fff4dc, var(--sun) 50%, #c4552c);
+}
+
+/* Une planète, le nom de son projet et son état. Le halo du texte le garde
+   lisible sur une orbite. */
+home-page system > button {
+  min-height: 0;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-item);
+  background: none;
+  box-shadow: none;
+  color: var(--fg);
+  font-weight: 400;
+  text-shadow:
+    0 0 4px var(--ground),
+    0 0 8px var(--ground);
+}
+
+home-page system > button > box {
+  border-spacing: var(--space-8);
+}
+
+home-page system > button .planet {
+  transition: box-shadow var(--duration-hover) ease-out;
+}
+
+/* Survolée, ou désignée par un de ses tickets. */
+home-page system > button:hover .planet,
+home-page system > button.ringed .planet {
+  box-shadow:
+    0 0 0 3px var(--ground),
+    0 0 0 5px var(--focus-ring);
+}
+
+home-page system .name {
+  font-family: var(--font-display);
+  font-weight: 700;
+}
+
+home-page system .state {
+  color: var(--fg-muted);
+  font-size: 12px;
+}
+
+@media (prefers-color-scheme: dark) {
+  home-page system > button {
+    text-shadow: 0 0 5px rgba(27, 30, 46, 0.9);
+  }
+}
+
+/* Les deux cartes de droite. */
+home-page .side-card {
+  margin-left: 7px;
+  padding: 18px var(--space-20);
+  border-spacing: var(--space-8);
+}
+
+/* Les lignes des tickets débordent de 10 px de chaque côté du texte. */
+home-page .tickets-card {
+  padding-right: var(--space-10);
+  padding-left: var(--space-10);
+  border-spacing: var(--space-4);
+}
+
+home-page .tickets-card > .card-head,
+home-page .tickets-card > .nothing {
+  margin: 0 var(--space-10);
+}
+
+home-page .card-head {
+  border-spacing: var(--space-6);
+}
+
+home-page .card-title {
+  font-family: var(--font-display);
+  font-weight: 700;
+}
+
+/* Le nombre de tickets, à côté du titre de leur carte. */
+home-page .card-head .count {
+  font-weight: 600;
+}
+
+home-page .nothing {
+  font-size: 13px;
+}
+
+home-page stack > .nothing {
+  min-height: 124px;
+}
+
+/* La courbe : chaque encre du dessin est la couleur du texte d'un enfant. */
+home-page curve {
+  color: var(--fg);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+home-page curve > .stroke {
+  color: var(--accent-text);
+}
+
+home-page curve > .fill {
+  color: var(--accent);
+}
+
+home-page curve > .rule {
+  color: var(--line);
+}
+
+home-page curve > .guide {
+  color: var(--control-border);
+}
+
+home-page curve > .ground {
+  color: var(--ground);
+}
+
+home-page curve > .mark {
+  color: var(--fg-muted);
+}
+
+/* Un ticket : le rond qui le termine, puis son titre et son projet. */
+home-page .ticket {
+  min-height: 54px;
+  padding: 0 10px 0 var(--space-4);
+  border-radius: var(--radius-item);
+  border-spacing: 2px;
+  transition:
+    background-color var(--duration-hover) ease-out,
+    opacity var(--duration-hover) ease-out;
+}
+
+home-page .ticket:hover {
+  background-color: var(--accent-hover-bg);
+}
+
+/* Le ticket d'un autre projet que celui qui est survolé. */
+home-page .ticket.dimmed {
+  opacity: 0.4;
+}
+
+home-page .ticket button {
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-item);
+  background: none;
+  box-shadow: none;
+  font-weight: 400;
+}
+
+home-page .ticket button.check {
+  min-width: 32px;
+  min-height: 32px;
+  color: var(--control-border);
+  -gtk-icon-size: 20px;
+}
+
+home-page .ticket button.check:hover {
+  color: var(--success);
+}
+
+home-page .ticket button.open {
+  padding: 0 var(--space-4);
+}
+
+home-page .ticket button.open > box {
+  border-spacing: var(--space-10);
+}
+
+home-page .ticket .titles {
+  border-spacing: 2px;
+}
+
+home-page .ticket .title {
+  font-weight: 500;
+}
+
+home-page .ticket .project {
+  border-spacing: 7px;
+  color: var(--fg-muted);
+  font-size: 12px;
+}
+
+home-page .ticket .project .planet {
+  min-width: 10px;
+  min-height: 10px;
+}
+
+home-page .ticket image.urgent {
+  color: var(--danger);
+  -gtk-icon-size: 16px;
+}
+
+home-page .ticket .subs {
+  color: var(--fg-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+/* Aucun projet : le système vide, et de quoi créer le premier. */
+home-page .no-project {
+  border-spacing: 48px;
+}
+
+home-page .invite {
+  border-spacing: var(--space-10);
+}
+
+home-page .invite-title {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 700;
+}
+
+home-page .invite button {
+  margin-top: var(--space-10);
+}

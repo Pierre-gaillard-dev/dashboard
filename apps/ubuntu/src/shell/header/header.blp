@@ -142,6 +142,7 @@ template $OverkillHeader: Adw.Bin {
 
         Button {
           action-name: bind template.new-action;
+          visible: bind template.new-shown;
           valign: center;
 
           styles [
@@ -161,6 +162,7 @@ template $OverkillHeader: Adw.Bin {
         }
 
         Box {
+          visible: bind template.new-shown;
           valign: center;
 
           styles [

@@ -7,8 +7,8 @@ use gtk::{gdk, gio, glib, graphene};
 use crate::application::Application;
 use crate::demo;
 use crate::navigation::Route;
+use crate::pages::home::HomePage;
 use crate::pages::onboarding::Onboarding;
-use crate::pages::placeholder::PlaceholderPage;
 use crate::pages::project::ProjectPage;
 use crate::pages::projects::{NewProjectDialog, ProjectsPage};
 use crate::services::board::Board;
@@ -410,18 +410,10 @@ impl Window {
         }
     }
 
-    /// Une page par route. Tant qu'un écran n'est pas construit, une page
-    /// d'attente tient sa place : la remplacer ici suffira.
+    /// Une page par route.
     fn add_pages(&self, projects: &Projects, board: &Board) {
-        let waiting = |route: Route, description: &str| {
-            let page = PlaceholderPage::new("Overkill", route.title(), description);
-            self.stack.add_named(&page, Some(route.page()));
-        };
-
-        waiting(
-            Route::Home,
-            "Vue d'ensemble des projets et des tickets en cours.",
-        );
+        self.stack
+            .add_named(&HomePage::new(projects), Some(Route::Home.page()));
         self.stack
             .add_named(&ProjectsPage::new(projects), Some(Route::Projects.page()));
 
@@ -470,14 +462,14 @@ impl Window {
                 }
                 Some(project)
             }
-            Route::Projects => {
-                // La liste relit ses compteurs : des tickets ont pu changer.
+            Route::Home | Route::Projects => {
+                // Les tickets ont pu changer depuis le dernier passage :
+                // l'accueil et la liste relisent leurs compteurs.
                 if let Some(projects) = self.projects.get().cloned() {
                     glib::spawn_future_local(async move { projects.load().await });
                 }
                 None
             }
-            _ => None,
         };
 
         self.stack.set_visible_child_name(route.page());
@@ -525,9 +517,10 @@ impl Window {
             (Some("project"), Some("diagrams")) => ("Diagramme", NEW_TICKET, false),
             (Some("project"), tab) => ("Ticket", NEW_TICKET, tab == Some("tickets")),
             (Some("projects"), _) => ("Projet", "win.new-project", false),
-            // Ailleurs, le bouton reste inactif.
-            _ => ("Projet", NEW_TICKET, false),
+            // L'accueil ne crée rien : un ticket se crée dans son projet.
+            _ => ("", NEW_TICKET, false),
         };
+        self.header.set_new_shown(!label.is_empty());
         self.header.set_new_label(label);
         self.header.set_new_action(action);
         if let Some(action) = self.new_ticket.get() {

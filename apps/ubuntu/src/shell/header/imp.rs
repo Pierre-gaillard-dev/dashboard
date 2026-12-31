@@ -1,4 +1,4 @@
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 
 use adw::subclass::prelude::*;
 use gtk::prelude::*;
@@ -22,6 +22,9 @@ pub struct Header {
     /// L'action de ce bouton : `win.new-ticket` ou `win.new-project`.
     #[property(get, set)]
     new_action: RefCell<String>,
+    /// Faux sur une page qui ne crée rien : le bouton n'y est pas.
+    #[property(get, set)]
+    new_shown: Cell<bool>,
 
     #[template_child]
     page_label: TemplateChild<gtk::Label>,

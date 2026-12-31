@@ -1,0 +1,291 @@
+using Gtk 4.0;
+
+template $OverkillHomePage: Box {
+  orientation: vertical;
+
+  styles [
+    "glass-panel",
+    "page",
+  ]
+
+  // Le titre est la date du jour.
+  Label title {
+    xalign: 0;
+
+    styles [
+      "t-page-title",
+    ]
+  }
+
+  Stack stack {
+    vexpand: true;
+
+    StackPage {
+      name: "loading";
+
+      child: $OverkillSkeleton contours {};
+    }
+
+    // Jamais lu, et le serveur ne répond pas.
+    StackPage {
+      name: "failed";
+
+      child: $OverkillEclipse eclipse {};
+    }
+
+    // Aucun projet : le soleil et ses orbites, et de quoi créer le premier.
+    StackPage {
+      name: "empty";
+
+      child: Box {
+        styles [
+          "glass-card",
+        ]
+
+        Box {
+          halign: center;
+          hexpand: true;
+
+          styles [
+            "no-project",
+          ]
+
+          $OverkillSystem {
+            accessible-role: presentation;
+          }
+
+          Box {
+            orientation: vertical;
+            valign: center;
+
+            styles [
+              "invite",
+            ]
+
+            Label {
+              label: "Aucun projet";
+              xalign: 0;
+
+              styles [
+                "invite-title",
+              ]
+            }
+
+            Label {
+              label: "Un projet réunit ses tickets, ses diagrammes et sa page de portfolio.";
+              xalign: 0;
+              wrap: true;
+              max-width-chars: 52;
+
+              styles [
+                "muted",
+              ]
+            }
+
+            Button {
+              halign: start;
+              action-name: "win.new-project";
+
+              styles [
+                "btn",
+                "btn-primary",
+              ]
+
+              child: Box {
+                Image {
+                  icon-name: "ph-plus-symbolic";
+                }
+
+                Label {
+                  label: "Créer un projet";
+                }
+              };
+            }
+          }
+        }
+      };
+    }
+
+    StackPage {
+      name: "content";
+
+      child: Overlay content {
+        child: Box {
+          orientation: vertical;
+
+          styles [
+            "cards",
+          ]
+
+          // En cours, à faire, terminés en 30 jours.
+          Box figures {
+            homogeneous: true;
+
+            styles [
+              "figures",
+            ]
+          }
+
+          // Le système prend 1,45 part de la largeur, la colonne de droite
+          // une : 29 et 20 colonnes d'une grille régulière.
+          Grid {
+            column-homogeneous: true;
+            row-spacing: 16;
+            vexpand: true;
+
+            Box {
+              layout {
+                column: 0;
+                row: 0;
+                column-span: 29;
+                row-span: 2;
+              }
+
+              styles [
+                "glass-card",
+                "system-card",
+              ]
+
+              $OverkillSystem system {
+                hexpand: true;
+                vexpand: true;
+
+                accessibility {
+                  label: "Projets";
+                }
+              }
+            }
+
+            Box {
+              orientation: vertical;
+
+              layout {
+                column: 29;
+                row: 0;
+                column-span: 20;
+              }
+
+              styles [
+                "glass-card",
+                "side-card",
+              ]
+
+              Box {
+                styles [
+                  "card-head",
+                ]
+
+                Label {
+                  label: "Tickets terminés";
+                  xalign: 0;
+                  hexpand: true;
+
+                  styles [
+                    "card-title",
+                  ]
+                }
+
+                Label caption {
+                  styles [
+                    "t-caption",
+                    "muted",
+                  ]
+                }
+              }
+
+              Stack chart {
+                StackPage {
+                  name: "curve";
+
+                  child: $OverkillCurve curve {};
+                }
+
+                // Aucun ticket terminé.
+                StackPage {
+                  name: "none";
+
+                  child: Label {
+                    label: "La courbe démarre au premier ticket terminé.";
+                    xalign: 0;
+                    wrap: true;
+
+                    styles [
+                      "muted",
+                      "nothing",
+                    ]
+                  };
+                }
+              }
+            }
+
+            Box {
+              orientation: vertical;
+              vexpand: true;
+
+              layout {
+                column: 29;
+                row: 1;
+                column-span: 20;
+              }
+
+              styles [
+                "glass-card",
+                "side-card",
+                "tickets-card",
+              ]
+
+              Box {
+                styles [
+                  "card-head",
+                ]
+
+                Label tickets_title {
+                  xalign: 0;
+
+                  styles [
+                    "card-title",
+                  ]
+                }
+
+                Label tickets_count {
+                  styles [
+                    "t-caption",
+                    "muted",
+                    "count",
+                  ]
+                }
+              }
+
+              // Aucun ticket ouvert dans aucun projet.
+              Label no_ticket {
+                label: "Aucun ticket. Un ticket se crée dans son projet.";
+                xalign: 0;
+                wrap: true;
+                visible: false;
+
+                styles [
+                  "muted",
+                  "nothing",
+                ]
+              }
+
+              ScrolledWindow tickets_scroll {
+                hscrollbar-policy: never;
+                vexpand: true;
+
+                child: Box tickets {
+                  orientation: vertical;
+                  valign: start;
+
+                  styles [
+                    "tickets",
+                  ]
+                };
+              }
+            }
+          }
+        };
+      };
+    }
+  }
+}
