@@ -75,7 +75,9 @@ template $OverkillHomePage: Box {
               label: "Un projet réunit ses tickets, ses diagrammes et sa page de portfolio.";
               xalign: 0;
               wrap: true;
-              max-width-chars: 52;
+              // La largeur du texte de la maquette, quelle que soit la police.
+              width-request: 304;
+              max-width-chars: 30;
 
               styles [
                 "muted",
