@@ -62,6 +62,35 @@ pub struct Feature {
     pub color: String,
 }
 
+impl Feature {
+    /// Les teintes proposées pour une feature, dans l'ordre du design system.
+    pub const COLORS: [(&'static str, &'static str); 8] = [
+        ("Bleu", "#5A78C8"),
+        ("Violet", "#8C6FE0"),
+        ("Rose", "#CF6AA6"),
+        ("Cuivre", "#D7775A"),
+        ("Ambre", "#F4B05F"),
+        ("Vert", "#7FA84F"),
+        ("Sarcelle", "#3FA886"),
+        ("Gris", "#8A8FA8"),
+    ];
+
+    /// La couleur d'une nouvelle feature : la première teinte qu'aucune
+    /// autre ne porte. Toutes prises, le tour recommence.
+    pub fn free_color(features: &[Feature]) -> &'static str {
+        let taken = |color: &str| {
+            features
+                .iter()
+                .any(|feature| feature.color.eq_ignore_ascii_case(color))
+        };
+        Self::COLORS
+            .iter()
+            .find(|(_, color)| !taken(color))
+            .unwrap_or(&Self::COLORS[features.len() % Self::COLORS.len()])
+            .1
+    }
+}
+
 /// Ce que l'interface sait d'un ticket. Un sous-ticket a la même forme : il
 /// s'ouvre comme un ticket et peut avoir ses propres sous-tickets.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -148,5 +177,34 @@ impl Ticket {
 
     pub fn id(&self) -> &str {
         &self.data().id
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn feature(color: &str) -> Feature {
+        Feature {
+            id: String::new(),
+            name: String::new(),
+            color: color.to_owned(),
+        }
+    }
+
+    #[test]
+    fn a_new_feature_takes_the_first_free_colour() {
+        assert_eq!(Feature::free_color(&[]), "#5A78C8");
+        // La casse ne compte pas, une couleur hors des huit teintes non plus.
+        let taken = [feature("#5a78c8"), feature("#8C6FE0"), feature("#123456")];
+        assert_eq!(Feature::free_color(&taken), "#CF6AA6");
+        // Toutes prises, le tour recommence.
+        let mut all: Vec<Feature> = Feature::COLORS
+            .iter()
+            .map(|(_, color)| feature(color))
+            .collect();
+        assert_eq!(Feature::free_color(&all), "#5A78C8");
+        all.push(feature("#5A78C8"));
+        assert_eq!(Feature::free_color(&all), "#8C6FE0");
     }
 }

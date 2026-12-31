@@ -12,6 +12,7 @@ use gtk::subclass::prelude::*;
 use gtk::{gio, glib};
 
 use super::auth::CallError;
+use super::projects::{SaveError, refusal, slug};
 #[cfg(test)]
 use super::runtime;
 use super::session::Session;
@@ -343,6 +344,8 @@ impl Board {
         imp.generation.set(generation);
         imp.project.replace(Some(project_id.to_owned()));
         imp.tickets.replace(Vec::new());
+        // Les features sont propres au projet : celles du précédent partent.
+        imp.labels.replace(Vec::new());
         imp.undo.replace(None);
         self.rebuild();
         self.set_state(LoadState::Loading);
@@ -750,9 +753,135 @@ impl Board {
         finished
     }
 
-    /// Les features du projet ouvert : ce qu'un ticket peut recevoir.
+    /// Les features du projet ouvert, par ordre alphabétique : ce qu'un
+    /// ticket peut recevoir.
     pub fn features(&self) -> Vec<Feature> {
-        self.imp().labels.borrow().iter().map(feature).collect()
+        let mut features: Vec<Feature> = self.imp().labels.borrow().iter().map(feature).collect();
+        features.sort_by_key(|feature| feature.name.to_lowercase());
+        features
+    }
+
+    /// Le nombre de tickets qui portent une feature : ceux qui ne sont pas
+    /// archivés, puis tous.
+    pub fn feature_use(&self, id: &str) -> (usize, usize) {
+        let tickets = self.imp().tickets.borrow();
+        let carrying = || {
+            tickets
+                .iter()
+                .filter(|ticket| ticket.label_ids.iter().any(|label| label == id))
+        };
+        (
+            carrying().filter(|ticket| !ticket.is_archived).count(),
+            carrying().count(),
+        )
+    }
+
+    /// Relit les features et les tickets après un changement de feature.
+    async fn reload_features(&self) {
+        let imp = self.imp();
+        let generation = imp.generation.get();
+        let Some(project) = imp.project.borrow().clone() else {
+            return;
+        };
+        let id = project.clone();
+        let labels = self
+            .session()
+            .call(move |client| {
+                let id = id.clone();
+                async move { client.list_labels(&id).await }
+            })
+            .await;
+        let tickets = self.fetch_tickets(&project).await;
+        if imp.generation.get() != generation {
+            return;
+        }
+        match (heard(labels), tickets) {
+            (Some(labels), Some(tickets)) => {
+                imp.labels.replace(labels);
+                imp.tickets.replace(tickets);
+                self.rebuild();
+            }
+            _ => self.emit_by_name::<()>("failed", &[]),
+        }
+    }
+
+    /// Crée une feature dans le projet ouvert, avec la première teinte
+    /// libre. L'API demande un `slug` : il est déduit du nom, et deux noms
+    /// qui donnent le même sont un doublon.
+    pub async fn create_feature(&self, name: &str) -> Result<Feature, SaveError> {
+        let Some(project) = self.imp().project.borrow().clone() else {
+            return Err(SaveError::Failed);
+        };
+        let request = api::LabelCreate {
+            color: Feature::free_color(&self.features()).to_owned(),
+            name: name.trim().to_owned(),
+            slug: slug(name),
+        };
+        let answer = self
+            .session()
+            .call(move |client| {
+                let (project, request) = (project.clone(), request.clone());
+                async move { client.create_label(&project, request).await }
+            })
+            .await;
+        match answer {
+            Ok(label) => {
+                self.reload_features().await;
+                Ok(feature(&label))
+            }
+            Err(error) => Err(refusal(error, SaveError::Taken)),
+        }
+    }
+
+    /// Change le nom ou la couleur d'une feature. Seul ce qui change est
+    /// envoyé ; les tickets suivent.
+    pub async fn update_feature(&self, id: &str, name: &str, color: &str) -> Result<(), SaveError> {
+        let name = name.trim();
+        let known = self.features().into_iter().find(|feature| feature.id == id);
+        let Some(known) = known else {
+            return Err(SaveError::Failed);
+        };
+        let renamed = known.name != name;
+        let request = api::LabelUpdate {
+            name: renamed.then(|| name.to_owned()),
+            slug: renamed.then(|| slug(name)),
+            color: (!known.color.eq_ignore_ascii_case(color)).then(|| color.to_owned()),
+        };
+        if request.name.is_none() && request.color.is_none() {
+            return Ok(());
+        }
+        let id = id.to_owned();
+        let answer = self
+            .session()
+            .call(move |client| {
+                let (id, request) = (id.clone(), request.clone());
+                async move { client.update_label(&id, request).await }
+            })
+            .await;
+        match answer {
+            Ok(_) => {
+                self.reload_features().await;
+                Ok(())
+            }
+            Err(error) => Err(refusal(error, SaveError::Taken)),
+        }
+    }
+
+    /// Supprime une feature : ses tickets la perdent, aucun n'est supprimé.
+    pub async fn delete_feature(&self, id: &str) -> bool {
+        let id = id.to_owned();
+        let answer = self
+            .session()
+            .call(move |client| {
+                let id = id.clone();
+                async move { client.delete_label(&id).await }
+            })
+            .await;
+        let deleted = heard(answer).is_some();
+        if deleted {
+            self.reload_features().await;
+        }
+        deleted
     }
 
     async fn update(&self, id: &str, request: api::TicketUpdate) -> bool {
@@ -950,8 +1079,8 @@ pub mod tests {
     pub const TODO: &str = "00000000-0000-4000-8000-000000000001";
     const DOING: &str = "00000000-0000-4000-8000-000000000002";
     pub const DONE: &str = "00000000-0000-4000-8000-000000000003";
-    const KANBAN: &str = "00000000-0000-4000-8000-0000000000a1";
-    const SERVER: &str = "00000000-0000-4000-8000-0000000000a2";
+    pub const KANBAN: &str = "00000000-0000-4000-8000-0000000000a1";
+    pub const SERVER: &str = "00000000-0000-4000-8000-0000000000a2";
 
     /// L'identifiant du ticket numéro `n` de ces tests.
     pub fn id(n: u32) -> String {
@@ -1439,6 +1568,177 @@ pub mod tests {
             assert!(board.set_feature(&id(1), Some(SERVER)).await);
             assert!(board.set_feature(&id(2), Some(KANBAN)).await);
             assert!(board.set_feature(&id(5), None).await);
+        });
+    }
+
+    fn label(id: &str, name: &str, color: &str) -> Value {
+        json!({ "id": id, "projectId": PROJECT, "slug": slug(name), "name": name, "color": color })
+    }
+
+    /// Un faux serveur dont le projet a ces features et ces tickets.
+    async fn feature_server(labels: Value, tickets: Value) -> MockServer {
+        let api = server().await;
+        for (route, body) in [
+            ("/v1/statuses".to_owned(), statuses()),
+            (format!("/v1/projects/{PROJECT}/labels"), labels),
+            (format!("/v1/projects/{PROJECT}/tickets"), tickets),
+        ] {
+            Mock::given(method("GET"))
+                .and(path(route))
+                .respond_with(ResponseTemplate::new(200).set_body_json(body))
+                .mount(&api)
+                .await;
+        }
+        api
+    }
+
+    async fn opened(api: &MockServer) -> Board {
+        let session = session(api.uri(), MemoryStore::holding("renouv-1"), None);
+        session.restore().await;
+        let board = Board::new(&session);
+        board.open(PROJECT).await;
+        board
+    }
+
+    #[test]
+    fn features_are_sorted_and_counted_with_their_tickets() {
+        let api = runtime::block_on(feature_server(
+            json!([
+                label(SERVER, "serveur", "#E8A04A"),
+                label(KANBAN, "Kanban", "#5A78C8"),
+            ]),
+            json!([
+                ticket(
+                    1,
+                    "Pièces jointes",
+                    TODO,
+                    0,
+                    json!({ "labelIds": [KANBAN] })
+                ),
+                ticket(2, "Version 1.0", DONE, 0, json!({ "labelIds": [KANBAN] })),
+                ticket(
+                    8,
+                    "Statuts par projet",
+                    TODO,
+                    1,
+                    json!({ "labelIds": [KANBAN], "isArchived": true })
+                ),
+            ]),
+        ));
+        on_main_loop(|| async {
+            let board = opened(&api).await;
+            let names: Vec<String> = board
+                .features()
+                .into_iter()
+                .map(|feature| feature.name)
+                .collect();
+            assert_eq!(names, ["Kanban", "serveur"]);
+            // Les tickets non archivés, puis tous.
+            assert_eq!(board.feature_use(KANBAN), (2, 3));
+            assert_eq!(board.feature_use(SERVER), (0, 0));
+        });
+    }
+
+    #[test]
+    fn a_feature_is_created_with_its_slug_and_the_first_free_colour() {
+        let api = runtime::block_on(async {
+            let api = feature_server(labels(), tickets()).await;
+            // Le bleu est pris par « Kanban » : le violet est la première
+            // teinte libre.
+            Mock::given(method("POST"))
+                .and(path(format!("/v1/projects/{PROJECT}/labels")))
+                .and(body_json(json!({
+                    "name": "Pièces jointes",
+                    "slug": "pieces-jointes",
+                    "color": "#8C6FE0",
+                })))
+                .respond_with(ResponseTemplate::new(201).set_body_json(label(
+                    "00000000-0000-4000-8000-0000000000a3",
+                    "Pièces jointes",
+                    "#8C6FE0",
+                )))
+                .expect(1)
+                .mount(&api)
+                .await;
+            Mock::given(method("POST"))
+                .and(path(format!("/v1/projects/{PROJECT}/labels")))
+                .respond_with(ResponseTemplate::new(409).set_body_json(
+                    json!({ "error": { "code": "conflict", "message": "Slug déjà pris" } }),
+                ))
+                .mount(&api)
+                .await;
+            api
+        });
+        on_main_loop(|| async {
+            let board = opened(&api).await;
+            let created = board.create_feature("  Pièces jointes ").await;
+            assert_eq!(
+                created.map(|feature| feature.name).as_deref(),
+                Ok("Pièces jointes")
+            );
+            // Un autre nom qui donne le même `slug` qu'une feature : un doublon.
+            assert_eq!(
+                board.create_feature("Kanban !").await,
+                Err(SaveError::Taken)
+            );
+        });
+    }
+
+    #[test]
+    fn a_feature_change_sends_only_what_changed() {
+        let api = runtime::block_on(async {
+            let api = feature_server(labels(), tickets()).await;
+            for (id, body, status) in [
+                (KANBAN, json!({ "name": "Tableau", "slug": "tableau" }), 200),
+                (KANBAN, json!({ "color": "#3FA886" }), 200),
+                (
+                    SERVER,
+                    json!({ "name": "Kanban !", "slug": "kanban", "color": "#8A8FA8" }),
+                    409,
+                ),
+            ] {
+                let answer = match status {
+                    200 => ResponseTemplate::new(200).set_body_json(label(id, "Kanban", "#5A78C8")),
+                    refused => ResponseTemplate::new(refused).set_body_json(
+                        json!({ "error": { "code": "conflict", "message": "Slug déjà pris" } }),
+                    ),
+                };
+                Mock::given(method("PATCH"))
+                    .and(path(format!("/v1/labels/{id}")))
+                    .and(body_json(body))
+                    .respond_with(answer)
+                    .expect(1)
+                    .mount(&api)
+                    .await;
+            }
+            Mock::given(method("DELETE"))
+                .and(path(format!("/v1/labels/{SERVER}")))
+                .respond_with(ResponseTemplate::new(204))
+                .expect(1)
+                .mount(&api)
+                .await;
+            api
+        });
+        on_main_loop(|| async {
+            let board = opened(&api).await;
+            assert_eq!(
+                board.update_feature(KANBAN, " Tableau ", "#5a78c8").await,
+                Ok(())
+            );
+            assert_eq!(
+                board.update_feature(KANBAN, "Kanban", "#3FA886").await,
+                Ok(())
+            );
+            // Rien n'a changé : rien ne part.
+            assert_eq!(
+                board.update_feature(KANBAN, "Kanban", "#5A78C8").await,
+                Ok(())
+            );
+            assert_eq!(
+                board.update_feature(SERVER, "Kanban !", "#8A8FA8").await,
+                Err(SaveError::Taken)
+            );
+            assert!(board.delete_feature(SERVER).await);
         });
     }
 

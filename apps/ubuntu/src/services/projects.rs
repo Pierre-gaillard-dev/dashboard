@@ -39,7 +39,7 @@ fn counts(todo: usize, doing: usize) -> String {
 /// Pourquoi un enregistrement n'a pas abouti.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SaveError {
-    /// L'adresse demandée est déjà prise.
+    /// L'adresse ou le nom demandé est déjà pris.
     Taken,
     /// Le projet a encore des tickets ou des features.
     InUse,
@@ -48,7 +48,7 @@ pub enum SaveError {
 }
 
 /// Journalise un refus et dit de quelle sorte il est.
-fn refusal<E: std::fmt::Debug>(error: CallError<E>, conflict: SaveError) -> SaveError {
+pub(super) fn refusal<E: std::fmt::Debug>(error: CallError<E>, conflict: SaveError) -> SaveError {
     glib::g_warning!("overkill", "données : {error:?}");
     match error {
         CallError::Api(answer) if answer.status == 409 => conflict,
