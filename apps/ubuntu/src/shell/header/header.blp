@@ -140,35 +140,6 @@ template $OverkillHeader: Adw.Bin {
           "header-actions",
         ]
 
-        Overlay {
-          valign: center;
-
-          child: Button {
-            icon-name: "ph-bell-symbolic";
-            tooltip-text: "Notifications";
-            action-name: "win.show-notifications";
-
-            styles [
-              "btn",
-              "btn-round",
-              "quiet",
-              "bell",
-            ]
-          };
-
-          [overlay]
-          Box {
-            halign: end;
-            valign: start;
-            can-target: false;
-
-            styles [
-              "dot",
-              "bell-dot",
-            ]
-          }
-        }
-
         Button {
           action-name: bind template.new-action;
           valign: center;

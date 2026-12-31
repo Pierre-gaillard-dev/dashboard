@@ -104,12 +104,6 @@ app-header button.quiet image {
   -gtk-icon-size: var(--icon-nav);
 }
 
-app-header .bell-dot {
-  min-width: 7px;
-  min-height: 7px;
-  margin: var(--space-8) 9px 0 0;
-}
-
 app-header .divider {
   min-width: 1px;
   min-height: 20px;

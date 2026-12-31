@@ -8,7 +8,6 @@ pub enum Route {
     Projects,
     /// Un projet, avec ses onglets.
     Project(String),
-    Activity,
 }
 
 impl Route {
@@ -18,7 +17,6 @@ impl Route {
         Some(match path {
             "home" => Self::Home,
             "projects" => Self::Projects,
-            "activity" => Self::Activity,
             _ => {
                 let id = path.strip_prefix("project/")?;
                 if id.is_empty() {
@@ -43,7 +41,6 @@ impl Route {
             Self::Home => "home",
             Self::Projects => "projects",
             Self::Project(_) => "project",
-            Self::Activity => "activity",
         }
     }
 
@@ -53,7 +50,6 @@ impl Route {
             Self::Home => "Accueil",
             Self::Projects => "Projets",
             Self::Project(_) => "Projet",
-            Self::Activity => "Activité",
         }
     }
 
@@ -71,7 +67,7 @@ impl Route {
 mod tests {
     use super::*;
 
-    const FIXED: [Route; 3] = [Route::Home, Route::Projects, Route::Activity];
+    const FIXED: [Route; 2] = [Route::Home, Route::Projects];
 
     #[test]
     fn fixed_routes_round_trip() {

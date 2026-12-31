@@ -1,4 +1,4 @@
-//! En-tête : fil d'Ariane, recherche, notifications, action primaire et
+//! En-tête : fil d'Ariane, recherche, action primaire et
 //! contrôles de fenêtre. On déplace la fenêtre en le faisant glisser.
 
 mod imp;

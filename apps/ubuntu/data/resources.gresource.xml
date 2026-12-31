@@ -34,7 +34,6 @@
     <file>illustrations/theme-clair.svg</file>
     <file>illustrations/theme-nuit.svg</file>
     <file>illustrations/theme-systeme.svg</file>
-    <file>icons/scalable/actions/ph-bell-symbolic.svg</file>
     <file>icons/scalable/actions/ph-desktop-symbolic.svg</file>
     <file>icons/scalable/actions/ph-device-mobile-symbolic.svg</file>
     <file>icons/scalable/actions/ph-devices-symbolic.svg</file>
@@ -81,7 +80,6 @@
     <file>icons/scalable/actions/ph-sparkle-symbolic.svg</file>
     <file>icons/scalable/actions/ph-squares-four-symbolic.svg</file>
     <file>icons/scalable/actions/ph-square-symbolic.svg</file>
-    <file>icons/scalable/actions/ph-tray-symbolic.svg</file>
     <file>icons/scalable/actions/ph-tree-structure-symbolic.svg</file>
     <file>icons/scalable/actions/ph-user-symbolic.svg</file>
     <file>icons/scalable/actions/ph-warning-circle-symbolic.svg</file>

@@ -422,7 +422,6 @@ impl Window {
             Route::Home,
             "Vue d'ensemble des projets et des tickets en cours.",
         );
-        waiting(Route::Activity, "Ce qui a changé récemment.");
         self.stack
             .add_named(&ProjectsPage::new(projects), Some(Route::Projects.page()));
 
