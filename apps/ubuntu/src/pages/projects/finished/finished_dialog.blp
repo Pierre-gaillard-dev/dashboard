@@ -1,0 +1,61 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $OverkillFinishedDialog: Adw.Dialog {
+  title: "Projets terminés";
+  follows-content-size: true;
+
+  styles [
+    "finished",
+  ]
+
+  child: Box {
+    orientation: vertical;
+    width-request: 820;
+
+    styles [
+      "finished-body",
+    ]
+
+    Box {
+      styles [
+        "finished-head",
+      ]
+
+      Label {
+        label: "Projets terminés";
+        xalign: 0;
+        hexpand: true;
+
+        styles [
+          "finished-title",
+        ]
+      }
+
+      Button {
+        icon-name: "ph-x-symbolic";
+        tooltip-text: "Fermer";
+        action-name: "finished.close";
+
+        styles [
+          "btn-quiet",
+        ]
+      }
+    }
+
+    // La fenêtre prend la hauteur de ses lignes, puis défile.
+    ScrolledWindow {
+      hscrollbar-policy: never;
+      propagate-natural-height: true;
+      max-content-height: 534;
+
+      child: Box years {
+        orientation: vertical;
+
+        styles [
+          "years",
+        ]
+      };
+    }
+  };
+}

@@ -131,6 +131,17 @@ projects-page .project-place.drop-after .drop-mark.after {
   opacity: 1;
 }
 
+/* Le titre et « Terminés ». */
+projects-page .projects-head {
+  min-height: var(--control-height);
+  border-spacing: var(--space-24);
+}
+
+projects-page .projects-head button.btn-quiet.text {
+  color: var(--fg-muted);
+  font-weight: 500;
+}
+
 @media (prefers-reduced-motion: reduce) {
   projects-page .project-card {
     transition: none;

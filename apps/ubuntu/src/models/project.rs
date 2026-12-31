@@ -67,6 +67,11 @@ impl Project {
         self.set_counts(counts);
     }
 
+    /// Sa place dans le temps, pour la frise et les projets terminés.
+    pub fn span(&self) -> ProjectSpan {
+        self.imp().span.borrow().clone()
+    }
+
     /// Change ce que la liste sait de sa place dans le temps.
     pub fn update_span(&self, change: impl FnOnce(&mut ProjectSpan)) {
         change(&mut self.imp().span.borrow_mut());

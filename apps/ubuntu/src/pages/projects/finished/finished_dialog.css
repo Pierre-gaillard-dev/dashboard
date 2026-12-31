@@ -1,0 +1,84 @@
+/* Fenêtre des projets terminés : 820 px de large, 620 px de haut au plus. */
+dialog.finished sheet {
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-panel);
+  background-color: var(--ground);
+  background-image: linear-gradient(160deg, var(--glass-dialog-top), var(--glass-dialog-bottom));
+  box-shadow: var(--shadow-dialog);
+  color: var(--fg);
+}
+
+dialog.finished .finished-body {
+  padding: var(--space-20);
+  border-spacing: 14px;
+}
+
+dialog.finished .finished-head {
+  padding-left: var(--space-12);
+  border-spacing: var(--space-8);
+}
+
+dialog.finished .finished-title {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+dialog.finished .years {
+  border-spacing: 14px;
+}
+
+dialog.finished .year {
+  border-spacing: var(--space-2);
+}
+
+dialog.finished .year-name {
+  padding: 0 var(--space-12) var(--space-2);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fg-muted);
+}
+
+/* Une ligne : planète, nom, technologies, tickets terminés, période. */
+dialog.finished button.finished-row {
+  min-height: 48px;
+  padding: 0 var(--space-12);
+  border: none;
+  border-radius: var(--radius-item);
+  background: none;
+  box-shadow: none;
+  font-weight: 400;
+}
+
+dialog.finished button.finished-row:hover {
+  background-color: var(--accent-hover-bg);
+}
+
+dialog.finished button.finished-row > box {
+  border-spacing: 14px;
+}
+
+dialog.finished .finished-row .planet {
+  min-width: 24px;
+  min-height: 24px;
+}
+
+dialog.finished .finished-row .name {
+  min-width: 228px;
+  font-weight: 500;
+}
+
+dialog.finished .finished-row .stacks,
+dialog.finished .finished-row .tickets,
+dialog.finished .finished-row .period {
+  font-size: 13px;
+  color: var(--fg-muted);
+}
+
+dialog.finished .finished-row .tickets {
+  min-width: 82px;
+}
+
+dialog.finished .finished-row .period {
+  min-width: 190px;
+}

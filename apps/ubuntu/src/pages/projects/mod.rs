@@ -1,6 +1,8 @@
 //! La liste des projets : une carte par projet, qui l'ouvre.
 
+mod finished;
 mod imp;
+mod plan;
 
 use gtk::glib;
 use gtk::subclass::prelude::*;

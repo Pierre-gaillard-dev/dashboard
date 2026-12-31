@@ -8,13 +8,45 @@ template $OverkillProjectsPage: Box {
     "page",
   ]
 
-  Label {
-    label: "Projets";
-    xalign: 0;
-
+  // Le titre, puis les projets terminés.
+  Box {
     styles [
-      "t-page-title",
+      "projects-head",
     ]
+
+    Label {
+      label: "Projets";
+      xalign: 0;
+      hexpand: true;
+
+      styles [
+        "t-page-title",
+      ]
+    }
+
+    Button finished_button {
+      valign: center;
+      visible: false;
+      tooltip-text: "Projets terminés";
+      action-name: "projects.finished";
+
+      styles [
+        "btn-quiet",
+        "text",
+      ]
+
+      child: Box {
+        Image {
+          icon-name: "ph-check-circle-symbolic";
+        }
+
+        Label {
+          label: "Terminés";
+        }
+
+        Label finished_count {}
+      };
+    }
   }
 
   Stack stack {

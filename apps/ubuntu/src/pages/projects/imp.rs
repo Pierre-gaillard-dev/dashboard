@@ -1,10 +1,12 @@
 use std::cell::{OnceCell, RefCell};
 use std::collections::HashMap;
 
-use gtk::prelude::*;
+use adw::prelude::*;
 use gtk::subclass::prelude::*;
 use gtk::{gdk, gio, glib};
 
+use super::finished::FinishedDialog;
+use crate::dates;
 use crate::models::{Project, TicketData};
 use crate::services::board::LoadState;
 use crate::services::projects::{Projects, slot};
@@ -17,6 +19,10 @@ const FAILURE: &str = "L'enregistrement n'a pas abouti";
 #[derive(Default, gtk::CompositeTemplate)]
 #[template(resource = "/dev/overkill/Dashboard/ui/projects_page.ui")]
 pub struct ProjectsPage {
+    #[template_child]
+    pub(super) finished_button: TemplateChild<gtk::Button>,
+    #[template_child]
+    pub(super) finished_count: TemplateChild<gtk::Label>,
     #[template_child]
     stack: TemplateChild<gtk::Stack>,
     #[template_child]
@@ -46,6 +52,9 @@ impl ObjectSubclass for ProjectsPage {
     fn class_init(klass: &mut Self::Class) {
         klass.bind_template();
         klass.set_css_name("projects-page");
+        klass.install_action("projects.finished", None, |page, _, _| {
+            page.imp().show_finished();
+        });
     }
 
     fn instance_init(obj: &glib::subclass::InitializingObject<Self>) {
@@ -99,7 +108,8 @@ impl ProjectsPage {
         self.refresh();
     }
 
-    /// Choisit entre l'attente, un message et la liste.
+    /// Choisit entre l'attente, un message et la liste, puis compte les
+    /// projets terminés.
     fn refresh(&self) {
         let Some(projects) = self.projects.get() else {
             return;
@@ -116,6 +126,24 @@ impl ProjectsPage {
         self.message.set_label(message);
         self.retry.set_visible(can_retry);
         self.stack.set_visible_child_name(page);
+
+        // « Terminés 5 » ne s'affiche pas sans projet terminé.
+        let today = dates::today();
+        let finished = projects
+            .list()
+            .iter::<Project>()
+            .flatten()
+            .filter(|project| project.finished(today))
+            .count();
+        self.finished_count.set_label(&finished.to_string());
+        self.finished_button.set_visible(finished > 0);
+    }
+
+    fn show_finished(&self) {
+        let Some(projects) = self.projects.get() else {
+            return;
+        };
+        FinishedDialog::new(projects).present(Some(&*self.obj()));
     }
 }
 
@@ -951,20 +979,43 @@ mod tests {
     }
 
     #[gtk::test]
-    fn finished_projects_leave_the_cards() {
+    fn finished_projects_leave_the_cards_for_their_window() {
         let api = prepare(history_server());
         on_gtk_loop(async {
             let (page, projects) = page(&api).await;
+            let imp = page.imp();
             assert_eq!(cards(&page), ["Overkill", "Portfolio"]);
+            assert!(imp.finished_button.is_visible());
+            assert_eq!(imp.finished_count.label(), "2");
+
+            // La fenêtre : le dernier terminé en premier, par année de fin.
+            let dialog = FinishedDialog::new(&projects);
+            assert_eq!(
+                texts(&*dialog.imp().years),
+                [
+                    "2025",
+                    "Lecture",
+                    "Kotlin · SQLite",
+                    "2 tickets",
+                    "juin à septembre 2025",
+                    "Bot",
+                    "",
+                    "1 ticket",
+                    "novembre 2024 à avril 2025",
+                ]
+            );
 
             // Une date de fin passée fait quitter les cartes, la retirer y
             // ramène.
-            let yesterday = crate::dates::today().pred_opt().expect("un jour avant");
+            let yesterday = dates::today().pred_opt().expect("un jour avant");
             let period = |end| crate::models::Change::Period { start: None, end };
             assert!(projects.change(PORTFOLIO, period(Some(yesterday))).await);
             assert_eq!(cards(&page), ["Overkill"]);
+            assert_eq!(imp.finished_count.label(), "3");
+            assert_eq!(texts(&*dialog.imp().years)[1], "Portfolio");
             assert!(projects.change(PORTFOLIO, period(None)).await);
             assert_eq!(cards(&page), ["Overkill", "Portfolio"]);
+            assert_eq!(imp.finished_count.label(), "2");
         });
     }
 

@@ -108,6 +108,25 @@ pub fn span(start: Option<NaiveDate>, end: NaiveDate, today: NaiveDate) -> Strin
     }
 }
 
+/// La période d'un projet, au mois près : « depuis février 2025 »,
+/// « juin à septembre 2025 », « novembre 2024 à avril 2025 », « octobre 2024 »
+/// dans un seul mois, « fin en mars 2026 » sans début.
+pub fn months(start: Option<NaiveDate>, end: Option<NaiveDate>) -> String {
+    let named = |day: NaiveDate| format!("{} {}", MONTHS[month_index(day)], day.year());
+    match (start, end) {
+        (None, None) => String::new(),
+        (None, Some(end)) => format!("fin en {}", named(end)),
+        (Some(start), None) => format!("depuis {}", named(start)),
+        (Some(start), Some(end)) if (start.year(), start.month()) == (end.year(), end.month()) => {
+            named(end)
+        }
+        (Some(start), Some(end)) if start.year() == end.year() => {
+            format!("{} à {}", MONTHS[month_index(start)], named(end))
+        }
+        (Some(start), Some(end)) => format!("{} à {}", named(start), named(end)),
+    }
+}
+
 /// Le titre d'un mois : « Décembre », ou « Décembre 2025 » pour une autre année.
 pub fn month(day: NaiveDate, today: NaiveDate) -> String {
     let name = MONTHS[month_index(day)];
@@ -125,6 +144,25 @@ mod tests {
 
     fn day(year: i32, month: u32, day: u32) -> NaiveDate {
         NaiveDate::from_ymd_opt(year, month, day).unwrap()
+    }
+
+    #[test]
+    fn a_period_is_told_to_the_month() {
+        assert_eq!(months(None, None), "");
+        assert_eq!(months(Some(day(2025, 2, 10)), None), "depuis février 2025");
+        assert_eq!(months(None, Some(day(2026, 3, 2))), "fin en mars 2026");
+        assert_eq!(
+            months(Some(day(2025, 6, 1)), Some(day(2025, 9, 30))),
+            "juin à septembre 2025"
+        );
+        assert_eq!(
+            months(Some(day(2024, 11, 4)), Some(day(2025, 4, 1))),
+            "novembre 2024 à avril 2025"
+        );
+        assert_eq!(
+            months(Some(day(2024, 10, 2)), Some(day(2024, 10, 28))),
+            "octobre 2024"
+        );
     }
 
     #[test]

@@ -15,6 +15,7 @@
     <file alias="ui/tickets_tab.ui">ui/pages/project/tickets/tickets_tab.ui</file>
     <file alias="ui/ticket_row.ui">ui/pages/project/ticket_row/ticket_row.ui</file>
     <file alias="ui/history_dialog.ui">ui/pages/project/history/history_dialog.ui</file>
+    <file alias="ui/finished_dialog.ui">ui/pages/projects/finished/finished_dialog.ui</file>
     <file alias="ui/bloc_dialog.ui">ui/pages/project/bloc/bloc_dialog.ui</file>
     <file alias="ui/infos_tab.ui">ui/pages/project/infos/infos_tab.ui</file>
     <file alias="ui/timeline.ui">ui/pages/project/timeline/timeline.ui</file>
