@@ -1,6 +1,7 @@
 //! Composants du design system. Aucun métier ici : un composant reçoit des
 //! valeurs, pas un ticket.
 
+pub mod dialog;
 mod dot;
 pub mod form;
 pub mod markdown;

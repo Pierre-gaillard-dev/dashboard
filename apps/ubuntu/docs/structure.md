@@ -40,6 +40,7 @@ apps/ubuntu/
 │   │   ├── planet.rs             # La couleur d'un projet : teinte d'une planète, rangée de planètes à choisir
 │   │   ├── markdown.rs           # Un texte en Markdown : son découpage en blocs, et le widget qui les affiche
 │   │   ├── form.rs               # L'erreur écrite sous un champ de formulaire
+│   │   ├── dialog.rs             # Ce que partagent les fenêtres : un clic à côté les ferme
 │   │   └── dot.rs                # Point de couleur (feature d'un ticket)
 │   ├── shell/                    # Barre latérale, en-tête ; plus tard palette Ctrl K, menu du compte
 │   ├── pages/                    # Un dossier par écran : onboarding (bienvenue et connexion), projects (liste),

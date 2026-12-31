@@ -60,7 +60,13 @@ impl ObjectSubclass for DeleteProjectDialog {
     }
 }
 
-impl ObjectImpl for DeleteProjectDialog {}
+impl ObjectImpl for DeleteProjectDialog {
+    fn constructed(&self) {
+        self.parent_constructed();
+        // Un clic à côté de la fenêtre la ferme sans rien supprimer.
+        ui::dialog::close_on_click_outside(&*self.obj());
+    }
+}
 impl WidgetImpl for DeleteProjectDialog {}
 impl AdwDialogImpl for DeleteProjectDialog {}
 
