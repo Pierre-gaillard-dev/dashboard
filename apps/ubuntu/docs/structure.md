@@ -85,7 +85,7 @@ Limites : le fondu ne joue pas sous « réduire les animations », ni quand c'es
 | `app.color-scheme('<thème>')`          | `clair`, `nuit` ou `systeme` (préférence)              |                          |
 | `app.quit`                             | Ferme les fenêtres, ce qui enregistre leur taille      | `Ctrl Q`                 |
 
-Les gabarits citent aussi `win.new-ticket`, `win.open-palette` et `win.show-notifications`, qui n'existent pas encore : leurs boutons restent inactifs jusque-là.
+Les gabarits citent aussi `win.new-project`, `win.open-palette` et `win.show-notifications`, qui n'existent pas encore : leurs boutons restent inactifs jusque-là.
 
 ### Ajouter une page
 

@@ -142,6 +142,28 @@ projects-page .projects-head button.btn-quiet.text {
   font-weight: 500;
 }
 
+/* Aucun projet : une planète, une phrase, de quoi créer le premier. */
+projects-page .no-project {
+  padding-bottom: 40px;
+  border-spacing: var(--space-10);
+}
+
+projects-page .no-project .planet {
+  min-width: 120px;
+  min-height: 120px;
+  margin-bottom: 14px;
+}
+
+projects-page .no-project-title {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 700;
+}
+
+projects-page .no-project button {
+  margin-top: var(--space-10);
+}
+
 /* Frise des projets : les noms sur 232 px, puis une barre par projet sur une
    échelle commune, du premier début à ce jour. */
 projects-page overlay.frise {

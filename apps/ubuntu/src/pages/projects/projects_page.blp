@@ -132,6 +132,70 @@ template $OverkillProjectsPage: Box {
       };
     }
 
+    // Aucun projet : de quoi créer le premier.
+    StackPage {
+      name: "empty";
+
+      child: Box {
+        orientation: vertical;
+        halign: center;
+        valign: center;
+
+        styles [
+          "no-project",
+        ]
+
+        Box {
+          halign: center;
+          accessible-role: presentation;
+
+          styles [
+            "planet",
+            "planet-blue",
+          ]
+        }
+
+        Label {
+          label: "Aucun projet";
+
+          styles [
+            "no-project-title",
+          ]
+        }
+
+        Label {
+          label: "Un projet réunit ses tickets, ses diagrammes et sa page de portfolio.";
+          wrap: true;
+          justify: center;
+          max-width-chars: 44;
+
+          styles [
+            "muted",
+          ]
+        }
+
+        Button {
+          halign: center;
+          action-name: "win.new-project";
+
+          styles [
+            "btn",
+            "btn-primary",
+          ]
+
+          child: Box {
+            Image {
+              icon-name: "ph-plus-symbolic";
+            }
+
+            Label {
+              label: "Créer un projet";
+            }
+          };
+        }
+      };
+    }
+
     StackPage {
       name: "list";
 

@@ -147,22 +147,21 @@ impl ProjectsPage {
         self.shown.set_visible_child_name(&self.view.borrow());
     }
 
-    /// Choisit entre l'attente, un message et la liste, puis met à jour ce
-    /// qui dépend des dates des projets.
+    /// Choisit entre l'attente, un message, l'invitation à créer un projet
+    /// et la liste, puis met à jour ce qui dépend des dates des projets.
     fn refresh(&self) {
         let Some(projects) = self.projects.get() else {
             return;
         };
         let empty = projects.list().n_items() == 0;
-        let (page, message, can_retry) = match projects.state() {
-            LoadState::Failed if empty => {
-                ("message", "Les projets n'ont pas pu être chargés.", true)
-            }
-            LoadState::Ready if empty => ("message", "Aucun projet pour l'instant.", false),
-            _ if empty => ("loading", "", false),
-            _ => ("list", "", false),
+        let (page, can_retry) = match projects.state() {
+            LoadState::Failed if empty => ("message", true),
+            LoadState::Ready if empty => ("empty", false),
+            _ if empty => ("loading", false),
+            _ => ("list", false),
         };
-        self.message.set_label(message);
+        self.message
+            .set_label("Les projets n'ont pas pu être chargés.");
         self.retry.set_visible(can_retry);
         self.stack.set_visible_child_name(page);
 
@@ -1145,6 +1144,27 @@ mod tests {
                 glib::timeout_future(Duration::from_millis(10)).await;
             }
             assert_eq!(sent, [json!({ "position": 2 })]);
+        });
+    }
+
+    #[gtk::test]
+    fn without_a_project_the_page_invites_to_create_one() {
+        let api = prepare(async {
+            let api = server().await;
+            for route in ["/v1/projects", "/v1/statuses", "/v1/stacks"] {
+                Mock::given(method("GET"))
+                    .and(path(route))
+                    .respond_with(ResponseTemplate::new(200).set_body_json(json!([])))
+                    .mount(&api)
+                    .await;
+            }
+            api
+        });
+        on_gtk_loop(async {
+            let (page, _) = page(&api).await;
+            let imp = page.imp();
+            assert_eq!(imp.stack.visible_child_name().as_deref(), Some("empty"));
+            assert!(!imp.views.is_visible() && !imp.finished_button.is_visible());
         });
     }
 }
