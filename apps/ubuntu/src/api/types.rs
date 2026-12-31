@@ -472,6 +472,13 @@ pub struct ProjectUpdate {
     pub start_date: Option<Option<chrono::NaiveDate>>,
 }
 #[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct ProjectFinished {
+    ///Les tickets que cet appel a archivés
+    #[serde(rename = "archivedTicketIds")]
+    pub archived_ticket_ids: Vec<String>,
+    pub project: Project,
+}
+#[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct ProjectDetail {
     pub blocs: Vec<ProjectBloc>,
     pub color: ProjectColor,
@@ -1667,6 +1674,23 @@ pub struct ProjectBlocUpdate {
     ///Constraint: maxLength=2048
     #[serde(rename = "integrationUrl", skip_serializing_if = "Option::is_none")]
     pub integration_url: Option<url::Url>,
+}
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct ProjectFinish {
+    ///Archiver les tickets à faire et en cours
+    #[serde(rename = "archiveOpenTickets")]
+    pub archive_open_tickets: bool,
+    #[serde(rename = "endDate")]
+    pub end_date: chrono::NaiveDate,
+}
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct ProjectReopen {
+    #[serde(rename = "endDate")]
+    pub end_date: Option<chrono::NaiveDate>,
+    ///Tickets du projet à désarchiver
+    ///Constraint: maxItems=1000
+    #[serde(rename = "ticketIds")]
+    pub ticket_ids: Vec<String>,
 }
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct ProjectTranslationUpsert {
