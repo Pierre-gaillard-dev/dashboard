@@ -19,6 +19,9 @@ pub struct Header {
     /// Ce que crée le bouton primaire : « Ticket », « Diagramme », « Projet ».
     #[property(get, set)]
     new_label: RefCell<String>,
+    /// L'action de ce bouton : `win.new-ticket` ou `win.new-project`.
+    #[property(get, set)]
+    new_action: RefCell<String>,
 
     #[template_child]
     page_label: TemplateChild<gtk::Label>,

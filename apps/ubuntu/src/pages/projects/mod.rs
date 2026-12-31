@@ -3,12 +3,15 @@
 
 mod finished;
 mod imp;
+mod new;
 mod plan;
 mod timeline;
 mod track;
 
 use gtk::glib;
 use gtk::subclass::prelude::*;
+
+pub use new::NewProjectDialog;
 
 use crate::services::projects::Projects;
 

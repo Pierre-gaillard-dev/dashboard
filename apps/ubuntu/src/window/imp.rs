@@ -10,7 +10,7 @@ use crate::navigation::Route;
 use crate::pages::onboarding::Onboarding;
 use crate::pages::placeholder::PlaceholderPage;
 use crate::pages::project::ProjectPage;
-use crate::pages::projects::ProjectsPage;
+use crate::pages::projects::{NewProjectDialog, ProjectsPage};
 use crate::pages::settings::SettingsPage;
 use crate::services::board::Board;
 use crate::services::projects::Projects;
@@ -141,6 +141,16 @@ impl Window {
         self.new_ticket
             .set(new_ticket)
             .expect("la fenêtre n'est configurée qu'une fois");
+
+        // « + Projet », dans l'en-tête de la liste, et « Créer un projet »
+        // quand il n'y en a aucun.
+        let new_project = gio::SimpleAction::new("new-project", None);
+        new_project.connect_activate(glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
+            move |_, _| imp.start_new_project()
+        ));
+        obj.add_action(&new_project);
 
         // La préférence pilote la propriété de la barre latérale et s'expose
         // en action `win.sidebar-collapsed`.
@@ -277,16 +287,48 @@ impl Window {
         true
     }
 
+    /// Ouvre la modale « Nouveau projet ». Le projet créé s'ouvre sur son
+    /// onglet Infos, pour compléter sa fiche.
+    fn start_new_project(&self) {
+        let Some(projects) = self.projects.get() else {
+            return;
+        };
+        let dialog = NewProjectDialog::new(projects);
+        dialog.connect_created(glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
+            move |id| imp.open_infos(id)
+        ));
+        dialog.present(Some(&*self.obj()));
+    }
+
+    /// Ouvre un projet sur son onglet Infos.
+    pub(super) fn open_infos(&self, id: &str) {
+        let route = Route::Project(id.to_owned());
+        if !self.show(&route) {
+            return;
+        }
+        self.obj()
+            .change_action_state("navigate", &route.path().to_variant());
+        if let Some(page) = self.project_page.get() {
+            page.set_tab("infos");
+        }
+    }
+
     /// Le bouton primaire de l'en-tête crée ce que la page affichée contient.
     fn update_new_button(&self) {
         let page = self.stack.visible_child_name();
         let tab = self.project_page.get().map(ProjectPage::tab);
-        let (label, tickets) = match (page.as_deref(), tab.as_deref()) {
-            (Some("project"), Some("diagrams")) => ("Diagramme", false),
-            (Some("project"), tab) => ("Ticket", tab == Some("tickets")),
-            _ => ("Projet", false),
+        const NEW_TICKET: &str = "win.new-ticket";
+        let (label, action, tickets) = match (page.as_deref(), tab.as_deref()) {
+            (Some("project"), Some("diagrams")) => ("Diagramme", NEW_TICKET, false),
+            (Some("project"), tab) => ("Ticket", NEW_TICKET, tab == Some("tickets")),
+            (Some("projects"), _) => ("Projet", "win.new-project", false),
+            // Ailleurs, le bouton reste inactif.
+            _ => ("Projet", NEW_TICKET, false),
         };
         self.header.set_new_label(label);
+        self.header.set_new_action(action);
         if let Some(action) = self.new_ticket.get() {
             action.set_enabled(tickets);
         }

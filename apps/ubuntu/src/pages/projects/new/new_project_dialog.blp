@@ -1,0 +1,284 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $OverkillNewProjectDialog: Adw.Dialog {
+  title: "Nouveau projet";
+  content-width: 500;
+
+  styles [
+    "new-project",
+  ]
+
+  child: Box {
+    orientation: vertical;
+
+    styles [
+      "new-body",
+    ]
+
+    Box {
+      Label {
+        label: "Nouveau projet";
+        xalign: 0;
+        hexpand: true;
+
+        styles [
+          "new-title",
+        ]
+      }
+
+      Button {
+        icon-name: "ph-x-symbolic";
+        tooltip-text: "Fermer";
+        action-name: "new-project.close";
+        valign: center;
+
+        styles [
+          "btn-quiet",
+          "close",
+        ]
+      }
+    }
+
+    Box {
+      orientation: vertical;
+
+      styles [
+        "form-field",
+      ]
+
+      Label {
+        label: "Nom du projet";
+        xalign: 0;
+      }
+
+      Entry name_entry {
+        max-length: 200;
+
+        accessibility {
+          label: "Nom du projet";
+        }
+
+        styles [
+          "new-name",
+        ]
+      }
+
+      Label name_error {
+        visible: false;
+        xalign: 0;
+
+        styles [
+          "error",
+        ]
+      }
+    }
+
+    Box {
+      orientation: vertical;
+
+      styles [
+        "form-field",
+      ]
+
+      Label {
+        label: "Dépôt GitHub";
+        xalign: 0;
+      }
+
+      Entry github_entry {
+        placeholder-text: "https://github.com/…";
+        max-length: 2048;
+        input-purpose: url;
+
+        accessibility {
+          label: "Dépôt GitHub";
+        }
+      }
+
+      Label github_error {
+        visible: false;
+        xalign: 0;
+
+        styles [
+          "error",
+        ]
+      }
+    }
+
+    Box {
+      orientation: vertical;
+
+      styles [
+        "form-field",
+      ]
+
+      Label {
+        label: "Technologies";
+        xalign: 0;
+      }
+
+      // Les étiquettes choisies, puis « Ajouter ».
+      Adw.WrapBox stacks {
+        child-spacing: 6;
+        line-spacing: 6;
+
+        MenuButton stacks_button {
+          tooltip-text: "Choisir les technologies";
+
+          styles [
+            "add-stack",
+          ]
+
+          child: Box {
+            Image {
+              icon-name: "ph-plus-symbolic";
+            }
+
+            Label {
+              label: "Ajouter";
+            }
+          };
+
+          popover: Popover stacks_panel {
+            has-arrow: false;
+            halign: start;
+
+            styles [
+              "menu",
+              "panel",
+              "picker",
+            ]
+
+            child: Box {
+              orientation: vertical;
+
+              Entry stack_search {
+                placeholder-text: "Chercher ou créer";
+                primary-icon-name: "ph-magnifying-glass-symbolic";
+                max-length: 100;
+
+                accessibility {
+                  label: "Chercher ou créer une technologie";
+                }
+              }
+
+              ScrolledWindow {
+                hscrollbar-policy: never;
+                max-content-height: 176;
+                propagate-natural-height: true;
+
+                child: Box stack_rows {
+                  orientation: vertical;
+                  accessible-role: list;
+
+                  accessibility {
+                    label: "Technologies";
+                  }
+                };
+              }
+            };
+          };
+        }
+      }
+    }
+
+    Box {
+      orientation: vertical;
+      halign: start;
+
+      styles [
+        "form-field",
+      ]
+
+      Label {
+        label: "Début";
+        xalign: 0;
+      }
+
+      MenuButton start_button {
+        accessibility {
+          label: "Début";
+        }
+
+        styles [
+          "date-field",
+        ]
+
+        child: Box {
+          Label start_value {
+            xalign: 0;
+            hexpand: true;
+          }
+
+          Image {
+            icon-name: "ph-calendar-blank-symbolic";
+          }
+        };
+
+        popover: Popover start_panel {
+          has-arrow: false;
+          halign: start;
+
+          styles [
+            "menu",
+            "panel",
+          ]
+
+          child: Box {
+            orientation: vertical;
+
+            $OverkillMonth month {}
+          };
+        };
+      }
+    }
+
+    Box {
+      styles [
+        "new-foot",
+      ]
+
+      Label status {
+        visible: false;
+        hexpand: true;
+        xalign: 0;
+        wrap: true;
+
+        styles [
+          "new-status",
+        ]
+      }
+
+      // Les boutons restent à droite, avec ou sans message.
+      Box {
+        halign: end;
+        hexpand: true;
+
+        styles [
+          "new-buttons",
+        ]
+
+        Button {
+          label: "Annuler";
+          action-name: "new-project.close";
+
+          styles [
+            "btn",
+            "btn-ghost",
+          ]
+        }
+
+        Button create_button {
+          label: "Créer";
+          action-name: "new-project.create";
+
+          styles [
+            "btn",
+            "btn-primary",
+          ]
+        }
+      }
+    }
+  };
+}

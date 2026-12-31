@@ -81,11 +81,13 @@ Limites : le fondu ne joue pas sous « réduire les animations », ni quand c'es
 | -------------------------------------- | ------------------------------------------------------ | ------------------------ |
 | `win.navigate('<route>')`              | Affiche une page. Son état est la route affichée       | `Ctrl ,` pour `settings` |
 | `win.open-ticket('<projet>/<ticket>')` | Ouvre un projet sur un de ses tickets                  |                          |
+| `win.new-ticket`                       | Ouvre la saisie d'un ticket, dans l'onglet Tickets     |                          |
+| `win.new-project`                      | Ouvre la modale « Nouveau projet »                     |                          |
 | `win.sidebar-collapsed`                | Replie la barre latérale en rail d'icônes (préférence) | `F9`                     |
 | `app.color-scheme('<thème>')`          | `clair`, `nuit` ou `systeme` (préférence)              |                          |
 | `app.quit`                             | Ferme les fenêtres, ce qui enregistre leur taille      | `Ctrl Q`                 |
 
-Les gabarits citent aussi `win.new-project`, `win.open-palette` et `win.show-notifications`, qui n'existent pas encore : leurs boutons restent inactifs jusque-là.
+Le bouton primaire de l'en-tête appelle `win.new-project` sur la liste des projets, `win.new-ticket` ailleurs. Les gabarits citent aussi `win.open-palette` et `win.show-notifications`, qui n'existent pas encore : leurs boutons restent inactifs jusque-là.
 
 ### Ajouter une page
 

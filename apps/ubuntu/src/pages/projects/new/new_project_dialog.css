@@ -1,0 +1,149 @@
+/* Modale « Nouveau projet » : 500 px de large, le verre des fenêtres de
+   saisie. */
+dialog.new-project sheet {
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-panel);
+  background-color: transparent;
+  background-image: linear-gradient(160deg, var(--glass-form-top), var(--glass-form-bottom));
+  backdrop-filter: var(--blur-form);
+  box-shadow: var(--shadow-dialog);
+  color: var(--fg);
+}
+
+@media (prefers-color-scheme: dark) {
+  dialog.new-project sheet {
+    backdrop-filter: var(--blur-form-nuit);
+  }
+}
+
+dialog.new-project .new-body {
+  padding: 22px var(--space-24);
+  border-spacing: var(--space-16);
+}
+
+dialog.new-project .new-title {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+dialog.new-project button.close {
+  margin-right: -6px;
+}
+
+dialog.new-project .form-field {
+  border-spacing: var(--space-4);
+}
+
+dialog.new-project .form-field entry {
+  border: 1.5px solid var(--control-border);
+  background-color: var(--field-bg);
+  font-size: 14px;
+}
+
+dialog.new-project .form-field entry.new-name {
+  min-height: 42px;
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 700;
+}
+
+dialog.new-project .form-field > label.error {
+  font-size: 12px;
+}
+
+/* Une technologie choisie, avec de quoi la retirer. */
+dialog.new-project .stack-chip {
+  min-height: 26px;
+  padding: 0 var(--space-4) 0 var(--space-10);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-label);
+  border-spacing: var(--space-6);
+  background-color: var(--control-bg);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+dialog.new-project .stack-chip button {
+  min-width: 20px;
+  min-height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  box-shadow: none;
+  color: var(--fg-muted);
+  -gtk-icon-size: 10px;
+}
+
+dialog.new-project .stack-chip button:hover {
+  background-color: var(--accent-hover-bg);
+}
+
+dialog.new-project menubutton.add-stack > button {
+  min-height: 26px;
+  padding: 0 var(--space-10);
+  border: 1px dashed var(--control-border);
+  border-radius: var(--radius-label);
+  background: none;
+  box-shadow: none;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+dialog.new-project menubutton.add-stack > button:hover {
+  background-color: var(--accent-hover-bg);
+}
+
+dialog.new-project menubutton.add-stack > button box {
+  border-spacing: var(--space-6);
+}
+
+dialog.new-project menubutton.add-stack > button image {
+  -gtk-icon-size: 12px;
+}
+
+/* Le début : le jour choisi, ou « Choisir ». */
+dialog.new-project menubutton.date-field > button {
+  min-width: 174px;
+  min-height: var(--field-height);
+  padding: 0 var(--space-10) 0 var(--space-12);
+  border: 1.5px solid var(--control-border);
+  border-radius: var(--radius-item);
+  background-color: var(--field-bg);
+  box-shadow: none;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+dialog.new-project menubutton.date-field > button:checked {
+  border-color: var(--focus-ring);
+}
+
+dialog.new-project menubutton.date-field > button box {
+  border-spacing: var(--space-8);
+}
+
+dialog.new-project menubutton.date-field > button image {
+  color: var(--fg-muted);
+  -gtk-icon-size: var(--icon-ui);
+}
+
+dialog.new-project .new-foot {
+  margin-top: var(--space-2);
+  border-spacing: var(--space-12);
+}
+
+dialog.new-project .new-buttons {
+  border-spacing: var(--space-8);
+}
+
+dialog.new-project .new-status {
+  color: var(--danger);
+  font-size: 12px;
+}
+
+dialog.new-project .new-foot button.btn-ghost {
+  border: 1.5px solid var(--control-border);
+  color: var(--fg);
+}
