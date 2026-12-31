@@ -127,6 +127,8 @@ pub struct ProjectSpan {
     pub done: usize,
     /// Le nom de ses technologies.
     pub stacks: Vec<String>,
+    /// La présentation de sa page de portfolio, en français.
+    pub presentation: Option<String>,
 }
 
 impl ProjectSpan {

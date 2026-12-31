@@ -33,7 +33,7 @@ pub enum LoadState {
 }
 
 /// Les tickets d'un projet, par section.
-#[derive(Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Arranged {
     pub doing: Vec<TicketData>,
     pub todo: Vec<TicketData>,
@@ -41,6 +41,59 @@ pub struct Arranged {
     pub done: Vec<TicketData>,
     /// Archivés, quel que soit leur statut, du plus récent au plus ancien.
     pub archived: Vec<TicketData>,
+}
+
+/// La section d'un ticket de premier niveau.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Place {
+    Doing,
+    Todo,
+    Done,
+    Archived,
+}
+
+/// Un ticket retrouvé parmi ceux d'un projet.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Located<'a> {
+    pub place: Place,
+    /// Le ticket de premier niveau qui est ce ticket, ou qui le contient.
+    pub card: &'a TicketData,
+    pub ticket: &'a TicketData,
+    /// Le ticket dont il est un sous-ticket.
+    pub parent: Option<&'a TicketData>,
+}
+
+impl Arranged {
+    /// Les tickets de premier niveau, section par section : en cours, à
+    /// faire, terminés, archivés.
+    pub fn cards(&self) -> impl Iterator<Item = (Place, &TicketData)> {
+        [
+            (Place::Doing, &self.doing),
+            (Place::Todo, &self.todo),
+            (Place::Done, &self.done),
+            (Place::Archived, &self.archived),
+        ]
+        .into_iter()
+        .flat_map(|(place, cards)| cards.iter().map(move |card| (place, card)))
+    }
+
+    /// Ce ticket, à quelque niveau qu'il soit.
+    pub fn locate(&self, id: &str) -> Option<Located<'_>> {
+        fn parent_of<'a>(ticket: &'a TicketData, id: &str) -> Option<&'a TicketData> {
+            if ticket.subs.iter().any(|sub| sub.id == id) {
+                return Some(ticket);
+            }
+            ticket.subs.iter().find_map(|sub| parent_of(sub, id))
+        }
+        self.cards().find_map(|(place, card)| {
+            Some(Located {
+                place,
+                card,
+                ticket: card.find(id)?,
+                parent: parent_of(card, id),
+            })
+        })
+    }
 }
 
 pub(super) fn category(value: &api::StatusCategory) -> Category {
@@ -196,6 +249,10 @@ enum Undo {
         parent: Option<Option<uuid::Uuid>>,
     },
     Unarchive {
+        id: String,
+    },
+    /// Retirer le ticket qui vient d'être créé.
+    Created {
         id: String,
     },
 }
@@ -1053,6 +1110,7 @@ impl Board {
                 self.imp().undo.replace(None);
                 done
             }
+            Undo::Created { id } => self.delete(&id).await,
         }
     }
 
@@ -1071,6 +1129,16 @@ impl Board {
     /// Crée un ticket à la fin d'une section. Renvoie son identifiant.
     pub async fn create(&self, name: &str, section: Category) -> Option<String> {
         self.create_in(name, self.status_of(section), None).await
+    }
+
+    /// Crée un ticket que [`Self::undo`] retire : il vient de la palette,
+    /// sans être passé par la saisie de l'onglet.
+    pub async fn create_undoable(&self, name: &str, section: Category) -> Option<String> {
+        let id = self.create(name, section).await?;
+        self.imp()
+            .undo
+            .replace(Some(Undo::Created { id: id.clone() }));
+        Some(id)
     }
 
     /// Ajoute un sous-ticket à un ticket.
@@ -1273,6 +1341,86 @@ pub mod tests {
                 .mount(api)
                 .await;
         }
+    }
+
+    #[test]
+    fn a_ticket_is_located_with_its_card_and_its_parent() {
+        let arranged = arrange(
+            &decode::<Vec<api::Ticket>>(tickets()),
+            &decode::<Vec<api::Status>>(statuses()),
+            &decode::<Vec<api::Label>>(labels()),
+        );
+        let places: Vec<Place> = arranged.cards().map(|(place, _)| place).collect();
+        assert_eq!(
+            places,
+            [
+                Place::Doing,
+                Place::Todo,
+                Place::Todo,
+                Place::Done,
+                Place::Done,
+                Place::Archived
+            ]
+        );
+
+        let card = arranged.locate(&id(5)).expect("le ticket en cours");
+        assert_eq!(card.place, Place::Doing);
+        assert_eq!(card.card.id, id(5));
+        assert!(card.parent.is_none());
+
+        // Un sous-ticket suit la section de sa carte.
+        let sub = arranged.locate(&id(3)).expect("le sous-ticket");
+        assert_eq!(sub.place, Place::Todo);
+        assert_eq!(sub.ticket.name, "Sauvegardes");
+        assert_eq!(sub.card.id, id(2));
+        assert_eq!(sub.parent.map(|parent| parent.id.clone()), Some(id(2)));
+
+        assert_eq!(
+            arranged.locate(&id(8)).map(|found| found.place),
+            Some(Place::Archived)
+        );
+        assert!(arranged.locate(&id(42)).is_none());
+    }
+
+    #[test]
+    fn a_ticket_created_at_once_is_removed_by_undo() {
+        let api = runtime::block_on(async {
+            let api = server().await;
+            mount_project(&api).await;
+            Mock::given(method("POST"))
+                .and(path(format!("/v1/projects/{PROJECT}/tickets")))
+                .and(body_json(json!({ "name": "Sauvegarde", "statusId": TODO })))
+                .respond_with(ResponseTemplate::new(201).set_body_json(ticket(
+                    9,
+                    "Sauvegarde",
+                    TODO,
+                    2,
+                    json!({}),
+                )))
+                .expect(1)
+                .mount(&api)
+                .await;
+            Mock::given(method("DELETE"))
+                .and(path(format!("/v1/tickets/{}", id(9))))
+                .respond_with(ResponseTemplate::new(204))
+                .expect(1)
+                .mount(&api)
+                .await;
+            api
+        });
+        on_main_loop(|| async {
+            let session = session(api.uri(), MemoryStore::holding("renouv-1"), None);
+            session.restore().await;
+            let board = Board::new(&session);
+            board.open(PROJECT).await;
+            // Créé par la saisie de l'onglet, un ticket ne se défait pas.
+            assert!(!board.can_undo());
+            let created = board.create_undoable(" Sauvegarde ", Category::Todo).await;
+            assert_eq!(created, Some(id(9)));
+            assert!(board.can_undo());
+            assert!(board.undo().await);
+            assert!(!board.can_undo());
+        });
     }
 
     #[test]

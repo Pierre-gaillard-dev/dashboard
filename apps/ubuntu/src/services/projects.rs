@@ -2,6 +2,7 @@
 
 use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::HashMap;
+use std::rc::Rc;
 use std::sync::OnceLock;
 
 use gtk::glib::subclass::Signal;
@@ -10,7 +11,7 @@ use gtk::subclass::prelude::*;
 use gtk::{gio, glib};
 
 use super::auth::CallError;
-use super::board::{LoadState, arrange, category, heard};
+use super::board::{Arranged, LoadState, arrange, category, heard};
 use super::link::Link;
 use super::runtime;
 use super::session::Session;
@@ -264,6 +265,8 @@ mod imp {
         /// écrit : de quoi terminer un ticket hors de son projet.
         pub statuses: RefCell<Vec<api::Status>>,
         pub tickets: RefCell<HashMap<String, Vec<api::Ticket>>>,
+        /// Les mêmes tickets, rangés : la recherche les lit tous.
+        pub arranged: RefCell<HashMap<String, Rc<Arranged>>>,
         pub(super) reopen: RefCell<Option<Reopen>>,
     }
 
@@ -406,6 +409,12 @@ impl Projects {
         }
     }
 
+    /// Tous les tickets d'un projet, rangés par section. `None` tant qu'ils
+    /// n'ont pas été lus.
+    pub fn tickets_of(&self, project: &str) -> Option<Rc<Arranged>> {
+        self.imp().arranged.borrow().get(project).cloned()
+    }
+
     /// Vide la liste : la session est fermée.
     pub fn clear(&self) {
         let imp = self.imp();
@@ -414,6 +423,7 @@ impl Projects {
         imp.deleted.borrow_mut().clear();
         imp.statuses.borrow_mut().clear();
         imp.tickets.borrow_mut().clear();
+        imp.arranged.borrow_mut().clear();
         imp.reopen.replace(None);
         self.set_state(LoadState::Idle);
         self.set_summary(LoadState::Idle);
@@ -488,6 +498,11 @@ impl Projects {
                     span.started = project.start_date;
                     span.ended = project.end_date;
                     span.created = Some(dates::local_day(project.created_at));
+                    span.presentation = project
+                        .translations
+                        .iter()
+                        .find(|translation| translation.language_code == LANGUAGE)
+                        .and_then(|translation| translation.meta_description.clone());
                     span.stacks = project
                         .stack_ids
                         .iter()
@@ -580,13 +595,14 @@ impl Projects {
                 .iter()
                 .filter_map(|ticket| ticket.ended)
                 .collect(),
-            doing: arranged.doing,
-            todo: arranged.todo,
+            doing: arranged.doing.clone(),
+            todo: arranged.todo.clone(),
         };
-        self.imp()
-            .tickets
+        let imp = self.imp();
+        imp.tickets.borrow_mut().insert(project.id(), tickets);
+        imp.arranged
             .borrow_mut()
-            .insert(project.id(), tickets);
+            .insert(project.id(), Rc::new(arranged));
         project.summarize(&counts, summary);
         true
     }
