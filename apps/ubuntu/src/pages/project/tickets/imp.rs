@@ -143,7 +143,9 @@ pub struct TicketsTab {
     #[template_child]
     body_view: TemplateChild<gtk::TextView>,
     #[template_child]
-    body_label: TemplateChild<gtk::Label>,
+    body_text: TemplateChild<ui::Markdown>,
+    #[template_child]
+    body_none: TemplateChild<gtk::Label>,
     #[template_child]
     subs_box: TemplateChild<gtk::Box>,
     #[template_child]
@@ -191,6 +193,7 @@ impl ObjectSubclass for TicketsTab {
     fn class_init(klass: &mut Self::Class) {
         Split::ensure_type();
         ui::Eclipse::ensure_type();
+        ui::Markdown::ensure_type();
         ui::Skeleton::ensure_type();
         klass.bind_template();
         klass.set_css_name("tickets-tab");
@@ -728,8 +731,10 @@ impl TicketsTab {
         );
     }
 
-    /// Ctrl Entrée enregistre la description, Échap l'annule.
+    /// Ctrl Entrée enregistre la description, Échap l'annule. Son Markdown
+    /// prend sa forme pendant la frappe.
     fn setup_body_view(&self) {
+        ui::markdown_edit::attach(&self.body_view);
         ui::text_edit::connect_keys(
             &self.body_view,
             glib::clone!(
@@ -1597,16 +1602,13 @@ impl TicketsTab {
             .unwrap_or_else(|| "Pas encore".to_owned());
         self.started_label.set_label(&started);
 
-        match &ticket.body {
-            Some(body) => {
-                self.body_label.set_label(body);
-                self.body_label.remove_css_class("none");
-            }
-            None => {
-                self.body_label.set_label("Pas encore de description.");
-                self.body_label.add_css_class("none");
-            }
-        }
+        let body = ticket.body.as_deref().unwrap_or_default();
+        self.body_text.show(body);
+        // Un texte sans rien à afficher (des blancs, un commentaire) compte
+        // comme une description absente : il reste de quoi cliquer.
+        let written = self.body_text.first_child().is_some();
+        self.body_text.set_visible(written);
+        self.body_none.set_visible(!written);
 
         clear(&self.subs_box);
         for sub in &ticket.subs {
@@ -1717,7 +1719,7 @@ mod tests {
             assert_eq!(imp.rows().len(), 3);
             assert_eq!(imp.detail_title.label(), "Palette Ctrl K");
             assert_eq!(imp.status_label.label(), "En cours");
-            assert_eq!(imp.body_label.label(), "La palette.");
+            assert_eq!(description(imp), ["La palette."]);
         });
     }
 
@@ -1737,7 +1739,7 @@ mod tests {
             assert_eq!(imp.detail_title.label(), "Version 1.0");
             assert_eq!(imp.priority_label.label(), "Aucune");
             assert_eq!(imp.started_label.label(), "Pas encore");
-            assert_eq!(imp.body_label.label(), "Pas encore de description.");
+            assert_eq!(description(imp), ["Ajouter une description"]);
             assert_eq!(imp.subs_box.observe_children().n_items(), 2);
 
             // Un ticket qui n'est plus ouvert laisse sa place au premier.
@@ -1820,6 +1822,86 @@ mod tests {
         WidgetExt::activate_action(tab, action, target.as_ref()).expect("l'action existe");
     }
 
+    /// La description affichée : le texte de chacun de ses blocs, ou
+    /// l'invitation à en écrire une.
+    fn description(imp: &TicketsTab) -> Vec<String> {
+        fn texts(widget: &gtk::Widget, found: &mut Vec<String>) {
+            match widget.downcast_ref::<gtk::Label>() {
+                Some(label) => found.push(label.text().to_string()),
+                None => {
+                    let mut child = widget.first_child();
+                    while let Some(current) = child {
+                        texts(&current, found);
+                        child = current.next_sibling();
+                    }
+                }
+            }
+        }
+        if imp.body_none.is_visible() {
+            return vec![imp.body_none.label().to_string()];
+        }
+        let mut found = Vec::new();
+        texts(imp.body_text.upcast_ref(), &mut found);
+        found
+    }
+
+    #[gtk::test]
+    fn the_description_is_read_formatted_and_written_in_markdown() {
+        const WRITTEN: &str =
+            "La palette.\n\n## À couvrir\n\n- Les **projets**\n- Le raccourci `Ctrl K`";
+        let api = prepare(async {
+            let api = server().await;
+            // Avant les tickets du projet : la première réponse l'emporte.
+            Mock::given(method("GET"))
+                .and(path(format!("/v1/projects/{PROJECT}/tickets")))
+                .respond_with(ResponseTemplate::new(200).set_body_json(json!([ticket(
+                    5,
+                    "Palette Ctrl K",
+                    DOING,
+                    0,
+                    json!({ "body": WRITTEN }),
+                )])))
+                .mount(&api)
+                .await;
+            mount_project(&api).await;
+            api
+        });
+        on_gtk_loop(async {
+            let tab = tab(&api).await;
+            let imp = tab.imp();
+            // Lue : chaque bloc a sa forme, et les signes n'y sont plus.
+            assert_eq!(
+                description(imp),
+                [
+                    "La palette.",
+                    "À couvrir",
+                    "Les projets",
+                    "Le raccourci Ctrl K"
+                ]
+            );
+
+            // Saisie : le texte du champ est le Markdown, avec ses signes.
+            act(&tab, "tickets.edit-body", None);
+            let buffer = imp.body_view.buffer();
+            let (start, end) = buffer.bounds();
+            assert_eq!(buffer.text(&start, &end, false), WRITTEN);
+            let tagged = |text: &str, name: &str| {
+                let at = WRITTEN.chars().count()
+                    - WRITTEN[WRITTEN.find(text).expect("ce texte")..]
+                        .chars()
+                        .count();
+                let tag = buffer.tag_table().lookup(name).expect("l'étiquette existe");
+                buffer
+                    .iter_at_offset(i32::try_from(at).expect("un rang court"))
+                    .has_tag(&tag)
+            };
+            assert!(tagged("## À", "md-sign") && tagged("À couvrir", "md-h2"));
+            assert!(tagged("- Les", "md-bullet"));
+            assert!(tagged("projets", "md-strong") && tagged("Ctrl K", "md-code"));
+            assert!(!tagged("La palette", "md-strong"));
+        });
+    }
+
     #[gtk::test]
     fn the_title_is_edited_in_place() {
         let api = prepare(editable_server());
@@ -1878,7 +1960,7 @@ mod tests {
             buffer.set_text("Abandonné.");
             act(&tab, "tickets.cancel-body", None);
             assert_eq!(imp.body_stack.visible_child_name().as_deref(), Some("read"));
-            assert_eq!(imp.body_label.label(), "La palette.");
+            assert_eq!(description(imp), ["La palette."]);
 
             act(&tab, "tickets.edit-body", None);
             imp.body_view

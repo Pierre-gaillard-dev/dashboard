@@ -243,12 +243,9 @@ tickets-tab .detail separator {
   background-color: var(--line);
 }
 
-tickets-tab .body {
-  line-height: 1.6;
-}
-
-tickets-tab .body.none {
-  color: var(--fg-muted);
+/* Le champ de la description : trois lignes au moins. */
+tickets-tab .body-field {
+  min-height: 67px;
 }
 
 tickets-tab .subs-title {

@@ -615,14 +615,18 @@ template $OverkillTicketsTab: Adw.Bin {
                           "in-place",
                         ]
 
-                        child: Label body_label {
-                          xalign: 0;
-                          wrap: true;
-                          wrap-mode: word_char;
+                        child: Box {
+                          // Le texte mis en forme, sans ses signes.
+                          $OverkillMarkdown body_text {}
 
-                          styles [
-                            "body",
-                          ]
+                          Label body_none {
+                            label: "Ajouter une description";
+                            xalign: 0;
+
+                            styles [
+                              "muted",
+                            ]
+                          }
                         };
                       };
                     }
@@ -637,24 +641,22 @@ template $OverkillTicketsTab: Adw.Bin {
                           "in-place-edit",
                         ]
 
-                        ScrolledWindow {
-                          hscrollbar-policy: never;
-                          min-content-height: 132;
-                          max-content-height: 320;
-                          propagate-natural-height: true;
-
+                        // Le champ grandit avec son texte : c'est le détail qui défile.
+                        Box {
                           styles [
                             "in-place-field",
+                            "body-field",
                           ]
 
-                          child: TextView body_view {
+                          TextView body_view {
                             wrap-mode: word_char;
                             accepts-tab: false;
+                            hexpand: true;
 
                             accessibility {
-                              label: "Description du ticket";
+                              label: "Description du ticket, en Markdown";
                             }
-                          };
+                          }
                         }
 
                         Box {
