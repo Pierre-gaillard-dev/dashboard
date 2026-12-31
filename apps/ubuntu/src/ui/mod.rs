@@ -15,7 +15,7 @@ pub mod toast;
 pub use dot::dot;
 pub use markdown::Markdown;
 pub use month::Month;
-pub use planet::tint;
+pub use planet::{Planets, tint};
 pub use rail::Rail;
 pub use split::Split;
 pub use toast::Toast;

@@ -28,6 +28,7 @@ pub struct Refusal {
 /// l'adresse du dépôt est complète ou absente.
 pub fn check(
     name: &str,
+    color: &str,
     github: &str,
     stacks: &[Stack],
     started: Option<NaiveDate>,
@@ -36,6 +37,7 @@ pub fn check(
     match web_address(github) {
         Ok(github) if !name.is_empty() => Ok(NewProject {
             name: name.to_owned(),
+            color: color.to_owned(),
             github,
             stacks: stacks.iter().map(|stack| stack.id.clone()).collect(),
             started,
@@ -56,6 +58,8 @@ pub struct NewProjectDialog {
     pub(super) name_entry: TemplateChild<gtk::Entry>,
     #[template_child]
     pub(super) name_error: TemplateChild<gtk::Label>,
+    #[template_child]
+    pub(super) colors: TemplateChild<ui::Planets>,
     #[template_child]
     pub(super) github_entry: TemplateChild<gtk::Entry>,
     #[template_child]
@@ -99,6 +103,7 @@ impl ObjectSubclass for NewProjectDialog {
 
     fn class_init(klass: &mut Self::Class) {
         ui::Month::ensure_type();
+        ui::Planets::ensure_type();
         klass.bind_template();
         // La croix et « Annuler », comme Échap, ferment sans rien créer.
         klass.install_action("new-project.close", None, |dialog, _, _| {
@@ -124,6 +129,9 @@ impl NewProjectDialog {
             .set(projects.clone())
             .expect("la fenêtre n'est configurée qu'une fois");
         self.start_value.set_label(NO_START);
+        // La première couleur libre est déjà choisie.
+        self.colors
+            .show(&projects.colors(None), projects.free_color());
 
         // Une erreur s'efface dès que son champ est repris. Entrée crée.
         for (entry, error) in [
@@ -172,6 +180,7 @@ impl NewProjectDialog {
         }
         let checked = check(
             &self.name_entry.text(),
+            &self.colors.selected().unwrap_or_default(),
             &self.github_entry.text(),
             &self.chosen.borrow(),
             self.started.get(),
@@ -593,20 +602,26 @@ mod tests {
             title: "Rust".to_owned(),
             color: "#CE7B4A".to_owned(),
         };
-        let new = check("  Atlas ", "", &[], None).expect("un nom suffit");
+        let new = check("  Atlas ", "olive", "", &[], None).expect("un nom suffit");
         assert_eq!(
             (new.name.as_str(), new.github, new.started),
             ("Atlas", None, None)
         );
-        let new = check("Atlas", " https://github.com/moi/atlas ", &[rust], day)
-            .expect("une fiche complète");
+        let new = check(
+            "Atlas",
+            "blue",
+            " https://github.com/moi/atlas ",
+            &[rust],
+            day,
+        )
+        .expect("une fiche complète");
         assert_eq!(
             new.github.map(|address| address.to_string()).as_deref(),
             Some("https://github.com/moi/atlas")
         );
         assert_eq!((new.stacks, new.started), (vec![RUST.to_owned()], day));
 
-        let refused = |name, github| check(name, github, &[], None).expect_err("un refus");
+        let refused = |name, github| check(name, "blue", github, &[], None).expect_err("un refus");
         assert_eq!(
             refused("  ", ""),
             Refusal {
@@ -652,6 +667,41 @@ mod tests {
     }
 
     #[gtk::test]
+    fn the_first_free_color_is_already_chosen() {
+        let api = prepare(creation_server(201));
+        on_gtk_loop(async {
+            crate::testing::init_widgets();
+            let session = session(api.uri(), MemoryStore::holding("renouv-1"), None);
+            session.restore().await;
+            let projects = Projects::new(&session);
+            // Un projet cuivre existe déjà : le bleu, premier de la rangée,
+            // est libre.
+            projects.load().await;
+            let dialog = super::super::NewProjectDialog::new(&projects);
+            let imp = dialog.imp();
+            assert_eq!(imp.colors.selected().as_deref(), Some("blue"));
+            assert_eq!(imp.colors.hint("blue").as_deref(), Some("Bleu"));
+            assert_eq!(
+                imp.colors.hint("copper").as_deref(),
+                Some("Cuivre, déjà pris par Atlas")
+            );
+
+            // Sans autre choix, c'est elle qui part avec le projet.
+            imp.name_entry.set_text("Boussole");
+            imp.create();
+            let mut posted = Vec::new();
+            for _ in 0..200 {
+                posted = sent(&api).await;
+                if !posted.is_empty() {
+                    break;
+                }
+                glib::timeout_future(std::time::Duration::from_millis(10)).await;
+            }
+            assert_eq!(posted, [json!({ "name": "Boussole", "color": "blue" })]);
+        });
+    }
+
+    #[gtk::test]
     fn a_project_is_created_with_what_is_filled() {
         let api = prepare(creation_server(201));
         on_gtk_loop(async {
@@ -667,6 +717,7 @@ mod tests {
             ));
 
             imp.name_entry.set_text(" Atlas ");
+            imp.colors.pick("olive");
             imp.github_entry.set_text("https://github.com/moi/atlas");
             // Le catalogue, par ordre alphabétique, puis deux choix.
             assert_eq!(texts(&*imp.stack_rows), ["GTK 4", "Rust"]);
@@ -687,6 +738,7 @@ mod tests {
                 sent(&api).await,
                 [json!({
                     "name": "Atlas",
+                    "color": "olive",
                     "githubUrl": "https://github.com/moi/atlas",
                     "stackIds": [GTK],
                     "startDate": "2026-12-01",

@@ -18,8 +18,8 @@ mod imp {
         id: RefCell<String>,
         #[property(get, set)]
         name: RefCell<String>,
-        /// Couleur du projet, un des sept noms que l'API en garde : sa
-        /// planète, le fond de son image.
+        /// Couleur du projet, une de [`PROJECT_COLORS`] : sa planète, le fond
+        /// de son image.
         #[property(get, set)]
         color: RefCell<String>,
         /// Résumé de ses tickets ouverts : « 6 à faire · 2 en cours ».
@@ -103,6 +103,38 @@ impl ProjectSpan {
     /// Il n'y a pas d'autre statut : la date de fin, ce jour ou passée.
     pub fn finished(&self, today: NaiveDate) -> bool {
         self.ended.is_some_and(|ended| ended <= today)
+    }
+}
+
+/// Les couleurs d'un projet, dans l'ordre où elles sont proposées : le nom
+/// que l'API en garde, puis celui que l'app en dit.
+pub const PROJECT_COLORS: [(&str, &str); 7] = [
+    ("blue", "Bleu"),
+    ("copper", "Cuivre"),
+    ("teal", "Sarcelle"),
+    ("pink", "Rose"),
+    ("purple", "Violet"),
+    ("olive", "Olive"),
+    ("grey", "Gris"),
+];
+
+/// La couleur proposée à un nouveau projet : la première que personne n'a,
+/// sinon la moins utilisée. `used` cite la couleur de chaque projet.
+pub fn free_color(used: &[String]) -> &'static str {
+    PROJECT_COLORS
+        .iter()
+        .map(|(color, _)| *color)
+        .min_by_key(|color| used.iter().filter(|taken| taken == color).count())
+        .unwrap_or("blue")
+}
+
+/// Ce que dit l'infobulle d'une couleur : son nom, et les projets qui l'ont
+/// déjà. « Bleu, déjà pris par Overkill et Portfolio ».
+pub fn color_hint(name: &str, holders: &[String]) -> String {
+    match holders {
+        [] => name.to_owned(),
+        [only] => format!("{name}, déjà pris par {only}"),
+        [first @ .., last] => format!("{name}, déjà pris par {} et {last}", first.join(", ")),
     }
 }
 
@@ -224,6 +256,8 @@ impl BlocDraft {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct NewProject {
     pub name: String,
+    /// Sa couleur, une de [`PROJECT_COLORS`].
+    pub color: String,
     /// L'adresse de son dépôt GitHub.
     pub github: Option<url::Url>,
     /// Les identifiants de ses technologies.
@@ -333,5 +367,45 @@ impl Change {
                 info.ended = *end;
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn used(colors: &[&str]) -> Vec<String> {
+        colors.iter().map(|color| (*color).to_owned()).collect()
+    }
+
+    #[test]
+    fn a_new_project_gets_the_first_free_color() {
+        assert_eq!(free_color(&[]), "blue");
+        assert_eq!(free_color(&used(&["blue", "copper"])), "teal");
+        // Un trou dans la rangée est comblé d'abord.
+        assert_eq!(
+            free_color(&used(&["blue", "teal", "copper", "purple"])),
+            "pink"
+        );
+    }
+
+    #[test]
+    fn when_every_color_is_taken_the_least_used_is_proposed() {
+        let mut taken: Vec<&str> = PROJECT_COLORS.iter().map(|(color, _)| *color).collect();
+        // Toutes prises une fois : la première de la rangée.
+        assert_eq!(free_color(&used(&taken)), "blue");
+        taken.extend(["blue", "copper", "teal", "pink", "olive", "grey"]);
+        assert_eq!(free_color(&used(&taken)), "purple");
+    }
+
+    #[test]
+    fn a_color_names_the_projects_that_have_it() {
+        let names = |holders: &[&str]| color_hint("Bleu", &used(holders));
+        assert_eq!(names(&[]), "Bleu");
+        assert_eq!(names(&["Overkill"]), "Bleu, déjà pris par Overkill");
+        assert_eq!(
+            names(&["Overkill", "Portfolio", "Atlas"]),
+            "Bleu, déjà pris par Overkill, Portfolio et Atlas"
+        );
     }
 }

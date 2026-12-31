@@ -37,7 +37,7 @@ apps/ubuntu/
 │   │   ├── text_edit.rs          # Zone de texte d'un texte modifié sur place (touches, contenu)
 │   │   ├── toast.rs              # Message bref en bas d'une page, avec « Annuler » si l'action se défait
 │   │   ├── month.rs              # Un mois en grille, du lundi au dimanche, où choisir un jour
-│   │   ├── planet.rs             # La couleur d'un projet sur un widget : sa planète, le fond de son image
+│   │   ├── planet.rs             # La couleur d'un projet : teinte d'une planète, rangée de planètes à choisir
 │   │   ├── markdown.rs           # Un texte en Markdown : son découpage en blocs, et le widget qui les affiche
 │   │   ├── form.rs               # L'erreur écrite sous un champ de formulaire
 │   │   └── dot.rs                # Point de couleur (feature d'un ticket)

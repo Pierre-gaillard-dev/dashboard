@@ -82,6 +82,25 @@ template $OverkillNewProjectDialog: Adw.Dialog {
       ]
 
       Label {
+        label: "Couleur";
+        xalign: 0;
+      }
+
+      $OverkillPlanets colors {
+        accessibility {
+          label: "Couleur";
+        }
+      }
+    }
+
+    Box {
+      orientation: vertical;
+
+      styles [
+        "form-field",
+      ]
+
+      Label {
         label: "Dépôt GitHub";
         xalign: 0;
       }

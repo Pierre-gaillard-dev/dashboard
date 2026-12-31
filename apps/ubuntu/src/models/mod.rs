@@ -5,7 +5,7 @@ mod project;
 mod ticket;
 
 pub use project::{
-    BlocDraft, BlocText, Change, NewProject, Project, ProjectBloc, ProjectInfo, ProjectSpan,
-    ProjectText, Stack,
+    BlocDraft, BlocText, Change, NewProject, PROJECT_COLORS, Project, ProjectBloc, ProjectInfo,
+    ProjectSpan, ProjectText, Stack, color_hint, free_color,
 };
 pub use ticket::{Category, Feature, Priority, Ticket, TicketData};

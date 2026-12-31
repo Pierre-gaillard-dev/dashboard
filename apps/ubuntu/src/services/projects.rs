@@ -15,7 +15,8 @@ use super::session::Session;
 use crate::api;
 use crate::dates;
 use crate::models::{
-    BlocDraft, BlocText, Change, NewProject, Project, ProjectBloc, ProjectInfo, ProjectText, Stack,
+    BlocDraft, BlocText, Change, NewProject, PROJECT_COLORS, Project, ProjectBloc, ProjectInfo,
+    ProjectText, Stack, color_hint, free_color,
 };
 
 /// La langue dans laquelle l'app nomme un projet.
@@ -158,6 +159,14 @@ const PICTURE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(15);
 /// La couleur d'une technologie créée depuis l'app : l'API en demande une,
 /// la fiche n'en choisit pas.
 const NEW_STACK_COLOR: &str = "#8A8FA3";
+
+/// La couleur de l'API qui porte ce nom.
+fn project_color(name: &str) -> Option<api::ProjectColor> {
+    use api::ProjectColor::{Blue, Copper, Grey, Olive, Pink, Purple, Teal};
+    [Blue, Copper, Teal, Pink, Purple, Olive, Grey]
+        .into_iter()
+        .find(|color| color.as_str() == name)
+}
 
 fn stack(stack: &api::Stack) -> Stack {
     Stack {
@@ -609,6 +618,42 @@ impl Projects {
         true
     }
 
+    /// Les couleurs d'un projet, chacune avec ce que dit son infobulle : son
+    /// nom, et les projets qui l'ont déjà. `except` n'est pas cité : c'est
+    /// le projet dont la couleur se choisit.
+    pub fn colors(&self, except: Option<&str>) -> Vec<(String, String)> {
+        let taken: Vec<(String, String)> = self
+            .list()
+            .iter::<Project>()
+            .flatten()
+            .filter(|project| Some(project.id().as_str()) != except)
+            .map(|project| (project.color(), project.name()))
+            .collect();
+        PROJECT_COLORS
+            .iter()
+            .map(|(color, name)| {
+                let holders: Vec<String> = taken
+                    .iter()
+                    .filter(|(theirs, _)| theirs == color)
+                    .map(|(_, holder)| holder.clone())
+                    .collect();
+                ((*color).to_owned(), color_hint(name, &holders))
+            })
+            .collect()
+    }
+
+    /// La couleur proposée à un nouveau projet : la première libre, sinon
+    /// la moins utilisée.
+    pub fn free_color(&self) -> &'static str {
+        let used: Vec<String> = self
+            .list()
+            .iter::<Project>()
+            .flatten()
+            .map(|project| project.color())
+            .collect();
+        free_color(&used)
+    }
+
     /// Télécharge l'image principale d'un projet. `None` si son adresse ne
     /// répond pas, ou si l'image pèse trop.
     pub async fn picture(&self, address: &str) -> Option<glib::Bytes> {
@@ -667,6 +712,7 @@ impl Projects {
     /// identifiant. L'API déduit l'adresse de sa page de son nom.
     pub async fn create(&self, new: NewProject) -> Result<String, SaveError> {
         let mut request = api::ProjectCreate::new(new.name.trim().to_owned());
+        request.color = project_color(&new.color);
         request.github_url = new.github.map(Some);
         request.stack_ids = (!new.stacks.is_empty()).then_some(new.stacks);
         request.start_date = new.started.map(Some);

@@ -1,0 +1,29 @@
+/* Rangée de planètes : la couleur d'un projet se choisit parmi elles. La
+   planète choisie est entourée d'un anneau. */
+planets {
+  margin: 0 calc(-1 * var(--space-4));
+  border-spacing: var(--space-4);
+}
+
+planets > button {
+  min-width: 34px;
+  min-height: 34px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background: none;
+  box-shadow: none;
+}
+
+planets > button:hover {
+  background-color: var(--accent-hover-bg);
+}
+
+planets > button:checked {
+  border-color: var(--focus-ring);
+}
+
+planets > button > .planet {
+  min-width: 30px;
+  min-height: 30px;
+}
