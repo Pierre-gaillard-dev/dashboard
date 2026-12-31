@@ -11,13 +11,14 @@ use crate::pages::home::HomePage;
 use crate::pages::onboarding::Onboarding;
 use crate::pages::project::ProjectPage;
 use crate::pages::projects::{NewProjectDialog, ProjectsPage};
-use crate::services::board::Board;
+use crate::services::board::{Board, Place};
 use crate::services::devices::Devices;
 use crate::services::link::Link;
 use crate::services::projects::Projects;
 use crate::services::session::{Session, SessionState};
 use crate::shell::header::Header;
 use crate::shell::lost;
+use crate::shell::palette::{Command, Palette, Recent, Recents};
 use crate::shell::settings::{SECTIONS, SettingsDialog};
 use crate::shell::sidebar::Sidebar;
 use crate::tokens;
@@ -36,6 +37,8 @@ pub struct Window {
     #[template_child]
     stack: TemplateChild<gtk::Stack>,
     #[template_child]
+    palette: TemplateChild<Palette>,
+    #[template_child]
     theme_veil: TemplateChild<gtk::Picture>,
     theme_fade: OnceCell<adw::TimedAnimation>,
 
@@ -51,6 +54,8 @@ pub struct Window {
     /// La fenêtre « Connexion perdue », tant qu'elle est ouverte.
     lost: RefCell<Option<adw::Dialog>>,
     new_ticket: OnceCell<gio::SimpleAction>,
+    /// Les derniers tickets et projets ouverts : la palette les propose.
+    recents: OnceCell<Recents>,
 }
 
 #[glib::object_subclass]
@@ -64,6 +69,7 @@ impl ObjectSubclass for Window {
         Onboarding::ensure_type();
         Sidebar::ensure_type();
         Header::ensure_type();
+        Palette::ensure_type();
         klass.bind_template();
     }
 
@@ -111,6 +117,19 @@ impl Window {
 
         let session = app.session();
         let projects = Projects::new(session);
+        // Une capture de développement n'écrit pas dans les préférences.
+        #[cfg(debug_assertions)]
+        let recents = if crate::dev::wants_own_instance() {
+            Recents::in_memory()
+        } else {
+            Recents::new(settings)
+        };
+        #[cfg(not(debug_assertions))]
+        let recents = Recents::new(settings);
+        self.palette.setup(&projects, &recents);
+        if self.recents.set(recents).is_err() {
+            unreachable!("la fenêtre n'est configurée qu'une fois");
+        }
         self.add_pages(&projects, &Board::new(session));
         let devices = Devices::new(session);
         self.sidebar.bind_account(session.link(), &devices);
@@ -148,6 +167,13 @@ impl Window {
                     glib::spawn_future_local(async move { projects.load().await });
                 } else {
                     projects.clear();
+                    imp.palette.close();
+                    // Les dernières ouvertures sont celles du compte.
+                    if let Some(recents) = imp.recents.get()
+                        && session.state() == SessionState::SignedOut
+                    {
+                        recents.clear();
+                    }
                     if let Some(page) = imp.project_page.get() {
                         page.forget();
                     }
@@ -214,6 +240,9 @@ impl Window {
                 };
                 if imp.show(&route) {
                     action.set_state(&route.path().to_variant());
+                    if let Route::Project(id) = &route {
+                        imp.record(Recent::Project(id.clone()));
+                    }
                 }
             }
         ));
@@ -238,14 +267,147 @@ impl Window {
                     return;
                 }
                 navigate.set_state(&route.path().to_variant());
-                if let Some(page) = imp.project_page.get() {
-                    page.want_ticket(ticket);
-                }
+                imp.show_ticket(project, ticket);
             }
         ));
         obj.add_action(&open_ticket);
+        self.add_palette_actions();
         self.add_key_shortcuts();
         self.show(&Route::DEFAULT);
+    }
+
+    /// Montre un ticket du projet qui vient de s'ouvrir, là où son état le
+    /// range : le détail d'un ticket ouvert, la frise pour un ticket terminé,
+    /// « Terminés et archivés » pour un ticket archivé. Un sous-ticket suit
+    /// le ticket de premier niveau qui le porte.
+    fn show_ticket(&self, project: &str, ticket: &str) {
+        let Some(page) = self.project_page.get() else {
+            return;
+        };
+        self.record(Recent::Ticket {
+            project: project.to_owned(),
+            ticket: ticket.to_owned(),
+        });
+        let tickets = self.projects.get().and_then(|all| all.tickets_of(project));
+        let Some(found) = tickets.as_deref().and_then(|all| all.locate(ticket)) else {
+            // Pas encore lu, ou tout juste créé : l'onglet le cherchera.
+            page.want_ticket(ticket);
+            return;
+        };
+        let sub = found.parent.is_some();
+        match found.place {
+            Place::Doing | Place::Todo => page.want_ticket(ticket),
+            Place::Done => page.show_finished(
+                &found.card.name,
+                found.card.ended,
+                sub.then_some(found.card.id.as_str()),
+            ),
+            Place::Archived => page.show_archived(&found.card.name),
+        }
+    }
+
+    /// Note une ouverture pour « Ouverts récemment ».
+    fn record(&self, opening: Recent) {
+        if let Some(recents) = self.recents.get() {
+            recents.record(opening);
+        }
+    }
+
+    /// Le projet en cours affiché : celui où la palette crée un ticket.
+    fn open_project(&self) -> Option<String> {
+        if self.stack.visible_child_name().as_deref() != Some("project") {
+            return None;
+        }
+        let state = self.obj().action_state("navigate")?;
+        let Some(Route::Project(id)) = state.str().and_then(Route::parse) else {
+            return None;
+        };
+        let project = self.projects.get()?.find(&id)?;
+        (!project.finished(crate::dates::today())).then_some(id)
+    }
+
+    /// `win.open-palette` ouvre la palette Ctrl K, ou la ferme si elle est
+    /// ouverte. Elle ne s'ouvre pas par-dessus une fenêtre, ni avant la
+    /// connexion.
+    fn add_palette_actions(&self) {
+        let obj = self.obj();
+        let open = gio::SimpleAction::new("open-palette", None);
+        open.connect_activate(glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
+            move |_, _| {
+                if imp.palette.is_open() {
+                    imp.palette.close();
+                } else {
+                    imp.open_palette("");
+                }
+            }
+        ));
+        obj.add_action(&open);
+
+        // La palette ouverte sur une saisie, pour une capture d'écran.
+        #[cfg(debug_assertions)]
+        {
+            let search = gio::SimpleAction::new("search", Some(glib::VariantTy::STRING));
+            search.connect_activate(glib::clone!(
+                #[weak(rename_to = imp)]
+                self,
+                move |_, text| imp.open_palette(text.and_then(|text| text.str()).unwrap_or(""))
+            ));
+            obj.add_action(&search);
+        }
+
+        self.palette.connect_run(glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
+            move |command| imp.run(command)
+        ));
+    }
+
+    fn open_palette(&self, text: &str) {
+        if self.obj().visible_dialog().is_some() || !self.onboarding.done() {
+            return;
+        }
+        self.palette.open(self.open_project().as_deref(), text);
+    }
+
+    /// Fait ce que le résultat choisi dans la palette demande.
+    fn run(&self, command: Command) {
+        let obj = self.obj();
+        let act = |name: &str, target: Option<&str>| {
+            let target = target.map(|target| target.to_variant());
+            WidgetExt::activate_action(&*obj, name, target.as_ref()).ok();
+        };
+        match command {
+            Command::OpenTicket { project, ticket } => {
+                act("win.open-ticket", Some(&format!("{project}/{ticket}")));
+            }
+            Command::OpenProject(id) => {
+                act("win.navigate", Some(&Route::Project(id).path()));
+            }
+            Command::GoHome => act("win.navigate", Some(&Route::Home.path())),
+            Command::GoProjects => act("win.navigate", Some(&Route::Projects.path())),
+            Command::NewProject => act("win.new-project", None),
+            Command::NewTicket => {
+                if let Some(page) = self.project_page.get() {
+                    page.start_new_ticket();
+                }
+            }
+            Command::CreateTicket { project, title } => {
+                // Le projet affiché à l'ouverture de la palette l'est encore.
+                if self.open_project().as_deref() == Some(project.as_str())
+                    && let Some(page) = self.project_page.get()
+                {
+                    page.create_ticket(&title);
+                }
+            }
+            Command::SwitchTheme { dark } => {
+                act(
+                    "app.color-scheme",
+                    Some(if dark { "nuit" } else { "clair" }),
+                );
+            }
+        }
     }
 
     /// `win.open-settings` ouvre la fenêtre Paramètres sur une rubrique. Si
@@ -314,7 +476,7 @@ impl Window {
     /// une touche ne doit rien lancer derrière.
     fn takes_key_shortcuts(&self) -> bool {
         let obj = self.obj();
-        if obj.visible_dialog().is_some() || !self.onboarding.done() {
+        if obj.visible_dialog().is_some() || !self.onboarding.done() || self.palette.is_open() {
             return false;
         }
         let mut focused = gtk::prelude::RootExt::focus(&*obj);
@@ -422,6 +584,16 @@ impl Window {
             #[weak(rename_to = imp)]
             self,
             move |_| imp.update_new_button()
+        ));
+        project_page.connect_ticket_opened(glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
+            move |project, ticket| {
+                imp.record(Recent::Ticket {
+                    project: project.to_owned(),
+                    ticket: ticket.to_owned(),
+                });
+            }
         ));
         self.stack.add_named(&project_page, Some("project"));
         if self.project_page.set(project_page).is_err() {

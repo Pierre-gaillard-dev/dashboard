@@ -5,6 +5,8 @@
 //!   à déclencher au démarrage. Avec `@900`, une action attend 900 ms : de quoi
 //!   capturer une animation en cours (la capture part à 1200 ms). L'action
 //!   d'un écran s'écrit avec son préfixe : `tickets.finish::<id>`.
+//!   `win.search::diag` ouvre la recherche Ctrl K sur ce texte, et
+//!   `palette.move::2` y descend de deux résultats.
 //!   `menu::Changer de projet` ouvre le menu du bouton qui porte cette
 //!   infobulle, ou ce libellé s'il n'en a pas ; la capture l'écrit à part,
 //!   dans `capture-menu.png`.

@@ -7,7 +7,11 @@ pub struct Shortcut {
     pub keys: &'static [&'static str],
 }
 
-pub const SHORTCUTS: [Shortcut; 5] = [
+pub const SHORTCUTS: [Shortcut; 6] = [
+    Shortcut {
+        label: "Ouvrir la recherche",
+        keys: &["Ctrl", "K"],
+    },
     Shortcut {
         label: "Nouveau ticket",
         keys: &["N"],
