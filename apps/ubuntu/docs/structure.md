@@ -35,18 +35,21 @@ apps/ubuntu/
 │   │   ├── split.rs              # Partage la largeur entre une liste et son détail
 │   │   ├── rail.rs               # Pose des repères le long d'un axe, à une fraction de la largeur
 │   │   ├── text_edit.rs          # Zone de texte d'un texte modifié sur place (touches, contenu)
-│   │   ├── toast.rs              # Message bref en bas d'une page, avec « Annuler » si l'action se défait
+│   │   ├── toast.rs              # Message bref en bas d'une page : « Annuler » si l'action se défait, « Réessayer » si elle est refusée
+│   │   ├── skeleton.rs           # Les contours d'une page pendant sa première lecture, et l'arrivée du contenu lu
+│   │   ├── eclipse.rs            # L'éclipse d'une page jamais lue, quand le serveur ne répond pas
 │   │   ├── month.rs              # Un mois en grille, du lundi au dimanche, où choisir un jour
 │   │   ├── planet.rs             # La couleur d'un projet : teinte d'une planète, rangée de planètes à choisir
 │   │   ├── markdown.rs           # Un texte en Markdown : son découpage en blocs, et le widget qui les affiche
 │   │   ├── form.rs               # L'erreur écrite sous un champ de formulaire
 │   │   ├── dialog.rs             # La fenêtre de confirmation ; un clic à côté ferme une fenêtre
 │   │   └── dot.rs                # Point de couleur (feature d'un ticket)
-│   ├── shell/                    # Barre latérale, en-tête ; plus tard palette Ctrl K, menu du compte
+│   ├── shell/                    # Barre latérale, en-tête, fenêtre « Connexion perdue » ; plus tard palette Ctrl K, menu du compte
 │   ├── pages/                    # Un dossier par écran : onboarding (bienvenue et connexion), projects (liste),
-│   │                             #   project (onglets Infos, Tickets, Diagrammes), settings, placeholder (page d'attente)
+│   │                             #   project (onglets Infos, Tickets, Diagrammes), settings, placeholder (page d'attente).
+│   │                             #   attempt.rs dit une action refusée dans le toast de la page
 │   ├── models/                   # Objets de données affichés : Project, Ticket
-│   ├── services/                 # Session, stockage du jeton, projets et tickets lus dans l'API
+│   ├── services/                 # Session, stockage du jeton, état du lien avec le serveur, projets et tickets lus dans l'API
 │   └── api/                      # Client HTTP généré depuis le contrat OpenAPI : ne pas modifier
 └── docs/
 ```
@@ -86,6 +89,7 @@ Limites : le fondu ne joue pas sous « réduire les animations », ni quand c'es
 | `win.new-ticket`                       | Ouvre la saisie d'un ticket, dans l'onglet Tickets     |                          |
 | `win.new-project`                      | Ouvre la modale « Nouveau projet »                     |                          |
 | `win.sidebar-collapsed`                | Replie la barre latérale en rail d'icônes (préférence) | `F9`                     |
+| `win.retry-link`                       | Réessaie de joindre le serveur, puis relit les pages   |                          |
 | `app.color-scheme('<thème>')`          | `clair`, `nuit` ou `systeme` (préférence)              |                          |
 | `app.quit`                             | Ferme les fenêtres, ce qui enregistre leur taille      | `Ctrl Q`                 |
 
