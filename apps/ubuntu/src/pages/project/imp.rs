@@ -8,6 +8,7 @@ use super::history::HistoryDialog;
 use super::infos::InfosTab;
 use super::tickets::TicketsTab;
 use super::timeline::Timeline;
+use crate::dates;
 use crate::models::Project;
 use crate::services::board::Board;
 use crate::services::projects::{Projects, SaveError};
@@ -346,7 +347,13 @@ impl ProjectPage {
         self.planet
             .add_css_class(&format!("planet-{}", project.color()));
         obj.set_view(DEFAULT_VIEW);
-        obj.set_tab(DEFAULT_TAB);
+        // Un projet terminé s'ouvre sur sa fiche : il n'a plus de ticket à
+        // faire avancer.
+        obj.set_tab(if project.finished(dates::today()) {
+            "infos"
+        } else {
+            DEFAULT_TAB
+        });
 
         // Rouvrir le même projet relit ses tickets.
         let board = self.board.get().expect("la page est configurée").clone();
@@ -355,6 +362,7 @@ impl ProjectPage {
     }
 
     pub(super) fn want_ticket(&self, ticket: &str) {
+        self.obj().set_tab("tickets");
         self.tickets.want(ticket);
     }
 
@@ -475,6 +483,27 @@ mod tests {
                 (path, request.body_json().unwrap_or(Value::Null))
             })
             .collect()
+    }
+
+    #[gtk::test]
+    fn a_finished_project_opens_on_its_sheet() {
+        let api = prepare(project_server(tickets()));
+        on_gtk_loop(async {
+            let (page, projects) = page(&api).await;
+            let project = projects.find(PROJECT).expect("le projet est dans la liste");
+            assert_eq!(page.tab(), "tickets");
+
+            // Sa date de fin est passée : il n'a plus de ticket à faire avancer.
+            let yesterday = crate::dates::today().pred_opt().expect("un jour avant");
+            project.update_span(|span| span.ended = Some(yesterday));
+            page.open(&project);
+            assert_eq!(page.tab(), "infos");
+
+            // La date de fin retirée, il est de nouveau en cours.
+            project.update_span(|span| span.ended = None);
+            page.open(&project);
+            assert_eq!(page.tab(), "tickets");
+        });
     }
 
     #[gtk::test]

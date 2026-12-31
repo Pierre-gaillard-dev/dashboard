@@ -1,7 +1,9 @@
 //! Les projets du propriétaire, lus depuis l'API.
 
 use std::cell::{Cell, OnceCell};
+use std::sync::OnceLock;
 
+use gtk::glib::subclass::Signal;
 use gtk::prelude::*;
 use gtk::subclass::prelude::*;
 use gtk::{gio, glib};
@@ -11,6 +13,7 @@ use super::board::{LoadState, arrange, heard};
 use super::runtime;
 use super::session::Session;
 use crate::api;
+use crate::dates;
 use crate::models::{
     BlocDraft, BlocText, Change, Project, ProjectBloc, ProjectInfo, ProjectText, Stack, color_at,
 };
@@ -37,6 +40,19 @@ fn counts(todo: usize, doing: usize) -> String {
         (0, doing) => format!("{doing} en cours"),
         (todo, doing) => format!("{todo} à faire · {doing} en cours"),
     }
+}
+
+/// Le jour du premier ticket d'un projet, créé ou commencé.
+fn first_day(tickets: &[api::Ticket]) -> Option<chrono::NaiveDate> {
+    tickets
+        .iter()
+        .map(|ticket| {
+            let created = dates::local_day(ticket.created_at);
+            ticket
+                .start_date
+                .map_or(created, |started| dates::local_day(started).min(created))
+        })
+        .min()
 }
 
 /// Le rang que prend un projet lâché sur un autre, avant ou après lui.
@@ -205,6 +221,7 @@ mod imp {
         pub state: Cell<LoadState>,
         pub session: OnceCell<Session>,
         pub list: OnceCell<gio::ListStore>,
+        pub active: OnceCell<gio::ListStore>,
     }
 
     #[glib::object_subclass]
@@ -214,7 +231,12 @@ mod imp {
     }
 
     #[glib::derived_properties]
-    impl ObjectImpl for Projects {}
+    impl ObjectImpl for Projects {
+        fn signals() -> &'static [Signal] {
+            static SIGNALS: OnceLock<Vec<Signal>> = OnceLock::new();
+            SIGNALS.get_or_init(|| vec![Signal::builder("changed").build()])
+        }
+    }
 }
 
 glib::wrapper! {
@@ -228,6 +250,7 @@ impl Projects {
         let imp = projects.imp();
         imp.session.set(session.clone()).ok();
         imp.list.set(gio::ListStore::new::<Project>()).ok();
+        imp.active.set(gio::ListStore::new::<Project>()).ok();
         projects
     }
 
@@ -246,6 +269,47 @@ impl Projects {
             .expect("le service est créé avec sa liste")
     }
 
+    /// Les projets en cours, dans le même ordre : ceux que montrent les
+    /// cartes et le fil d'Ariane. Un projet terminé n'y est plus.
+    pub fn active(&self) -> &gio::ListStore {
+        self.imp()
+            .active
+            .get()
+            .expect("le service est créé avec sa liste")
+    }
+
+    /// Prévient quand ce que la liste sait d'un projet a changé : ses dates,
+    /// ses technologies, ses tickets, sa place.
+    pub fn connect_changed<F: Fn(&Self) + 'static>(&self, callback: F) -> glib::SignalHandlerId {
+        self.connect_local("changed", false, move |values| {
+            let projects = values[0].get::<Self>().expect("l'émetteur est le service");
+            callback(&projects);
+            None
+        })
+    }
+
+    /// Range les projets en cours d'après les dates lues, puis prévient.
+    fn settle(&self) {
+        let today = dates::today();
+        let wanted: Vec<Project> = self
+            .list()
+            .iter::<Project>()
+            .flatten()
+            .filter(|project| !project.finished(today))
+            .collect();
+        let active = self.active();
+        let same = active.n_items() as usize == wanted.len()
+            && active
+                .iter::<Project>()
+                .flatten()
+                .zip(&wanted)
+                .all(|(shown, wanted)| shown == *wanted);
+        if !same {
+            active.splice(0, active.n_items(), &wanted);
+        }
+        self.emit_by_name::<()>("changed", &[]);
+    }
+
     pub fn find(&self, id: &str) -> Option<Project> {
         self.list()
             .iter::<Project>()
@@ -262,6 +326,7 @@ impl Projects {
     /// Vide la liste : la session est fermée.
     pub fn clear(&self) {
         self.list().remove_all();
+        self.active().remove_all();
         self.set_state(LoadState::Idle);
     }
 
@@ -283,6 +348,12 @@ impl Projects {
             return;
         };
         fetched.sort_by_key(|project| project.position);
+        // Le nom des technologies : la fenêtre des projets terminés les cite.
+        let stacks = self
+            .session()
+            .call(|client| async move { client.list_stacks().await })
+            .await;
+        let stacks = heard(stacks).unwrap_or_default();
 
         let fresh: Vec<Project> = fetched
             .iter()
@@ -298,6 +369,17 @@ impl Projects {
                 if shown.cover() != cover.clone().unwrap_or_default() {
                     shown.set_cover(cover.unwrap_or_default());
                 }
+                shown.update_span(|span| {
+                    span.started = project.start_date;
+                    span.ended = project.end_date;
+                    span.created = Some(dates::local_day(project.created_at));
+                    span.stacks = project
+                        .stack_ids
+                        .iter()
+                        .filter_map(|id| stacks.iter().find(|stack| &stack.id.to_string() == id))
+                        .map(|stack| stack.title.clone())
+                        .collect();
+                });
                 shown
             })
             .collect();
@@ -311,6 +393,7 @@ impl Projects {
         if !same_order {
             list.splice(0, list.n_items(), &fresh);
         }
+        self.settle();
         self.set_state(LoadState::Ready);
 
         self.load_summaries(&fresh).await;
@@ -343,12 +426,18 @@ impl Projects {
                 .await;
             if let (Some(tickets), Some(labels)) = (heard(tickets), heard(labels)) {
                 let arranged = arrange(&tickets, &statuses, &labels);
+                project.update_span(|span| {
+                    span.done = arranged.done.len();
+                    span.first_ticket = first_day(&tickets);
+                });
                 project.summarize(
                     &counts(arranged.todo.len(), arranged.doing.len()),
                     arranged.doing,
                 );
             }
         }
+        // Les tickets terminés et le premier ticket de chaque projet sont lus.
+        self.emit_by_name::<()>("changed", &[]);
     }
 
     /// Déplace un projet au rang `to` de la liste. La liste le montre tout
@@ -374,6 +463,7 @@ impl Projects {
         for (rank, project) in list.iter::<Project>().flatten().enumerate() {
             project.set_color(color_at(rank));
         }
+        self.settle();
 
         let request = api::Move {
             position: to as i64,
@@ -466,6 +556,11 @@ impl Projects {
 
     /// Enregistre un choix fait dans la fiche : lui seul part vers l'API.
     pub async fn change(&self, id: &str, change: Change) -> bool {
+        let period = match &change {
+            Change::Period { start, end } => Some((*start, *end)),
+            _ => None,
+        };
+        let project = id.to_owned();
         let mut values = api::ProjectUpdate::default();
         match change {
             Change::Public(public) => values.is_public = Some(public),
@@ -489,7 +584,18 @@ impl Projects {
                 async move { client.update_project(&id, values).await }
             })
             .await;
-        heard(answer).is_some()
+        if heard(answer).is_none() {
+            return false;
+        }
+        // Une date de fin fait quitter les projets en cours, ou y revenir.
+        if let (Some((start, end)), Some(project)) = (period, self.find(&project)) {
+            project.update_span(|span| {
+                span.started = start;
+                span.ended = end;
+            });
+            self.settle();
+        }
+        true
     }
 
     /// Télécharge l'image principale d'un projet. `None` si son adresse ne

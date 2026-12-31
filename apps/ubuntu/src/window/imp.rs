@@ -102,7 +102,8 @@ impl Window {
         let session = app.session();
         let projects = Projects::new(session);
         self.add_pages(&projects, &Board::new(session));
-        self.header.bind_projects(projects.list());
+        // Le fil d'Ariane ne propose que les projets en cours.
+        self.header.bind_projects(projects.active());
         self.sidebar.set_account_name(demo::ACCOUNT_NAME);
 
         // Les projets sont lus dès que la session est ouverte, et oubliés

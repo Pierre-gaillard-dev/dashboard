@@ -1,5 +1,6 @@
 use std::cell::RefCell;
 
+use chrono::NaiveDate;
 use gtk::glib;
 use gtk::prelude::*;
 use gtk::subclass::prelude::*;
@@ -28,6 +29,7 @@ mod imp {
         cover: RefCell<String>,
         /// Ses tickets en cours, dans l'ordre de l'onglet Tickets.
         pub(super) doing: RefCell<Vec<TicketData>>,
+        pub(super) span: RefCell<ProjectSpan>,
     }
 
     #[glib::object_subclass]
@@ -63,6 +65,38 @@ impl Project {
     pub fn summarize(&self, counts: &str, doing: Vec<TicketData>) {
         self.imp().doing.replace(doing);
         self.set_counts(counts);
+    }
+
+    /// Change ce que la liste sait de sa place dans le temps.
+    pub fn update_span(&self, change: impl FnOnce(&mut ProjectSpan)) {
+        change(&mut self.imp().span.borrow_mut());
+    }
+
+    /// Terminé : sa date de fin est ce jour ou passée.
+    pub fn finished(&self, today: NaiveDate) -> bool {
+        self.imp().span.borrow().finished(today)
+    }
+}
+
+/// Ce que la liste des projets sait d'un projet dans le temps.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ProjectSpan {
+    pub started: Option<NaiveDate>,
+    pub ended: Option<NaiveDate>,
+    /// Le jour de sa création dans le dashboard.
+    pub created: Option<NaiveDate>,
+    /// Le jour de son premier ticket, créé ou commencé.
+    pub first_ticket: Option<NaiveDate>,
+    /// Le nombre de ses tickets terminés.
+    pub done: usize,
+    /// Le nom de ses technologies.
+    pub stacks: Vec<String>,
+}
+
+impl ProjectSpan {
+    /// Il n'y a pas d'autre statut : la date de fin, ce jour ou passée.
+    pub fn finished(&self, today: NaiveDate) -> bool {
+        self.ended.is_some_and(|ended| ended <= today)
     }
 }
 

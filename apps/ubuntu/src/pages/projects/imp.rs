@@ -3,7 +3,7 @@ use std::collections::HashMap;
 
 use gtk::prelude::*;
 use gtk::subclass::prelude::*;
-use gtk::{gdk, glib};
+use gtk::{gdk, gio, glib};
 
 use crate::models::{Project, TicketData};
 use crate::services::board::LoadState;
@@ -65,7 +65,7 @@ impl ProjectsPage {
 
         self.list.add_overlay(self.toast.widget());
         self.grid.bind_model(
-            Some(projects.list()),
+            Some(projects.active()),
             glib::clone!(
                 #[weak(rename_to = imp)]
                 self,
@@ -88,9 +88,7 @@ impl ProjectsPage {
             let refresh = refresh.clone();
             move |_| refresh()
         });
-        projects
-            .list()
-            .connect_items_changed(move |_, _, _, _| refresh());
+        projects.connect_changed(move |_| refresh());
         self.retry.connect_clicked(glib::clone!(
             #[weak]
             projects,
@@ -119,6 +117,14 @@ impl ProjectsPage {
         self.retry.set_visible(can_retry);
         self.stack.set_visible_child_name(page);
     }
+}
+
+/// Les identifiants des projets d'une liste, dans l'ordre.
+fn ids(list: &gio::ListStore) -> Vec<String> {
+    list.iter::<Project>()
+        .flatten()
+        .map(|project| project.id())
+        .collect()
 }
 
 /// « 2/3 » : les sous-tickets terminés d'un ticket. Vide s'il n'en a pas.
@@ -493,15 +499,17 @@ impl ProjectsPage {
         let Some(projects) = self.projects.get().cloned() else {
             return false;
         };
-        let order: Vec<String> = projects
-            .list()
-            .iter::<Project>()
-            .flatten()
-            .map(|project| project.id())
-            .collect();
-        let Some(to) = slot(&order, moved, target, after) else {
+        // Les cartes ne montrent que les projets en cours : lâchée là où
+        // elle est déjà parmi eux, la carte ne bouge pas.
+        if slot(&ids(projects.active()), moved, target, after).is_none() {
+            return false;
+        }
+        // L'API range tous les projets dans une seule liste : le rang
+        // envoyé compte aussi les projets terminés, que les cartes cachent.
+        let Some(to) = slot(&ids(projects.list()), moved, target, after) else {
             return false;
         };
+
         let moved = moved.to_owned();
         glib::spawn_future_local(glib::clone!(
             #[weak(rename_to = imp)]
@@ -586,6 +594,7 @@ mod tests {
         ]);
         for (route, body) in [
             ("/v1/statuses".to_owned(), statuses()),
+            ("/v1/stacks".to_owned(), json!([])),
             (
                 "/v1/projects".to_owned(),
                 json!([
@@ -616,6 +625,117 @@ mod tests {
             .mount(&api)
             .await;
         api
+    }
+
+    const READING: &str = "00000000-0000-4000-8000-0000000000d3";
+    const BOT: &str = "00000000-0000-4000-8000-0000000000d4";
+    const KOTLIN: &str = "00000000-0000-4000-8000-0000000000e1";
+    const SQLITE: &str = "00000000-0000-4000-8000-0000000000e2";
+
+    /// Un projet avec sa période et ses technologies.
+    fn dated(project: Value, start: Value, end: Value, stacks: &[&str]) -> Value {
+        let mut project = project;
+        project["startDate"] = start;
+        project["endDate"] = end;
+        project["stackIds"] = json!(stacks);
+        project
+    }
+
+    /// Deux projets en cours et deux terminés, mêlés dans l'ordre de l'API :
+    /// Overkill, Lecture (terminé), Portfolio, Bot (terminé).
+    async fn history_server() -> MockServer {
+        let api = server().await;
+        let done = |n: u32, name: &str| {
+            ticket(
+                n,
+                name,
+                crate::services::board::tests::DONE,
+                0,
+                json!({ "endDate": "2025-03-20T11:00:00.000Z" }),
+            )
+        };
+        let projects = json!([
+            dated(
+                project(PROJECT, "Overkill", 0),
+                json!("2026-11-02"),
+                json!(null),
+                &[]
+            ),
+            dated(
+                project(READING, "Lecture", 1),
+                json!("2025-06-02"),
+                json!("2025-09-30"),
+                &[KOTLIN, SQLITE]
+            ),
+            dated(
+                project(PORTFOLIO, "Portfolio", 2),
+                json!("2025-02-10"),
+                json!(null),
+                &[]
+            ),
+            dated(
+                project(BOT, "Bot", 3),
+                json!("2024-11-04"),
+                json!("2025-04-01"),
+                &[]
+            ),
+        ]);
+        let stack = |id: &str, title: &str| json!({ "id": id, "title": title, "slug": title.to_lowercase(), "color": "#CE7B4A" });
+        for (route, body) in [
+            ("/v1/statuses".to_owned(), statuses()),
+            (
+                "/v1/stacks".to_owned(),
+                json!([stack(SQLITE, "SQLite"), stack(KOTLIN, "Kotlin")]),
+            ),
+            ("/v1/projects".to_owned(), projects),
+            (
+                format!("/v1/projects/{PROJECT}/tickets"),
+                json!([ticket(1, "Brancher la palette", DOING, 0, json!({}))]),
+            ),
+            (
+                format!("/v1/projects/{READING}/tickets"),
+                json!([done(10, "Importer"), done(11, "Exporter")]),
+            ),
+            (format!("/v1/projects/{PORTFOLIO}/tickets"), json!([])),
+            (
+                format!("/v1/projects/{BOT}/tickets"),
+                json!([done(20, "Commandes")]),
+            ),
+        ] {
+            Mock::given(method("GET"))
+                .and(path(route))
+                .respond_with(ResponseTemplate::new(200).set_body_json(body))
+                .mount(&api)
+                .await;
+        }
+        Mock::given(method("GET"))
+            .and(path_regex("^/v1/projects/[^/]+/labels$"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!([])))
+            .mount(&api)
+            .await;
+        Mock::given(method("POST"))
+            .and(path_regex("^/v1/projects/[^/]+/move$"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(project(PROJECT, "Overkill", 2)))
+            .mount(&api)
+            .await;
+        Mock::given(method("PATCH"))
+            .and(path_regex("^/v1/projects/[^/]+$"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(project(
+                PORTFOLIO,
+                "Portfolio",
+                2,
+            )))
+            .mount(&api)
+            .await;
+        api
+    }
+
+    /// Le nom des projets montrés en cartes.
+    fn cards(page: &super::super::ProjectsPage) -> Vec<String> {
+        (0..)
+            .map_while(|rank| page.imp().grid.child_at_index(rank))
+            .map(|card| texts(&card)[0].clone())
+            .collect()
     }
 
     async fn until(done: impl Fn() -> bool) {
@@ -827,6 +947,61 @@ mod tests {
                     ("Éditeur".to_owned(), "teal".to_owned()),
                 ]
             );
+        });
+    }
+
+    #[gtk::test]
+    fn finished_projects_leave_the_cards() {
+        let api = prepare(history_server());
+        on_gtk_loop(async {
+            let (page, projects) = page(&api).await;
+            assert_eq!(cards(&page), ["Overkill", "Portfolio"]);
+
+            // Une date de fin passée fait quitter les cartes, la retirer y
+            // ramène.
+            let yesterday = crate::dates::today().pred_opt().expect("un jour avant");
+            let period = |end| crate::models::Change::Period { start: None, end };
+            assert!(projects.change(PORTFOLIO, period(Some(yesterday))).await);
+            assert_eq!(cards(&page), ["Overkill"]);
+            assert!(projects.change(PORTFOLIO, period(None)).await);
+            assert_eq!(cards(&page), ["Overkill", "Portfolio"]);
+        });
+    }
+
+    #[gtk::test]
+    fn a_dropped_card_counts_the_hidden_projects() {
+        let api = prepare(history_server());
+        on_gtk_loop(async {
+            let (page, projects) = page(&api).await;
+            let imp = page.imp();
+            // Overkill est déjà avant Portfolio parmi les cartes.
+            assert!(!imp.drop_project(PROJECT, PORTFOLIO, false));
+
+            // Après Portfolio : le rang envoyé compte Lecture, terminé et
+            // caché entre les deux.
+            assert!(imp.drop_project(PROJECT, PORTFOLIO, true));
+            until(|| cards(&page) == ["Portfolio", "Overkill"]).await;
+            assert_eq!(
+                order(&projects)
+                    .into_iter()
+                    .map(|(name, _)| name)
+                    .collect::<Vec<_>>(),
+                ["Lecture", "Portfolio", "Overkill", "Bot"]
+            );
+            let mut sent = Vec::new();
+            for _ in 0..200 {
+                let requests = api.received_requests().await.unwrap_or_default();
+                sent = requests
+                    .iter()
+                    .filter(|request| request.url.path().ends_with("/move"))
+                    .map(|request| request.body_json::<Value>().unwrap_or(Value::Null))
+                    .collect();
+                if !sent.is_empty() {
+                    break;
+                }
+                glib::timeout_future(Duration::from_millis(10)).await;
+            }
+            assert_eq!(sent, [json!({ "position": 2 })]);
         });
     }
 }
