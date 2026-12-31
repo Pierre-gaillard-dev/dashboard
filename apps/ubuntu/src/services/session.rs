@@ -4,6 +4,7 @@
 
 use std::cell::{Cell, OnceCell, RefCell};
 use std::sync::Arc;
+use std::time::Duration;
 
 use gtk::prelude::*;
 use gtk::subclass::prelude::*;
@@ -11,10 +12,18 @@ use gtk::{gio, glib};
 
 use super::auth::{Auth, AuthError, CallError, Restored};
 use super::google::{Attempt, Endpoints, GoogleError};
+use super::link::{Link, Outcome};
 use super::runtime;
 use super::token_store::{Keyring, Store};
 use crate::api::{ApiOpError, HttpClient};
 use crate::config::{self, GoogleClient};
+
+/// Pendant une coupure, l'app réessaie après 5, 10 puis 20 secondes, puis
+/// toutes les 30 secondes.
+const RETRY_SECONDS: [u32; 4] = [5, 10, 20, 30];
+
+/// Le temps qu'un essai demandé se voit, au moins.
+const RETRY_SHOWN: Duration = Duration::from_millis(600);
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, glib::Enum)]
 #[enum_type(name = "OverkillSessionState")]
@@ -109,6 +118,9 @@ mod imp {
 
         pub(super) backend: OnceCell<Backend>,
         pub(super) ongoing: RefCell<Option<Ongoing>>,
+        pub(super) link: Link,
+        /// L'app réessaie d'elle-même pendant une coupure.
+        pub(super) watching: Cell<bool>,
     }
 
     #[glib::object_subclass]
@@ -145,7 +157,18 @@ impl Session {
     fn with_backend(backend: Backend) -> Self {
         let session: Self = glib::Object::new();
         session.imp().backend.set(backend).ok();
+        // Pendant une coupure, l'app réessaie d'elle-même.
+        session.link().connect_offline_notify(glib::clone!(
+            #[weak]
+            session,
+            move |_| session.watch_link()
+        ));
         session
+    }
+
+    /// L'état du lien avec le serveur, tenu à jour par chaque appel.
+    pub fn link(&self) -> &Link {
+        &self.imp().link
     }
 
     fn backend(&self) -> &Backend {
@@ -285,7 +308,8 @@ impl Session {
     }
 
     /// Fait un appel authentifié à l'API, hors du fil de l'interface. Si la
-    /// session n'est plus valable, elle passe à « déconnecté ».
+    /// session n'est plus valable, elle passe à « déconnecté ». Le lien avec
+    /// le serveur apprend comment l'appel s'est terminé.
     pub async fn call<T, E, F, Fut>(&self, request: F) -> Result<T, CallError<E>>
     where
         T: Send + 'static,
@@ -293,14 +317,74 @@ impl Session {
         F: Fn(HttpClient) -> Fut + Send + Sync + 'static,
         Fut: Future<Output = Result<T, ApiOpError<E>>> + Send,
     {
+        self.call_as(request, false).await
+    }
+
+    async fn call_as<T, E, F, Fut>(&self, request: F, quiet: bool) -> Result<T, CallError<E>>
+    where
+        T: Send + 'static,
+        E: std::fmt::Debug + Send + 'static,
+        F: Fn(HttpClient) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = Result<T, ApiOpError<E>>> + Send,
+    {
+        let link = self.link().clone();
+        link.begin(quiet);
         let auth = self.backend().auth.clone();
         let result = runtime::run(async move { auth.call(request).await }).await;
+        link.end(outcome(&result));
         if matches!(result, Err(CallError::Auth(AuthError::SignedOut))) {
             let _together = self.freeze_notify();
             self.leave();
             self.set_failure(SessionFailure::Expired);
         }
         result
+    }
+
+    /// Demande au serveur s'il répond de nouveau : « Réessayer », pendant une
+    /// coupure. L'essai se voit au moins [`RETRY_SHOWN`], même si le refus
+    /// est immédiat. Si le serveur répond, le lien le signale (`restored`).
+    pub async fn retry(&self) -> bool {
+        let link = self.link().clone();
+        if link.retrying() {
+            return !link.offline();
+        }
+        link.set_retrying(true);
+        let shown = glib::timeout_future(RETRY_SHOWN);
+        self.probe().await;
+        shown.await;
+        link.set_retrying(false);
+        !link.offline()
+    }
+
+    /// Un appel sans effet, pour savoir si le serveur répond.
+    async fn probe(&self) {
+        let _ = self
+            .call_as(|client| async move { client.get_me().await }, true)
+            .await;
+    }
+
+    /// Réessaie tant que le serveur ne répond pas, de moins en moins souvent.
+    fn watch_link(&self) {
+        if !self.link().offline() || self.imp().watching.replace(true) {
+            return;
+        }
+        glib::spawn_future_local(glib::clone!(
+            #[weak(rename_to = session)]
+            self,
+            async move {
+                let mut tries = 0;
+                while session.link().offline() {
+                    let wait = RETRY_SECONDS[tries.min(RETRY_SECONDS.len() - 1)];
+                    tries += 1;
+                    glib::timeout_future_seconds(wait).await;
+                    // Un essai demandé entre-temps suffit.
+                    if session.link().offline() && !session.link().retrying() {
+                        session.probe().await;
+                    }
+                }
+                session.imp().watching.set(false);
+            }
+        ));
     }
 
     /// Demande à l'API l'email du compte connecté.
@@ -315,6 +399,7 @@ impl Session {
     }
 
     fn leave(&self) {
+        self.link().reset();
         self.set_email(None);
         self.set_state(SessionState::SignedOut);
     }
@@ -389,6 +474,21 @@ fn development_store() -> Option<Store> {
     std::env::var_os("OVERKILL_SCREENSHOT").map(|_| Store::Memory(MemoryStore::default()))
 }
 
+/// Ce qu'un appel apprend au lien avec le serveur.
+fn outcome<T, E: std::fmt::Debug>(result: &Result<T, CallError<E>>) -> Outcome {
+    match result {
+        Ok(_) => Outcome::Answered,
+        Err(CallError::Unreachable(error)) if error.is_retryable() => Outcome::Unreachable,
+        Err(CallError::Auth(AuthError::Unreachable(_))) => Outcome::Unreachable,
+        Err(CallError::Api(error)) if error.status < 500 => Outcome::Refused,
+        Err(CallError::Auth(
+            AuthError::SignedOut | AuthError::Forbidden | AuthError::Rejected(..=499),
+        )) => Outcome::Refused,
+        // Une panne du serveur, ou une réponse que l'app n'a pas su lire.
+        Err(_) => Outcome::Broken,
+    }
+}
+
 /// Journalise la cause d'un échec et rend son type.
 fn failure<E>(error: &E) -> SessionFailure
 where
@@ -444,7 +544,24 @@ pub mod tests {
 
     /// Un faux serveur qui tient les rôles de l'API et de Google.
     pub async fn server() -> MockServer {
-        let server = MockServer::start().await;
+        serving(MockServer::start().await).await
+    }
+
+    /// Le même, à lui seul : [`stop`] l'arrête vraiment, et les appels
+    /// suivants restent sans réponse. Celui de [`server`] retourne à une
+    /// réserve et continue de répondre.
+    pub async fn lone_server() -> MockServer {
+        serving(MockServer::builder().start().await).await
+    }
+
+    /// Arrête un serveur de [`lone_server`], hors de la boucle GLib.
+    pub fn stop(server: MockServer) {
+        std::thread::spawn(move || drop(server))
+            .join()
+            .expect("le faux serveur s'arrête");
+    }
+
+    async fn serving(server: MockServer) -> MockServer {
         let tokens = crate::services::auth::tests::tokens("acces", "renouv-2", 900);
         for (route, status, body) in [
             ("/token", 200, json!({ "id_token": "id-token" })),
@@ -559,6 +676,38 @@ pub mod tests {
             assert_eq!(session.state(), SessionState::SignedOut);
             assert_eq!(session.failure(), SessionFailure::None);
             assert_eq!(stored(&session).await.as_deref(), Some("renouv-1"));
+        });
+    }
+
+    #[test]
+    fn the_link_learns_from_each_call() {
+        let api = runtime::block_on(lone_server());
+        on_main_loop(|| async {
+            let session = session(api.uri(), MemoryStore::holding("renouv-1"), None);
+            session.restore().await;
+            let link = session.link().clone();
+            assert!(!link.offline() && link.read_at().is_some());
+
+            // Le serveur s'arrête : l'appel suivant reste sans réponse.
+            stop(api);
+            let me = session
+                .call(|client| async move { client.get_me().await })
+                .await;
+            assert!(me.is_err());
+            assert!(link.offline());
+            assert!(link.refused());
+            assert_eq!(session.state(), SessionState::SignedIn);
+
+            // « Réessayer » se voit le temps de l'essai, et n'y change rien.
+            let retry = glib::spawn_future_local({
+                let session = session.clone();
+                async move { session.retry().await }
+            });
+            glib::timeout_future(Duration::from_millis(50)).await;
+            assert!(link.retrying());
+            assert_eq!(link.state(), crate::services::link::LinkState::Syncing);
+            assert!(!retry.await.expect("l'essai se termine"));
+            assert!(!link.retrying() && link.offline());
         });
     }
 
