@@ -23,6 +23,7 @@ apps/ubuntu/
 │   ├── application.rs            # L'app : actions, raccourcis, thème, préférences
 │   ├── settings.rs               # Charge les préférences (GSettings)
 │   ├── navigation.rs             # Les routes de l'app
+│   ├── shortcuts.rs              # Les raccourcis clavier que les paramètres écrivent
 │   ├── tokens.rs                 # Les tokens dont le code a besoin (durées), générés au build
 │   ├── dates.rs                  # Dates en français : « 17 décembre », « 22 déc. »
 │   ├── demo.rs                   # Données de démonstration, en attendant l'API : le nom du compte
@@ -42,14 +43,17 @@ apps/ubuntu/
 │   │   ├── planet.rs             # La couleur d'un projet : teinte d'une planète, rangée de planètes à choisir
 │   │   ├── markdown.rs           # Un texte en Markdown : son découpage en blocs, et le widget qui les affiche
 │   │   ├── form.rs               # L'erreur écrite sous un champ de formulaire
+│   │   ├── keys.rs               # Les touches d'un raccourci, côte à côte
 │   │   ├── dialog.rs             # La fenêtre de confirmation ; un clic à côté ferme une fenêtre
 │   │   └── dot.rs                # Point de couleur (feature d'un ticket)
-│   ├── shell/                    # Barre latérale, en-tête, fenêtre « Connexion perdue » ; plus tard palette Ctrl K, menu du compte
+│   ├── shell/                    # Barre latérale et menu du compte, en-tête, fenêtre Paramètres (settings/),
+│   │                             #   fenêtre « Connexion perdue » ; plus tard palette Ctrl K
 │   ├── pages/                    # Un dossier par écran : onboarding (bienvenue et connexion), projects (liste),
-│   │                             #   project (onglets Infos, Tickets, Diagrammes), settings, placeholder (page d'attente).
+│   │                             #   project (onglets Infos, Tickets, Diagrammes), placeholder (page d'attente).
 │   │                             #   attempt.rs dit une action refusée dans le toast de la page
 │   ├── models/                   # Objets de données affichés : Project, Ticket
-│   ├── services/                 # Session, stockage du jeton, état du lien avec le serveur, projets et tickets lus dans l'API
+│   ├── services/                 # Session, stockage du jeton, état du lien avec le serveur, projets, tickets et
+│   │                             #   appareils connectés lus dans l'API
 │   └── api/                      # Client HTTP généré depuis le contrat OpenAPI : ne pas modifier
 └── docs/
 ```
@@ -67,10 +71,11 @@ apps/ubuntu/
 
 Décrites par la [décision 0004](decisions/0004-navigation-par-actions-preferences-gsettings.md).
 
-- Une **route** ([navigation.rs](../src/navigation.rs)) s'écrit comme un chemin : `home`, `projects`, `project/<id>`, `activity`, `settings` ([décision 0006](decisions/0006-navigation-par-projet.md)).
+- Une **route** ([navigation.rs](../src/navigation.rs)) s'écrit comme un chemin : `home`, `projects`, `project/<id>` ([décision 0006](decisions/0006-navigation-par-projet.md)).
 - La fenêtre garde **une page par route** dans un `GtkStack`. Tous les projets partagent la même page.
 - Au-dessus, une pile à deux enfants : la bienvenue et la connexion ([connexion.md](connexion.md#dans-le-code)) tant que personne n'est connecté, la coque ensuite. La coque est construite dès le lancement, et reste cachée jusque-là.
 - Afficher une route met à jour la pile, le fil d'Ariane de l'en-tête et l'entrée surlignée de la barre latérale. Un projet ouvert surligne « Projets ». Une route vers un projet inconnu est ignorée.
+- Les paramètres ne sont pas une route : `win.open-settings` ouvre leur fenêtre par-dessus la page en cours, dont l'entrée reste surlignée ([parametres.md](parametres.md#dans-le-code)).
 
 ### Changement de thème
 
@@ -82,18 +87,21 @@ Limites : le fondu ne joue pas sous « réduire les animations », ni quand c'es
 
 ### Actions de la coque
 
-| Action                                 | Effet                                                  | Raccourci                |
-| -------------------------------------- | ------------------------------------------------------ | ------------------------ |
-| `win.navigate('<route>')`              | Affiche une page. Son état est la route affichée       | `Ctrl ,` pour `settings` |
-| `win.open-ticket('<projet>/<ticket>')` | Ouvre un projet sur un de ses tickets                  |                          |
-| `win.new-ticket`                       | Ouvre la saisie d'un ticket, dans l'onglet Tickets     |                          |
-| `win.new-project`                      | Ouvre la modale « Nouveau projet »                     |                          |
-| `win.sidebar-collapsed`                | Replie la barre latérale en rail d'icônes (préférence) | `F9`                     |
-| `win.retry-link`                       | Réessaie de joindre le serveur, puis relit les pages   |                          |
-| `app.color-scheme('<thème>')`          | `clair`, `nuit` ou `systeme` (préférence)              |                          |
-| `app.quit`                             | Ferme les fenêtres, ce qui enregistre leur taille      | `Ctrl Q`                 |
+| Action                                 | Effet                                                  | Raccourci          |
+| -------------------------------------- | ------------------------------------------------------ | ------------------ |
+| `win.navigate('<route>')`              | Affiche une page. Son état est la route affichée       |                    |
+| `win.open-settings('<rubrique>')`      | Ouvre la fenêtre Paramètres sur une rubrique           | `Ctrl ,`, `Ctrl ?` |
+| `win.open-ticket('<projet>/<ticket>')` | Ouvre un projet sur un de ses tickets                  |                    |
+| `win.new-ticket`                       | Ouvre la saisie d'un ticket, dans l'onglet Tickets     | `N`                |
+| `win.new-project`                      | Ouvre la modale « Nouveau projet »                     |                    |
+| `win.sidebar-collapsed`                | Replie la barre latérale en rail d'icônes (préférence) | `F9`               |
+| `win.retry-link`                       | Réessaie de joindre le serveur, puis relit les pages   |                    |
+| `app.color-scheme('<thème>')`          | `clair`, `nuit` ou `systeme` (préférence)              |                    |
+| `app.quit`                             | Ferme les fenêtres, ce qui enregistre leur taille      | `Ctrl Q`           |
 
-Le bouton primaire de l'en-tête appelle `win.new-project` sur la liste des projets, `win.new-ticket` ailleurs. Les gabarits citent aussi `win.open-palette` et `win.show-notifications`, qui n'existent pas encore : leurs boutons restent inactifs jusque-là.
+Le bouton primaire de l'en-tête appelle `win.new-project` sur la liste des projets, `win.new-ticket` ailleurs. Le gabarit de l'en-tête cite aussi `win.open-palette`, qui n'existe pas encore : son bouton reste inactif jusque-là.
+
+`Ctrl ,` ouvre les paramètres sur Apparence, `Ctrl ?` sur Raccourcis. « N » n'est pas attaché à son action : la fenêtre lit la touche après le widget qui a le focus, pour qu'une lettre tapée dans un champ y reste, et l'ignore tant qu'une fenêtre ou un menu est ouvert.
 
 ### Ajouter une page
 
@@ -107,7 +115,7 @@ Pour une nouvelle route, ajouter aussi une variante à `Route` et une entrée `N
 
 1. Déclarer la clé dans `data/dev.overkill.Dashboard.gschema.xml`.
 2. La lier à une propriété (`settings.bind`) ou l'exposer en action (`settings.create_action`).
-3. Poser son contrôle dans la page Paramètres, relié à l'action par `action-name`.
+3. Poser son contrôle dans la rubrique Apparence de la fenêtre Paramètres ([shell/settings/](../src/shell/settings/)), relié à l'action par `action-name`.
 
 ## Découpage d'un widget
 
