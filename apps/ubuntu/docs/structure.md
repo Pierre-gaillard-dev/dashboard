@@ -1,6 +1,6 @@
 # Organisation du code
 
-> La coque (fenêtre, barre latérale, en-tête, navigation, préférences) fonctionne. La session (`services/`) sait se connecter et appeler l'API. Les écrans d'un projet lisent et modifient les données de l'API ; Accueil et Activité sont des pages d'attente.
+> La coque (fenêtre, barre latérale, en-tête, navigation, préférences) fonctionne. La session (`services/`) sait se connecter et appeler l'API. L'accueil et les écrans d'un projet lisent et modifient les données de l'API.
 
 ## Arborescence
 
@@ -48,8 +48,8 @@ apps/ubuntu/
 │   │   └── dot.rs                # Point de couleur (feature d'un ticket)
 │   ├── shell/                    # Barre latérale et menu du compte, en-tête, fenêtre Paramètres (settings/),
 │   │                             #   fenêtre « Connexion perdue » ; plus tard palette Ctrl K
-│   ├── pages/                    # Un dossier par écran : onboarding (bienvenue et connexion), projects (liste),
-│   │                             #   project (onglets Infos, Tickets, Diagrammes), placeholder (page d'attente).
+│   ├── pages/                    # Un dossier par écran : onboarding (bienvenue et connexion), home (accueil),
+│   │                             #   projects (liste), project (onglets Infos, Tickets, Diagrammes).
 │   │                             #   attempt.rs dit une action refusée dans le toast de la page
 │   ├── models/                   # Objets de données affichés : Project, Ticket
 │   ├── services/                 # Session, stockage du jeton, état du lien avec le serveur, projets, tickets et
@@ -99,7 +99,7 @@ Limites : le fondu ne joue pas sous « réduire les animations », ni quand c'es
 | `app.color-scheme('<thème>')`          | `clair`, `nuit` ou `systeme` (préférence)              |                    |
 | `app.quit`                             | Ferme les fenêtres, ce qui enregistre leur taille      | `Ctrl Q`           |
 
-Le bouton primaire de l'en-tête appelle `win.new-project` sur la liste des projets, `win.new-ticket` ailleurs. Le gabarit de l'en-tête cite aussi `win.open-palette`, qui n'existe pas encore : son bouton reste inactif jusque-là.
+Le bouton primaire de l'en-tête appelle `win.new-project` sur la liste des projets et `win.new-ticket` dans un projet. Il est masqué sur l'accueil. Le gabarit de l'en-tête cite aussi `win.open-palette`, qui n'existe pas encore : son bouton reste inactif jusque-là.
 
 `Ctrl ,` ouvre les paramètres sur Apparence, `Ctrl ?` sur Raccourcis. « N » n'est pas attaché à son action : la fenêtre lit la touche après le widget qui a le focus, pour qu'une lettre tapée dans un champ y reste, et l'ignore tant qu'une fenêtre ou un menu est ouvert.
 
@@ -107,7 +107,7 @@ Le bouton primaire de l'en-tête appelle `win.new-project` sur la liste des proj
 
 1. Créer son dossier dans `pages/` et l'inscrire dans `pages/mod.rs` et `data/resources.gresource.xml`.
 2. Poser les classes `glass-panel` et `page` sur sa racine ([page.css](../data/style/page.css)).
-3. Dans `Window::add_pages`, l'ajouter à la pile sous le nom de sa route, à la place de la page d'attente.
+3. Dans `Window::add_pages`, l'ajouter à la pile sous le nom de sa route.
 
 Pour une nouvelle route, ajouter aussi une variante à `Route` et une entrée `NavItem` dans le gabarit de la barre latérale.
 
@@ -192,7 +192,7 @@ Une réponse à plusieurs formes dans le contrat (`anyOf`) est décodée par un 
 | `google.rs`      | La connexion Google : PKCE, port local, échange du code. Ses pages HTML sont dans `pages/`  | Non         |
 | `token_store.rs` | Le jeton de renouvellement dans le trousseau                                                | Non         |
 | `runtime.rs`     | Le runtime tokio, dans ses propres fils                                                     | Non         |
-| `projects.rs`    | `Projects` : la liste des projets, leurs compteurs, la fiche d'un projet                    | Oui         |
+| `projects.rs`    | `Projects` : la liste des projets, le résumé des tickets de chacun, la fiche d'un projet    | Oui         |
 | `board.rs`       | `Board` : les tickets du projet ouvert et leurs actions. Le rangement est une fonction pure | Oui         |
 
 L'application crée une seule `Session` (`Application::session()`) et reprend celle du lancement précédent au démarrage.
