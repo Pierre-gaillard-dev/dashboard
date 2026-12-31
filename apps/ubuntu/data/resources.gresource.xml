@@ -19,6 +19,7 @@
     <file alias="ui/new_project_dialog.ui">ui/pages/projects/new/new_project_dialog.ui</file>
     <file alias="ui/bloc_dialog.ui">ui/pages/project/bloc/bloc_dialog.ui</file>
     <file alias="ui/delete_project_dialog.ui">ui/pages/project/delete/delete_project_dialog.ui</file>
+    <file alias="ui/finish_project_dialog.ui">ui/pages/project/finish/finish_project_dialog.ui</file>
     <file alias="ui/infos_tab.ui">ui/pages/project/infos/infos_tab.ui</file>
     <file alias="ui/timeline.ui">ui/pages/project/timeline/timeline.ui</file>
     <file>fonts/Inter-Variable.ttf</file>

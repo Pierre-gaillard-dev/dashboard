@@ -1,11 +1,13 @@
 //! La période du projet : son début, sa fin, et le panneau qui les choisit
 //! dans un calendrier.
 
+use adw::prelude::*;
 use chrono::NaiveDate;
 use gtk::glib;
-use gtk::prelude::*;
+use gtk::subclass::prelude::*;
 
-use super::imp::InfosTab;
+use super::super::finish::FinishProjectDialog;
+use super::imp::{InfosTab, Job};
 use crate::dates;
 use crate::models::{Change, ProjectInfo};
 
@@ -24,6 +26,21 @@ pub(super) fn picked(
         return Some((started, Some(day)));
     }
     Some((Some(day), ended.filter(|ended| *ended >= day)))
+}
+
+/// Choisir `day` comme fin termine le projet : le jour est aujourd'hui ou
+/// passé, et le projet était encore en cours.
+pub(super) fn finishes(ended: Option<NaiveDate>, day: NaiveDate, today: NaiveDate) -> bool {
+    day <= today && !ended.is_some_and(|ended| ended <= today)
+}
+
+/// Ce que dit le toast une fois le projet terminé.
+pub(super) fn finished_text(archived: usize) -> String {
+    match archived {
+        0 => "Projet terminé".to_owned(),
+        1 => "Projet terminé, un ticket archivé".to_owned(),
+        count => format!("Projet terminé, {count} tickets archivés"),
+    }
 }
 
 impl InfosTab {
@@ -61,8 +78,103 @@ impl InfosTab {
             let info = self.info.borrow();
             (info.started, info.ended)
         };
-        if let Some((start, end)) = picked(started, ended, day, self.end_field.is_active()) {
-            self.apply(Change::Period { start, end });
+        let Some((start, end)) = picked(started, ended, day, self.end_field.is_active()) else {
+            return;
+        };
+        // Une fin qui termine le projet demande d'abord quoi faire des
+        // tickets encore ouverts. La date attend la réponse.
+        if self.end_field.is_active()
+            && finishes(ended, day, self.today())
+            && let Some((todo, doing)) = self.open_tickets()
+            && self.ask_finish(day, todo, doing)
+        {
+            return;
+        }
+        self.apply(Change::Period { start, end });
+    }
+
+    /// Les tickets à faire et en cours du projet affiché, s'il en reste.
+    fn open_tickets(&self) -> Option<(usize, usize)> {
+        let board = self.board.get()?;
+        if board.project() != *self.project.borrow() {
+            return None;
+        }
+        let (todo, doing) = (board.todo().n_items(), board.doing().n_items());
+        (todo + doing > 0).then_some((todo as usize, doing as usize))
+    }
+
+    /// Ouvre la fenêtre « Terminer le projet ? ». Fermée sans réponse, elle
+    /// laisse le projet en cours. Rend `false` si le projet n'est plus connu :
+    /// rien n'est demandé.
+    fn ask_finish(&self, day: NaiveDate, todo: usize, doing: usize) -> bool {
+        let project = self.target().and_then(|(projects, id)| projects.find(&id));
+        let Some(project) = project else {
+            return false;
+        };
+        self.period_panel.popdown();
+        let dialog = FinishProjectDialog::new(&project.name(), &project.color(), todo, doing);
+        dialog.connect_confirmed(glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
+            move |archive| imp.finish(day, archive)
+        ));
+        // Hors d'une fenêtre, dans un test, rien ne peut la montrer.
+        if self.obj().root().is_some() {
+            dialog.present(Some(&*self.obj()));
+        }
+        self.question.replace(Some(dialog));
+        true
+    }
+
+    /// Termine le projet à `day` : la fiche le montre, puis l'API enregistre
+    /// la date et archive les tickets ouverts si c'est demandé.
+    pub(super) fn finish(&self, day: NaiveDate, archive: bool) {
+        self.question.replace(None);
+        let mut info = self.info.borrow().clone();
+        let before = info.ended;
+        info.ended = Some(day);
+        self.fill(&info);
+        self.enqueue(Job::Finish {
+            end: day,
+            archive,
+            before,
+        });
+    }
+
+    /// Le projet vient d'être terminé : le toast le dit, et « Annuler »
+    /// remettra la date et les tickets comme avant.
+    pub(super) async fn finished(&self, id: &str, before: Option<NaiveDate>, tickets: Vec<String>) {
+        if !tickets.is_empty() {
+            self.refresh_board(id).await;
+        }
+        if !self.shows(id) {
+            return;
+        }
+        self.removed.replace(None);
+        self.toast.show(&finished_text(tickets.len()), true, true);
+        self.finish_undo.replace(Some((before, tickets)));
+    }
+
+    /// « Annuler » après la fin du projet. Rend `false` s'il n'y a pas de
+    /// fin à défaire.
+    pub(super) fn undo_finish(&self) -> bool {
+        let Some((end, tickets)) = self.finish_undo.take() else {
+            return false;
+        };
+        let mut info = self.info.borrow().clone();
+        info.ended = end;
+        self.fill(&info);
+        self.enqueue(Job::Reopen { end, tickets });
+        true
+    }
+
+    /// Relit les tickets du projet : la fin du projet en a archivé, ou son
+    /// annulation les a ressortis.
+    pub(super) async fn refresh_board(&self, id: &str) {
+        if let Some(board) = self.board.get()
+            && board.project().as_deref() == Some(id)
+        {
+            board.refresh().await;
         }
     }
 
@@ -117,6 +229,26 @@ mod tests {
 
     fn day(month: u32, day: u32) -> NaiveDate {
         NaiveDate::from_ymd_opt(2026, month, day).unwrap()
+    }
+
+    #[test]
+    fn an_end_today_or_before_finishes_a_project_still_going() {
+        let today = day(12, 15);
+        assert!(finishes(None, today, today));
+        assert!(finishes(None, day(12, 1), today));
+        // Une fin à venir ne termine rien, même à la place d'une autre.
+        assert!(!finishes(None, day(12, 16), today));
+        assert!(finishes(Some(day(12, 31)), day(12, 10), today));
+        // Un projet déjà terminé change de date sans question.
+        assert!(!finishes(Some(day(12, 1)), day(12, 10), today));
+        assert!(!finishes(Some(today), day(12, 10), today));
+    }
+
+    #[test]
+    fn the_toast_tells_how_many_tickets_were_archived() {
+        assert_eq!(finished_text(0), "Projet terminé");
+        assert_eq!(finished_text(1), "Projet terminé, un ticket archivé");
+        assert_eq!(finished_text(8), "Projet terminé, 8 tickets archivés");
     }
 
     #[test]

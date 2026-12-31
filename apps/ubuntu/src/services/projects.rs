@@ -664,6 +664,67 @@ impl Projects {
         true
     }
 
+    /// Termine un projet : pose sa date de fin et, si `archive`, archive
+    /// d'un coup ses tickets à faire et en cours. Rend les tickets archivés,
+    /// de quoi le défaire. `None` : rien n'a changé.
+    pub async fn finish(
+        &self,
+        id: &str,
+        end: chrono::NaiveDate,
+        archive: bool,
+    ) -> Option<Vec<String>> {
+        let project = id.to_owned();
+        let answer = self
+            .session()
+            .call(move |client| {
+                let id = project.clone();
+                let request = api::ProjectFinish {
+                    end_date: end,
+                    archive_open_tickets: archive,
+                };
+                async move { client.finish_project(&id, request).await }
+            })
+            .await;
+        let finished = heard(answer)?;
+        self.set_end(id, Some(end));
+        Some(finished.archived_ticket_ids)
+    }
+
+    /// Défait la fin d'un projet : remet sa date de fin d'avant, et sort
+    /// `tickets` des archives.
+    pub async fn reopen(
+        &self,
+        id: &str,
+        end: Option<chrono::NaiveDate>,
+        tickets: Vec<String>,
+    ) -> bool {
+        let project = id.to_owned();
+        let answer = self
+            .session()
+            .call(move |client| {
+                let id = project.clone();
+                let request = api::ProjectReopen {
+                    end_date: end,
+                    ticket_ids: tickets.clone(),
+                };
+                async move { client.reopen_project(&id, request).await }
+            })
+            .await;
+        if heard(answer).is_none() {
+            return false;
+        }
+        self.set_end(id, end);
+        true
+    }
+
+    /// Une date de fin fait quitter les projets en cours, ou y revenir.
+    fn set_end(&self, id: &str, end: Option<chrono::NaiveDate>) {
+        if let Some(project) = self.find(id) {
+            project.update_span(|span| span.ended = end);
+            self.settle();
+        }
+    }
+
     /// Les couleurs d'un projet, chacune avec ce que dit son infobulle : son
     /// nom, et les projets qui l'ont déjà. `except` n'est pas cité : c'est
     /// le projet dont la couleur se choisit.

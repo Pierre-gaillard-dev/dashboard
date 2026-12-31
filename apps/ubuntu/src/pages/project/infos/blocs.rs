@@ -80,6 +80,7 @@ impl InfosTab {
                 }
                 // Un carrousel ne se recrée pas : l'API n'en accepte pas encore.
                 let undo = bloc.kind != "carousel";
+                imp.finish_undo.replace(None);
                 imp.removed.replace(undo.then_some((bloc, rank)));
                 imp.toast.show("Bloc supprimé", undo, true);
             }

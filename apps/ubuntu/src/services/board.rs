@@ -391,6 +391,12 @@ impl Board {
         heard(tickets)
     }
 
+    /// Relit les tickets : ils ont changé ailleurs, quand la fin du projet
+    /// archive ceux qui restaient ouverts.
+    pub async fn refresh(&self) {
+        self.reload().await;
+    }
+
     /// Relit les tickets après une modification.
     async fn reload(&self) {
         let imp = self.imp();

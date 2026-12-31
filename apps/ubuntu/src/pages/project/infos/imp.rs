@@ -5,6 +5,7 @@ use gtk::prelude::*;
 use gtk::subclass::prelude::*;
 use gtk::{gdk, gio, glib};
 
+use super::super::finish::FinishProjectDialog;
 use crate::models::{BlocDraft, Change, Project, ProjectBloc, ProjectInfo, ProjectText};
 use crate::services::board::Board;
 use crate::services::projects::{Projects, SaveError, valid_slug, web_address};
@@ -25,6 +26,17 @@ pub(super) enum Job {
     MoveBloc {
         bloc: String,
         to: usize,
+    },
+    /// Termine le projet à `end`. `before` est sa date de fin d'avant.
+    Finish {
+        end: chrono::NaiveDate,
+        archive: bool,
+        before: Option<chrono::NaiveDate>,
+    },
+    /// Défait la fin du projet : sa date d'avant, ses tickets désarchivés.
+    Reopen {
+        end: Option<chrono::NaiveDate>,
+        tickets: Vec<String>,
     },
 }
 
@@ -181,6 +193,11 @@ pub struct InfosTab {
     pub(super) toast: ui::Toast,
     /// Le bloc supprimé qu'« Annuler » recrée, et son rang.
     pub(super) removed: RefCell<Option<(ProjectBloc, usize)>>,
+    /// La fin du projet qu'« Annuler » défait : la date de fin d'avant, et
+    /// les tickets archivés avec elle.
+    pub(super) finish_undo: RefCell<Option<(Option<chrono::NaiveDate>, Vec<String>)>>,
+    /// La fenêtre « Terminer le projet ? », tant qu'elle attend sa réponse.
+    pub(super) question: RefCell<Option<FinishProjectDialog>>,
     /// Le jour tenu pour aujourd'hui, dans un test.
     pub(super) today: Cell<Option<chrono::NaiveDate>>,
 }
@@ -256,7 +273,11 @@ impl InfosTab {
         self.toast.connect_undo(glib::clone!(
             #[weak(rename_to = imp)]
             self,
-            move || imp.restore_bloc()
+            move || {
+                if !imp.undo_finish() {
+                    imp.restore_bloc();
+                }
+            }
         ));
         // La couleur du projet change depuis le titre de la page.
         projects.connect_changed(glib::clone!(
@@ -369,6 +390,25 @@ impl InfosTab {
                     let saved = match job {
                         Job::Change(change) => projects.change(&id, change).await,
                         Job::MoveBloc { bloc, to } => projects.move_bloc(&bloc, to).await,
+                        Job::Finish {
+                            end,
+                            archive,
+                            before,
+                        } => match projects.finish(&id, end, archive).await {
+                            Some(tickets) => {
+                                imp.finished(&id, before, tickets).await;
+                                true
+                            }
+                            None => false,
+                        },
+                        Job::Reopen { end, tickets } => {
+                            let archived = !tickets.is_empty();
+                            let reopened = projects.reopen(&id, end, tickets).await;
+                            if reopened && archived {
+                                imp.refresh_board(&id).await;
+                            }
+                            reopened
+                        }
                     };
                     if !saved {
                         // Ce qui suivait partait d'un état que l'API n'a pas.
@@ -706,6 +746,8 @@ impl InfosTab {
         self.loaded.set(false);
         self.language.replace(None);
         self.removed.replace(None);
+        self.finish_undo.replace(None);
+        self.question.replace(None);
         self.toast.hide();
         self.close_page();
         self.close_panels();
@@ -1218,6 +1260,143 @@ mod tests {
                 sent(&api, "PATCH").await,
                 expected.map(|body| (path.clone(), body))
             );
+        });
+    }
+
+    /// Un serveur qui connaît aussi les tickets du projet, et sait le
+    /// terminer et le rouvrir.
+    async fn finishing_server() -> MockServer {
+        use crate::services::board::tests::{id, mount_project};
+        let api = project_server(project(FRENCH), &[("PATCH", SHEET)]).await;
+        mount_project(&api).await;
+        Mock::given(method("GET"))
+            .and(path("/v1/projects"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!([project(FRENCH)])))
+            .mount(&api)
+            .await;
+        Mock::given(method("POST"))
+            .and(path(format!("/v1/projects/{PROJECT}/finish")))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "project": project(FRENCH),
+                "archivedTicketIds": [id(1), id(2)],
+            })))
+            .mount(&api)
+            .await;
+        Mock::given(method("POST"))
+            .and(path(format!("/v1/projects/{PROJECT}/reopen")))
+            .respond_with(ResponseTemplate::new(200).set_body_json(project(FRENCH)))
+            .mount(&api)
+            .await;
+        api
+    }
+
+    #[gtk::test]
+    fn finishing_a_project_asks_about_its_open_tickets() {
+        use crate::services::board::tests::id;
+        let api = prepare(finishing_server());
+        on_gtk_loop(async {
+            crate::testing::init_widgets();
+            let session = session(api.uri(), MemoryStore::holding("renouv-1"), None);
+            session.restore().await;
+            let (projects, board) = (Projects::new(&session), Board::new(&session));
+            projects.load().await;
+            board.open(PROJECT).await;
+            let tab: super::super::InfosTab = glib::Object::new();
+            tab.imp().today.set(NaiveDate::from_ymd_opt(2026, 12, 28));
+            tab.setup(&projects, &board);
+            tab.show(&projects.find(PROJECT).expect("le projet est lu"));
+            tab.load();
+            until(async || tab.imp().description.label() == FRENCH).await;
+            let imp = tab.imp();
+            let (todo, doing) = (board.todo().n_items(), board.doing().n_items());
+            assert!(todo + doing > 0);
+            let finishes = async || {
+                let posts = sent(&api, "POST").await;
+                posts
+                    .into_iter()
+                    .filter(|(path, _)| path.ends_with("/finish") || path.ends_with("/reopen"))
+                    .collect::<Vec<_>>()
+            };
+
+            // Une fin à venir s'enregistre sans question.
+            imp.end_field.set_active(true);
+            imp.pick_day(day(12, 29));
+            until(async || sent(&api, "PATCH").await.len() == 1).await;
+            assert!(imp.question.borrow().is_none());
+
+            // Une fin passée attend la réponse : rien ne part, rien ne change.
+            imp.pick_day(day(12, 20));
+            let asked = imp
+                .question
+                .borrow()
+                .clone()
+                .expect("la question est posée");
+            assert!(asked.text().contains("encore ouvert"));
+            assert!(asked.text().contains(&format!("{todo} à faire")));
+            assert_eq!(imp.ended.label(), "29 décembre 2026");
+            assert_eq!(sent(&api, "PATCH").await.len(), 1);
+            assert!(finishes().await.is_empty());
+
+            // « Les archiver » : la date et les tickets partent d'un coup.
+            let reads = sent(&api, "GET").await.len();
+            asked.choose(true);
+            asked.confirm();
+            assert_eq!(imp.ended.label(), "20 décembre 2026");
+            until(async || imp.toast.is_shown()).await;
+            assert_eq!(imp.toast.text(), "Projet terminé, 2 tickets archivés");
+            assert!(imp.toast.offers_undo());
+            let route = |end: &str| format!("/projects/{PROJECT}/{end}");
+            assert_eq!(
+                finishes().await,
+                [(
+                    route("finish"),
+                    json!({ "endDate": "2026-12-20", "archiveOpenTickets": true })
+                )]
+            );
+            // Les tickets sont relus : certains sont passés aux archives.
+            assert!(sent(&api, "GET").await.len() > reads);
+            assert!(
+                projects
+                    .find(PROJECT)
+                    .is_some_and(|project| project.finished(day(12, 28)))
+            );
+
+            // « Annuler » remet la date d'avant et ressort ces tickets-là.
+            imp.toast.undo();
+            assert_eq!(imp.ended.label(), "29 décembre 2026");
+            until(async || finishes().await.len() == 2).await;
+            assert_eq!(
+                finishes().await[1],
+                (
+                    route("reopen"),
+                    json!({ "endDate": "2026-12-29", "ticketIds": [id(1), id(2)] })
+                )
+            );
+            until(async || {
+                projects
+                    .find(PROJECT)
+                    .is_some_and(|project| !project.finished(day(12, 28)))
+            })
+            .await;
+
+            // « Les laisser ouverts », choisi au départ. Ensuite le projet est
+            // terminé : sa date change sans question.
+            imp.pick_day(day(12, 20));
+            let asked = imp
+                .question
+                .borrow()
+                .clone()
+                .expect("la question est posée");
+            asked.confirm();
+            until(async || finishes().await.len() == 3).await;
+            assert_eq!(
+                finishes().await[2].1,
+                json!({ "endDate": "2026-12-20", "archiveOpenTickets": false })
+            );
+            imp.pick_day(day(12, 22));
+            assert!(imp.question.borrow().is_none());
+            until(async || sent(&api, "PATCH").await.len() == 2).await;
+            assert_eq!(imp.ended.label(), "22 décembre 2026");
         });
     }
 

@@ -3,6 +3,7 @@
 
 mod bloc;
 mod delete;
+mod finish;
 mod history;
 mod imp;
 mod infos;

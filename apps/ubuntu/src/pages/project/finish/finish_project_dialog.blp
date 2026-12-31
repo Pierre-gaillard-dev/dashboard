@@ -1,0 +1,149 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $OverkillFinishProjectDialog: Adw.Dialog {
+  content-width: 460;
+
+  styles [
+    "finish-project",
+  ]
+
+  child: Box {
+    orientation: vertical;
+
+    styles [
+      "finish-body",
+    ]
+
+    Box {
+      styles [
+        "finish-head",
+      ]
+
+      Box planet {
+        valign: center;
+
+        styles [
+          "planet",
+        ]
+      }
+
+      Label title {
+        xalign: 0;
+        wrap: true;
+
+        styles [
+          "finish-title",
+        ]
+      }
+    }
+
+    Label text {
+      xalign: 0;
+      wrap: true;
+    }
+
+    // Que faire des tickets encore ouverts : un seul choix à la fois.
+    Box {
+      orientation: vertical;
+
+      accessibility {
+        label: "Tickets ouverts";
+      }
+
+      styles [
+        "finish-choices",
+      ]
+
+      CheckButton keep {
+        active: true;
+
+        styles [
+          "choice",
+        ]
+
+        child: Box {
+          orientation: vertical;
+
+          Label {
+            label: "Les laisser ouverts";
+            xalign: 0;
+
+            styles [
+              "choice-title",
+            ]
+          }
+
+          Label {
+            label: "Ils quittent l'accueil avec le projet, et reviennent s'il reprend";
+            xalign: 0;
+            wrap: true;
+
+            styles [
+              "choice-hint",
+            ]
+          }
+        };
+      }
+
+      CheckButton archive {
+        group: keep;
+
+        styles [
+          "choice",
+        ]
+
+        child: Box {
+          orientation: vertical;
+
+          Label {
+            label: "Les archiver";
+            xalign: 0;
+
+            styles [
+              "choice-title",
+            ]
+          }
+
+          Label {
+            label: "Ils se retrouvent dans « Terminés et archivés »";
+            xalign: 0;
+            wrap: true;
+
+            styles [
+              "choice-hint",
+            ]
+          }
+        };
+      }
+    }
+
+    Box {
+      halign: end;
+
+      styles [
+        "finish-buttons",
+      ]
+
+      Button cancel_button {
+        label: "Annuler";
+        action-name: "finish-project.close";
+
+        styles [
+          "btn",
+          "btn-ghost",
+        ]
+      }
+
+      Button {
+        label: "Terminer le projet";
+        action-name: "finish-project.confirm";
+
+        styles [
+          "btn",
+          "btn-primary",
+        ]
+      }
+    }
+  };
+}
