@@ -8,6 +8,7 @@
  *
  * Réservé à une base locale : le script refuse tout autre hôte.
  */
+import type { ProjectColor } from '@dashboard/shared';
 import { eq, inArray } from 'drizzle-orm';
 import { createDatabase, type Database } from '../src/data/database/client.ts';
 import { listLanguages } from '../src/data/database/core/core.queries.ts';
@@ -41,6 +42,7 @@ interface SeedTicket {
 
 interface SeedProject {
   name: string;
+  color: ProjectColor;
   githubUrl?: string;
   startDate?: string;
   /** Une traduction française complète rend le projet publiable. */
@@ -68,6 +70,7 @@ const text = (title: string, content: string): ProjectBlocValues => ({
 const PROJECTS: SeedProject[] = [
   {
     name: 'Dashboard Overkill',
+    color: 'blue',
     githubUrl: 'https://github.com/Pierre-gaillard-dev/dashboard',
     startDate: '2026-11-02',
     meta: {
@@ -185,6 +188,7 @@ const PROJECTS: SeedProject[] = [
   },
   {
     name: 'Portfolio',
+    color: 'copper',
     labels: [
       ['Contenu', '#5A78C8'],
       ['Interface', '#D7775A'],
@@ -196,6 +200,7 @@ const PROJECTS: SeedProject[] = [
   },
   {
     name: 'Éditeur de diagrammes',
+    color: 'teal',
     labels: [],
     tickets: [
       { name: 'Choisir le moteur de rendu', status: 'todo' },
@@ -229,7 +234,7 @@ const seedProject = async (
   context: { languages: string[]; statusIds: Record<Category, string>; stackIds: Map<string, string> },
 ) => {
   const created = await createProject(db, {
-    values: { githubUrl: seed.githubUrl ?? null, startDate: seed.startDate ?? null },
+    values: { color: seed.color, githubUrl: seed.githubUrl ?? null, startDate: seed.startDate ?? null },
     translations: context.languages.map((languageCode) => ({
       languageCode,
       title: seed.name,

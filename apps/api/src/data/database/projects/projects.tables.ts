@@ -11,7 +11,7 @@ import {
   uuid,
   varchar,
 } from 'drizzle-orm/pg-core';
-import { PROJECT_BLOC_KINDS } from '@dashboard/shared';
+import { PROJECT_BLOC_KINDS, PROJECT_COLORS } from '@dashboard/shared';
 import { language } from '../core/core.tables.ts';
 
 /* TableGroup projects */
@@ -24,8 +24,11 @@ const timestamps = {
     .$onUpdate(() => new Date()),
 };
 
+export const projectColor = pgEnum('project_color', PROJECT_COLORS);
+
 export const project = pgTable('project', {
   id: uuid().primaryKey().defaultRandom(),
+  color: projectColor().notNull().default('blue'),
   coverUrl: varchar({ length: 2048 }),
   githubUrl: varchar({ length: 2048 }),
   prodUrl: varchar({ length: 2048 }),

@@ -44,6 +44,16 @@ enum project_bloc_kind {
   video
 }
 
+enum project_color {
+  blue
+  copper
+  teal
+  pink
+  purple
+  olive
+  grey
+}
+
 enum session_platform {
   web
   android
@@ -98,6 +108,7 @@ table language {
 
 table project {
   id uuid [pk, not null, default: `gen_random_uuid()`]
+  color project_color [not null, default: 'blue']
   cover_url varchar(2048)
   github_url varchar(2048)
   prod_url varchar(2048)

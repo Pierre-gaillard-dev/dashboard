@@ -1,0 +1,2 @@
+CREATE TYPE "public"."project_color" AS ENUM('blue', 'copper', 'teal', 'pink', 'purple', 'olive', 'grey');--> statement-breakpoint
+ALTER TABLE "project" ADD COLUMN "color" "project_color" DEFAULT 'blue' NOT NULL;

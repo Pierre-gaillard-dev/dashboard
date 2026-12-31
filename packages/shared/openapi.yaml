@@ -323,6 +323,8 @@ components:
         id:
           type: string
           format: uuid
+        color:
+          $ref: "#/components/schemas/ProjectColor"
         coverUrl:
           type:
             - string
@@ -379,6 +381,7 @@ components:
           example: 2026-12-15T10:00:00.000Z
       required:
         - id
+        - color
         - coverUrl
         - githubUrl
         - prodUrl
@@ -391,6 +394,16 @@ components:
         - translations
         - createdAt
         - updatedAt
+    ProjectColor:
+      type: string
+      enum:
+        - blue
+        - copper
+        - teal
+        - pink
+        - purple
+        - olive
+        - grey
     ProjectTranslation:
       type: object
       properties:
@@ -436,6 +449,8 @@ components:
           minLength: 1
           maxLength: 200
           example: Dashboard Overkill
+        color:
+          $ref: "#/components/schemas/ProjectColor"
         coverUrl:
           type:
             - string
@@ -553,6 +568,8 @@ components:
     ProjectUpdate:
       type: object
       properties:
+        color:
+          $ref: "#/components/schemas/ProjectColor"
         coverUrl:
           type:
             - string

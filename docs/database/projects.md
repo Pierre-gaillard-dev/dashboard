@@ -6,7 +6,7 @@ Ce domaine gère les projets (utilisés par le Kanban et le portfolio) et leur c
 
 | Table             | Rôle                                                                          |
 | ----------------- | ----------------------------------------------------------------------------- |
-| `project`         | Un projet : URLs, visibilité, ordre, dates                                    |
+| `project`         | Un projet : couleur, URLs, visibilité, ordre, dates                           |
 | `tx_project`      | Traductions : `slug`, `title`, `meta_title`, `meta_description`               |
 | `project_bloc`    | Bloc de contenu (`text`, `carousel`, `demo`, `video`), ordonné par `position` |
 | `tx_project_bloc` | Traductions d'un bloc : `title`, `content`                                    |
@@ -20,6 +20,12 @@ Ce domaine gère les projets (utilisés par le Kanban et le portfolio) et leur c
 - On saisit un **nom**, qui remplit `title` (et le `slug` généré) des traductions **`fr` et `en`**.
 - `project` n'a donc pas de nom propre : le nom affiché est le `title` dans la langue courante, ou en `fr` par défaut.
 - La traduction dans la **langue par défaut** (`fr`) ne peut pas être supprimée ; les autres oui.
+
+### Couleur
+
+- `color` : un nom parmi sept (`blue`, `copper`, `teal`, `pink`, `purple`, `olive`, `grey`), enum `project_color`. La liste est celle du contrat (`PROJECT_COLORS`).
+- C'est un nom, pas un code couleur : chaque client dessine la palette de ce nom, dans ses thèmes.
+- Elle se choisit à la création (`blue` par défaut) et se change ensuite. Deux projets peuvent avoir la même.
 
 ### Publication
 

@@ -40,9 +40,17 @@ export const ProjectTranslationSchema = z
   })
   .openapi('ProjectTranslation');
 
+/**
+ * Couleurs d'un projet, dans l'ordre où elles sont proposées. Chaque nom désigne une palette
+ * (planète, fond d'image) que les clients dessinent.
+ */
+export const PROJECT_COLORS = ['blue', 'copper', 'teal', 'pink', 'purple', 'olive', 'grey'] as const;
+export const ProjectColorSchema = z.enum(PROJECT_COLORS).openapi('ProjectColor');
+
 export const ProjectSchema = z
   .object({
     id: UuidSchema,
+    color: ProjectColorSchema,
     coverUrl: UrlSchema.nullable(),
     githubUrl: UrlSchema.nullable(),
     prodUrl: UrlSchema.nullable(),
@@ -60,11 +68,12 @@ export const ProjectSchema = z
 
 /**
  * Création : le nom saisi remplit le titre (et le slug généré) de chaque langue disponible.
- * Le projet est créé privé (isPublic = false).
+ * Le projet est créé privé (isPublic = false). Sans couleur, il est bleu.
  */
 export const ProjectCreateSchema = z
   .object({
     name: z.string().trim().min(1).max(200).openapi({ example: 'Dashboard Overkill' }),
+    color: ProjectColorSchema.optional(),
     coverUrl: UrlSchema.nullable().optional(),
     githubUrl: UrlSchema.nullable().optional(),
     prodUrl: UrlSchema.nullable().optional(),
@@ -81,6 +90,7 @@ export const ProjectCreateSchema = z
  */
 export const ProjectUpdateSchema = z
   .object({
+    color: ProjectColorSchema,
     coverUrl: UrlSchema.nullable(),
     githubUrl: UrlSchema.nullable(),
     prodUrl: UrlSchema.nullable(),
@@ -181,6 +191,7 @@ export type ProjectDetail = z.infer<typeof ProjectDetailSchema>;
 export type Move = z.infer<typeof MoveSchema>;
 
 export type ProjectTranslation = z.infer<typeof ProjectTranslationSchema>;
+export type ProjectColor = z.infer<typeof ProjectColorSchema>;
 export type Project = z.infer<typeof ProjectSchema>;
 export type ProjectCreate = z.infer<typeof ProjectCreateSchema>;
 export type ProjectUpdate = z.infer<typeof ProjectUpdateSchema>;

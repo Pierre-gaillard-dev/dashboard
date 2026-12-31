@@ -84,6 +84,25 @@ describe('projects', () => {
     expect(second.body.translations[0]?.slug).toBe('dashboard-overkill-2');
   });
 
+  it('couleur : bleue par défaut, choisie à la création, modifiable, parmi sept', async () => {
+    const plain = await request<Project>('POST', '/v1/projects', { name: 'Sans couleur' });
+    expect(plain.body.color).toBe('blue');
+
+    const olive = await request<Project>('POST', '/v1/projects', { name: 'Olive', color: 'olive' });
+    expect(olive.body.color).toBe('olive');
+
+    const updated = await request<Project>('PATCH', `/v1/projects/${olive.body.id}`, { color: 'grey' });
+    expect(updated.body.color).toBe('grey');
+    // Un autre champ modifié ne la change pas.
+    const dated = await request<Project>('PATCH', `/v1/projects/${olive.body.id}`, {
+      startDate: '2026-12-01',
+    });
+    expect(dated.body.color).toBe('grey');
+
+    expect((await request('POST', '/v1/projects', { name: 'Ambre', color: 'amber' })).status).toBe(400);
+    expect((await request('PATCH', `/v1/projects/${olive.body.id}`, { color: '#5A78C8' })).status).toBe(400);
+  });
+
   it('associe des stacks existantes et refuse les inconnues', async () => {
     const stack = await request<Stack>('POST', '/v1/stacks', {
       title: 'Hono',

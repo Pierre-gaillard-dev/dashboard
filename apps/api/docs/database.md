@@ -6,7 +6,7 @@
 
 - Le schéma Drizzle **fait foi** ([ADR 0002](decisions/0002-drizzle.md)) : `src/data/database/<domaine>/<domaine>.tables.ts` (`core`, `projects`, `tickets`, `diagrams`), agrégés par `src/data/database/schema.ts`.
 - Côté TypeScript les colonnes sont en camelCase ; `casing: 'snake_case'` (client et drizzle-kit) les convertit en snake_case en base.
-- Les enums partagés avec le contrat (`STATUS_CATEGORIES`, `TICKET_PRIORITIES`, `DIAGRAM_TYPES`, `DIAGRAM_SOURCES`) sont importés de `@dashboard/shared` : une seule liste de valeurs.
+- Les enums partagés avec le contrat (`PROJECT_COLORS`, `STATUS_CATEGORIES`, `TICKET_PRIORITIES`, `DIAGRAM_TYPES`, `DIAGRAM_SOURCES`) sont importés de `@dashboard/shared` : une seule liste de valeurs.
 
 ## Migrations
 

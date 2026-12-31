@@ -3,6 +3,7 @@ import type { ProjectBlocRecord, ProjectRecord } from '../../data/database/proje
 
 export const toProjectDto = (p: ProjectRecord): Project => ({
   id: p.id,
+  color: p.color,
   coverUrl: p.coverUrl,
   githubUrl: p.githubUrl,
   prodUrl: p.prodUrl,
