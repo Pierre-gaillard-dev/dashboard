@@ -531,6 +531,7 @@ mod tests {
             assert_eq!(
                 imp.shortcut_labels(),
                 [
+                    "Nouveau ticket",
                     "Replier la barre latérale",
                     "Ouvrir les paramètres",
                     "Afficher les raccourcis",

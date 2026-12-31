@@ -231,6 +231,7 @@ impl Window {
             }
         ));
         obj.add_action(&open_ticket);
+        self.add_key_shortcuts();
         self.show(&Route::DEFAULT);
     }
 
@@ -260,6 +261,57 @@ impl Window {
         ));
         self.obj().add_action(&open);
         open
+    }
+
+    /// Les raccourcis d'une seule touche. Ils sont lus après le widget qui a
+    /// le focus : une lettre tapée dans un champ reste dans le champ.
+    fn add_key_shortcuts(&self) {
+        let keys = gtk::EventControllerKey::new();
+        keys.connect_key_pressed(glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
+            #[upgrade_or]
+            glib::Propagation::Proceed,
+            move |_, key, _, modifiers| {
+                let held = gdk::ModifierType::CONTROL_MASK
+                    | gdk::ModifierType::ALT_MASK
+                    | gdk::ModifierType::SUPER_MASK;
+                if modifiers.intersects(held) || !imp.takes_key_shortcuts() {
+                    return glib::Propagation::Proceed;
+                }
+                match key {
+                    // « N » : un ticket, là où « + Ticket » en crée un.
+                    gdk::Key::n | gdk::Key::N => {
+                        match imp.new_ticket.get().filter(|action| action.is_enabled()) {
+                            Some(new_ticket) => {
+                                new_ticket.activate(None);
+                                glib::Propagation::Stop
+                            }
+                            None => glib::Propagation::Proceed,
+                        }
+                    }
+                    _ => glib::Propagation::Proceed,
+                }
+            }
+        ));
+        self.obj().add_controller(keys);
+    }
+
+    /// Faux tant qu'une fenêtre ou un menu est ouvert par-dessus la page :
+    /// une touche ne doit rien lancer derrière.
+    fn takes_key_shortcuts(&self) -> bool {
+        let obj = self.obj();
+        if obj.visible_dialog().is_some() || !self.onboarding.done() {
+            return false;
+        }
+        let mut focused = gtk::prelude::RootExt::focus(&*obj);
+        while let Some(widget) = focused {
+            if widget.is::<gtk::Popover>() {
+                return false;
+            }
+            focused = widget.parent();
+        }
+        true
     }
 
     /// L'état du serveur s'écrit sous le nom du compte. Pendant une coupure,
