@@ -12,7 +12,7 @@ use super::timeline::Timeline;
 use crate::dates;
 use crate::models::Project;
 use crate::pages::attempt::{attempt, refuse};
-use crate::services::board::Board;
+use crate::services::board::{Board, LoadState};
 use crate::services::projects::Projects;
 use crate::ui;
 
@@ -141,14 +141,25 @@ impl ProjectPage {
             .link()
             .connect_called(move || toast.dismiss_refusal());
 
+        // « Terminés 7 » : le nombre attend que les tickets soient lus.
         board.connect_changed(glib::clone!(
             #[weak(rename_to = imp)]
             self,
-            move |board| {
-                imp.done_count
-                    .set_label(&board.done().n_items().to_string());
-            }
+            move |board| imp.count_done(board)
         ));
+        board.connect_state_notify(glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
+            move |board| imp.count_done(board)
+        ));
+    }
+
+    fn count_done(&self, board: &Board) {
+        let count = match board.state() {
+            LoadState::Ready => board.done().n_items().to_string(),
+            _ => String::new(),
+        };
+        self.done_count.set_label(&count);
     }
 
     /* ───────────── Nom modifié sur place ───────────── */
@@ -542,8 +553,11 @@ mod tests {
         let board = Board::new(&session);
         let page = super::super::ProjectPage::new(&projects, &board);
         let project = projects.find(PROJECT).expect("le projet est dans la liste");
+        page.imp().count_done(&board);
+        assert!(page.imp().done_count.label().is_empty());
         page.open(&project);
         until(async || board.project().as_deref() == Some(PROJECT)).await;
+        // « Terminés » attend la lecture pour dire son nombre.
         until(async || !page.imp().done_count.label().is_empty()).await;
         (page, projects)
     }

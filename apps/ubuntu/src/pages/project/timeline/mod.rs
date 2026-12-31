@@ -1,6 +1,7 @@
 //! La frise des terminés : le travail fini d'un projet, dans le temps
 //! ([projets-et-tickets.md](../../../../docs/projets-et-tickets.md)).
 
+mod contours;
 mod imp;
 mod plan;
 mod row;

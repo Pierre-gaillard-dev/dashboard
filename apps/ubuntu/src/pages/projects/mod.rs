@@ -1,6 +1,7 @@
 //! La page des projets : une carte par projet en cours, la frise de tous les
 //! projets, et la fenêtre des projets terminés.
 
+mod contours;
 mod finished;
 mod imp;
 mod new;

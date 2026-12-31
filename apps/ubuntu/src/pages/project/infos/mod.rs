@@ -3,6 +3,7 @@
 //! section par section.
 
 mod blocs;
+mod contours;
 mod features;
 mod imp;
 mod links;

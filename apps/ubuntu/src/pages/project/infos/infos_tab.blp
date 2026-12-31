@@ -9,15 +9,7 @@ template $OverkillInfosTab: Box {
       StackPage {
         name: "loading";
 
-        child: Box {
-          halign: center;
-          valign: center;
-          accessible-role: presentation;
-
-          styles [
-            "spinner",
-          ]
-        };
+        child: $OverkillSkeleton contours {};
       }
 
       // Jamais lue, et le serveur ne répond pas.

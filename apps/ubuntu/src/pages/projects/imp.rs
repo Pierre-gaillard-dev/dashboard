@@ -54,6 +54,8 @@ pub struct ProjectsPage {
     #[template_child]
     eclipse: TemplateChild<ui::Eclipse>,
     #[template_child]
+    contours: TemplateChild<ui::Skeleton>,
+    #[template_child]
     list: TemplateChild<gtk::Overlay>,
     #[template_child]
     pub(super) grid: TemplateChild<gtk::FlowBox>,
@@ -78,6 +80,7 @@ impl ObjectSubclass for ProjectsPage {
     fn class_init(klass: &mut Self::Class) {
         ui::Rail::ensure_type();
         ui::Eclipse::ensure_type();
+        ui::Skeleton::ensure_type();
         klass.bind_template();
         klass.set_css_name("projects-page");
         klass.install_property_action("projects.view", "view");
@@ -157,6 +160,7 @@ impl ProjectsPage {
             self,
             move || imp.restore_deleted()
         ));
+        self.contours.fill(&super::contours::contours());
         projects
             .link()
             .bind_property("retrying", &*self.eclipse, "retrying")
@@ -187,7 +191,7 @@ impl ProjectsPage {
             _ if empty => "loading",
             _ => "list",
         };
-        self.stack.set_visible_child_name(page);
+        ui::skeleton::show(&self.stack, page);
 
         // « Terminés 5 » ne s'affiche pas sans projet terminé ni supprimé, le
         // choix de l'affichage pas sans projet.

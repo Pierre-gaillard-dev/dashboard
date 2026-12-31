@@ -1,0 +1,60 @@
+/* Les contours d'une page pendant sa première lecture. Les formes prennent
+   la couleur du texte : `neutral-soft`. Elles attendent 200 ms (`.shown`),
+   puis pulsent lentement. */
+skeleton {
+  opacity: 0;
+  color: var(--neutral-soft);
+}
+
+skeleton.shown {
+  opacity: 1;
+  animation: skeleton-pulse 1800ms ease-in-out infinite;
+}
+
+@keyframes skeleton-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+/* Une carte de verre dont le contenu n'est pas encore lu : son image. */
+skeleton .cover {
+  background-color: var(--neutral-soft);
+}
+
+skeleton separator {
+  min-height: 1px;
+  background-color: var(--line);
+}
+
+/* L'arrivée du contenu lu : un fondu et 4 px de montée. Deux animations
+   identiques, alternées, pour repartir à chaque arrivée. */
+@keyframes arrive-a {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@keyframes arrive-b {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+.arrive-a {
+  animation: arrive-a var(--duration-float) ease-out;
+}
+
+.arrive-b {
+  animation: arrive-b var(--duration-float) ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  skeleton.shown,
+  .arrive-a,
+  .arrive-b {
+    animation: none;
+  }
+}

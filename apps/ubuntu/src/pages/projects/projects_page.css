@@ -306,3 +306,8 @@ projects-page project-track .planet.finished {
     transform: none;
   }
 }
+
+/* Les contours d'une carte pendant la première lecture. */
+projects-page skeleton .card-body {
+  padding: 20px 18px;
+}

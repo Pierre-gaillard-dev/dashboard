@@ -9,12 +9,18 @@ use super::plan::{self, Period};
 use super::row::TimelineRow;
 use crate::dates;
 use crate::models::{Ticket, TicketData};
-use crate::services::board::Board;
-use crate::ui::Rail;
+use crate::services::board::{Board, LoadState};
+use crate::ui::{self, Rail};
 
 #[derive(Default, gtk::CompositeTemplate)]
 #[template(resource = "/dev/overkill/Dashboard/ui/timeline.ui")]
 pub struct Timeline {
+    #[template_child]
+    views: TemplateChild<gtk::Stack>,
+    #[template_child]
+    contours: TemplateChild<ui::Skeleton>,
+    #[template_child]
+    eclipse: TemplateChild<ui::Eclipse>,
     #[template_child]
     frame: TemplateChild<gtk::Overlay>,
     #[template_child]
@@ -48,6 +54,8 @@ impl ObjectSubclass for Timeline {
 
     fn class_init(klass: &mut Self::Class) {
         Rail::ensure_type();
+        ui::Eclipse::ensure_type();
+        ui::Skeleton::ensure_type();
         klass.bind_template();
         klass.set_css_name("timeline");
         klass.install_action("timeline.earlier", None, |timeline, _, _| {
@@ -98,7 +106,32 @@ impl Timeline {
             self,
             move |_| imp.render()
         ));
+        self.contours.fill(&super::contours::contours());
+        board
+            .link()
+            .bind_property("retrying", &*self.eclipse, "retrying")
+            .sync_create()
+            .build();
+        board.connect_state_notify(glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
+            move |_| imp.show_state()
+        ));
+        self.show_state();
         self.render();
+    }
+
+    /// Choisit entre les contours, l'éclipse et la frise.
+    fn show_state(&self) {
+        let Some(board) = self.board.get() else {
+            return;
+        };
+        let page = match board.state() {
+            LoadState::Idle | LoadState::Loading => "loading",
+            LoadState::Failed => "failed",
+            LoadState::Ready => "frise",
+        };
+        ui::skeleton::show(&self.views, page);
     }
 
     pub(super) fn reset(&self) {
@@ -279,8 +312,11 @@ mod tests {
             let imp = timeline.imp();
             imp.today.set(NaiveDate::from_ymd_opt(2026, 12, 28));
             timeline.setup(&board);
-            assert!(imp.empty.is_visible());
+            // Rien n'est lu : les contours tiennent la place de la frise.
+            assert_eq!(imp.views.visible_child_name().as_deref(), Some("loading"));
+            assert!(imp.contours.first_child().is_some());
             board.open(PROJECT).await;
+            assert_eq!(imp.views.visible_child_name().as_deref(), Some("frise"));
 
             // Du plus ancien au plus récent, sans ce qui reste à faire.
             assert_eq!(shown(imp), [id(2), id(1)]);

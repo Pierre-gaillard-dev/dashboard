@@ -1,6 +1,7 @@
 //! L'onglet Tickets d'un projet : la liste des tickets ouverts et le détail
 //! du ticket sélectionné ([projets-et-tickets.md](../../../../docs/projets-et-tickets.md)).
 
+mod contours;
 mod imp;
 
 use gtk::glib;

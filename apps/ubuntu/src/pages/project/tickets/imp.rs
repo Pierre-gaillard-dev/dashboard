@@ -154,6 +154,8 @@ pub struct TicketsTab {
     frame: TemplateChild<gtk::Overlay>,
     #[template_child]
     eclipse: TemplateChild<ui::Eclipse>,
+    #[template_child]
+    contours: TemplateChild<ui::Skeleton>,
     toast: ui::Toast,
 
     board: OnceCell<Board>,
@@ -189,6 +191,7 @@ impl ObjectSubclass for TicketsTab {
     fn class_init(klass: &mut Self::Class) {
         Split::ensure_type();
         ui::Eclipse::ensure_type();
+        ui::Skeleton::ensure_type();
         klass.bind_template();
         klass.set_css_name("tickets-tab");
     }
@@ -287,6 +290,7 @@ impl TicketsTab {
         ));
         let toast = self.toast.clone();
         board.link().connect_called(move || toast.dismiss_refusal());
+        self.contours.fill(&super::contours::contours());
         board
             .link()
             .bind_property("retrying", &*self.eclipse, "retrying")
@@ -323,7 +327,7 @@ impl TicketsTab {
             LoadState::Failed => "failed",
             LoadState::Ready => "board",
         };
-        self.stack.set_visible_child_name(page);
+        ui::skeleton::show(&self.stack, page);
         // La lecture est finie : le ticket attendu est montré, ou n'est plus
         // ouvert.
         if matches!(self.board().state(), LoadState::Ready | LoadState::Failed) {
@@ -2221,6 +2225,37 @@ mod tests {
                 .map(|request| request.url.path().to_owned())
                 .collect();
             assert_eq!(deleted, [format!("/v1/tickets/{}", id(5))]);
+        });
+    }
+
+    #[gtk::test]
+    fn the_first_reading_shows_contours_then_the_tickets_arrive() {
+        let api = prepare(async {
+            let api = server().await;
+            mount_project(&api).await;
+            api
+        });
+        on_gtk_loop(async {
+            crate::testing::init_widgets();
+            let session = session(api.uri(), MemoryStore::holding("renouv-1"), None);
+            session.restore().await;
+            let board = Board::new(&session);
+            let tab: super::super::TicketsTab = glib::Object::new();
+            tab.setup(&board);
+            let imp = tab.imp();
+            assert_eq!(imp.stack.visible_child_name().as_deref(), Some("loading"));
+            assert!(imp.contours.first_child().is_some());
+
+            board.open(PROJECT).await;
+            assert_eq!(imp.stack.visible_child_name().as_deref(), Some("board"));
+            let arrived = imp.stack.visible_child().expect("le tableau est montré");
+            assert!(arrived.has_css_class("arrive-a") || arrived.has_css_class("arrive-b"));
+
+            // Relus, les tickets restent en place : rien n'arrive de nouveau.
+            let classes = arrived.css_classes();
+            board.reread().await;
+            assert_eq!(imp.stack.visible_child_name().as_deref(), Some("board"));
+            assert_eq!(arrived.css_classes(), classes);
         });
     }
 

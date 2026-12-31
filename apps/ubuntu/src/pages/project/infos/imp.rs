@@ -69,6 +69,8 @@ pub struct InfosTab {
     #[template_child]
     eclipse: TemplateChild<ui::Eclipse>,
     #[template_child]
+    contours: TemplateChild<ui::Skeleton>,
+    #[template_child]
     cover: TemplateChild<gtk::Overlay>,
     #[template_child]
     cover_picture: TemplateChild<gtk::Picture>,
@@ -236,6 +238,7 @@ impl ObjectSubclass for InfosTab {
     fn class_init(klass: &mut Self::Class) {
         ui::Month::ensure_type();
         ui::Eclipse::ensure_type();
+        ui::Skeleton::ensure_type();
         klass.bind_template();
         klass.set_css_name("infos-tab");
     }
@@ -301,6 +304,7 @@ impl InfosTab {
         projects
             .link()
             .connect_called(move || toast.dismiss_refusal());
+        self.contours.fill(&super::contours::contours());
         projects
             .link()
             .bind_property("retrying", &*self.eclipse, "retrying")
@@ -848,7 +852,7 @@ impl InfosTab {
                     Some(info) => {
                         imp.fill(&info);
                         imp.read.set(true);
-                        imp.views.set_visible_child_name("sheet");
+                        ui::skeleton::show(&imp.views, "sheet");
                     }
                     None => {
                         imp.loaded.set(false);
@@ -856,7 +860,7 @@ impl InfosTab {
                             // La fiche affichée reste : le lien dit la coupure.
                             projects.link().reading_failed();
                         } else {
-                            imp.views.set_visible_child_name("failed");
+                            ui::skeleton::show(&imp.views, "failed");
                         }
                     }
                 }

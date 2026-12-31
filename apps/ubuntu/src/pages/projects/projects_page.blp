@@ -91,15 +91,7 @@ template $OverkillProjectsPage: Box {
     StackPage {
       name: "loading";
 
-      child: Box {
-        halign: center;
-        valign: center;
-        accessible-role: presentation;
-
-        styles [
-          "spinner",
-        ]
-      };
+      child: $OverkillSkeleton contours {};
     }
 
     // Jamais lus, et le serveur ne répond pas.
