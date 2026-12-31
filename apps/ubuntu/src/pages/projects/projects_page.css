@@ -1,4 +1,4 @@
-/* Liste des projets : deux cartes par ligne. Première version, à comparer
+/* Liste des projets : deux cartes par ligne
    ([projets-et-tickets.md](../../../docs/projets-et-tickets.md)). */
 /* La zone défilante déborde de la page, pour ne pas couper l'ombre des cartes. */
 projects-page scrolledwindow {
@@ -15,54 +15,101 @@ projects-page flowboxchild {
   background: none;
 }
 
-projects-page button.project-card {
-  padding: 0;
-  font-weight: 400;
+projects-page .project-card {
   transition: transform var(--duration-hover) ease-out;
 }
 
-projects-page button.project-card:hover {
+projects-page .project-card:hover {
   transform: translateY(-2px);
 }
 
+/* Le haut de la carte ouvre le projet : l'image ou la planète, puis le nom
+   et les compteurs. */
+projects-page button.project-open {
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  font-weight: 400;
+}
+
 projects-page .project-cover {
-  min-height: 190px;
-  border-radius: var(--radius-inner) var(--radius-inner) 0 0;
+  min-height: 104px;
 }
 
 projects-page .project-cover .planet {
-  min-width: 190px;
-  min-height: 190px;
-  margin: 34px 36px 0 0;
+  min-width: 128px;
+  min-height: 128px;
+  margin: 22px 28px 0 0;
 }
 
-projects-page .project-foot {
-  padding: 14px 18px var(--space-16);
+projects-page .project-head {
+  padding: 14px 18px var(--space-8);
   border-spacing: var(--space-12);
 }
 
-projects-page .project-foot .project-name {
+projects-page .project-head .project-name {
   font-family: var(--font-display);
   font-size: 16px;
   font-weight: 700;
 }
 
-projects-page .project-foot .counts {
+projects-page .project-head .counts {
   font-size: 13px;
   color: var(--fg-muted);
 }
 
-projects-page .project-foot image {
+/* Les tickets en cours : deux au plus, puis ce qui reste à en dire. */
+projects-page .project-doing {
+  min-height: 72px;
+  padding: 0 18px var(--space-12);
+}
+
+projects-page button.doing-ticket {
+  min-height: 32px;
+  margin: 0 calc(-1 * var(--space-8));
+  padding: 0 var(--space-8);
+  border: none;
+  border-radius: var(--radius-label);
+  background: none;
+  box-shadow: none;
+  font-weight: 400;
+}
+
+projects-page button.doing-ticket:hover {
+  background-color: var(--accent-hover-bg);
+}
+
+projects-page button.doing-ticket > box {
+  border-spacing: var(--space-10);
+}
+
+/* Un ticket sans feature garde un point, sans couleur. */
+projects-page button.doing-ticket .pip {
+  min-width: 8px;
+  min-height: 8px;
+  border-radius: 50%;
+  background-color: var(--control-border);
+}
+
+projects-page button.doing-ticket .subs,
+projects-page .project-doing .more {
+  font-size: 12px;
   color: var(--fg-muted);
-  -gtk-icon-size: var(--icon-ui);
+}
+
+projects-page .project-doing .nothing {
+  min-height: 32px;
+  color: var(--fg-muted);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  projects-page button.project-card {
+  projects-page .project-card {
     transition: none;
   }
 
-  projects-page button.project-card:hover {
+  projects-page .project-card:hover {
     transform: none;
   }
 }

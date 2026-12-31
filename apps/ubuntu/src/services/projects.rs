@@ -28,11 +28,14 @@ fn name(translations: &[api::ProjectTranslation]) -> String {
         .unwrap_or_default()
 }
 
-/// « 6 à faire · 2 en cours », comme sur la carte d'un projet.
+/// « 6 à faire · 2 en cours », comme sur la carte d'un projet. Un compteur
+/// à zéro ne s'écrit pas.
 fn counts(todo: usize, doing: usize) -> String {
-    match doing {
-        0 => format!("{todo} à faire"),
-        doing => format!("{todo} à faire · {doing} en cours"),
+    match (todo, doing) {
+        (0, 0) => "Aucun ticket".to_owned(),
+        (todo, 0) => format!("{todo} à faire"),
+        (0, doing) => format!("{doing} en cours"),
+        (todo, doing) => format!("{todo} à faire · {doing} en cours"),
     }
 }
 
@@ -281,6 +284,11 @@ impl Projects {
                 let shown = self.find(&id).unwrap_or_else(|| Project::new(&id, "", ""));
                 shown.set_name(name);
                 shown.set_color(color_at(rank));
+                let cover = project.cover_url.as_ref().map(url::Url::to_string);
+                // La carte recharge l'image à chaque changement d'adresse.
+                if shown.cover() != cover.clone().unwrap_or_default() {
+                    shown.set_cover(cover.unwrap_or_default());
+                }
                 shown
             })
             .collect();
@@ -296,10 +304,12 @@ impl Projects {
         }
         self.set_state(LoadState::Ready);
 
-        self.load_counts(&fresh).await;
+        self.load_summaries(&fresh).await;
     }
 
-    async fn load_counts(&self, projects: &[Project]) {
+    /// Le résumé des tickets de chaque projet : ses compteurs et ses tickets
+    /// en cours, avec la couleur de leur feature.
+    async fn load_summaries(&self, projects: &[Project]) {
         let session = self.session();
         let statuses = session
             .call(|client| async move { client.list_statuses().await })
@@ -315,9 +325,19 @@ impl Projects {
                     async move { client.list_tickets(&id, None).await }
                 })
                 .await;
-            if let Some(tickets) = heard(tickets) {
-                let arranged = arrange(&tickets, &statuses, &[]);
-                project.set_counts(counts(arranged.todo.len(), arranged.doing.len()));
+            let id = project.id();
+            let labels = session
+                .call(move |client| {
+                    let id = id.clone();
+                    async move { client.list_labels(&id).await }
+                })
+                .await;
+            if let (Some(tickets), Some(labels)) = (heard(tickets), heard(labels)) {
+                let arranged = arrange(&tickets, &statuses, &labels);
+                project.summarize(
+                    &counts(arranged.todo.len(), arranged.doing.len()),
+                    arranged.doing,
+                );
             }
         }
     }
@@ -710,8 +730,10 @@ mod tests {
     }
 
     #[test]
-    fn counts_skip_an_empty_in_progress_section() {
+    fn counts_skip_what_is_empty() {
         assert_eq!(counts(6, 2), "6 à faire · 2 en cours");
         assert_eq!(counts(2, 0), "2 à faire");
+        assert_eq!(counts(0, 1), "1 en cours");
+        assert_eq!(counts(0, 0), "Aucun ticket");
     }
 }

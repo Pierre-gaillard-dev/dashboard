@@ -4,6 +4,8 @@ use gtk::glib;
 use gtk::prelude::*;
 use gtk::subclass::prelude::*;
 
+use super::TicketData;
+
 mod imp {
     use super::*;
 
@@ -21,6 +23,11 @@ mod imp {
         /// Résumé de ses tickets ouverts : « 6 à faire · 2 en cours ».
         #[property(get, set)]
         counts: RefCell<String>,
+        /// L'adresse de son image principale. Vide : il n'en a pas.
+        #[property(get, set)]
+        cover: RefCell<String>,
+        /// Ses tickets en cours, dans l'ordre de l'onglet Tickets.
+        pub(super) doing: RefCell<Vec<TicketData>>,
     }
 
     #[glib::object_subclass]
@@ -44,6 +51,18 @@ impl Project {
             .property("name", name)
             .property("color", color)
             .build()
+    }
+
+    /// Ses tickets en cours : la carte du projet montre les premiers.
+    pub fn doing(&self) -> Vec<TicketData> {
+        self.imp().doing.borrow().clone()
+    }
+
+    /// Pose le résumé de ses tickets. Les tickets en cours passent avant
+    /// le texte : c'est `counts` qui prévient la carte, à chaque fois.
+    pub fn summarize(&self, counts: &str, doing: Vec<TicketData>) {
+        self.imp().doing.replace(doing);
+        self.set_counts(counts);
     }
 }
 

@@ -1077,7 +1077,7 @@ pub mod tests {
 
     pub const PROJECT: &str = "78844650-e452-4b06-8d9b-e66828be14aa";
     pub const TODO: &str = "00000000-0000-4000-8000-000000000001";
-    const DOING: &str = "00000000-0000-4000-8000-000000000002";
+    pub const DOING: &str = "00000000-0000-4000-8000-000000000002";
     pub const DONE: &str = "00000000-0000-4000-8000-000000000003";
     pub const KANBAN: &str = "00000000-0000-4000-8000-0000000000a1";
     pub const SERVER: &str = "00000000-0000-4000-8000-0000000000a2";

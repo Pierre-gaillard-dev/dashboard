@@ -1,12 +1,17 @@
-use std::cell::OnceCell;
+use std::cell::{OnceCell, RefCell};
+use std::collections::HashMap;
 
-use gtk::glib;
 use gtk::prelude::*;
 use gtk::subclass::prelude::*;
+use gtk::{gdk, glib};
 
-use crate::models::Project;
+use crate::models::{Project, TicketData};
 use crate::services::board::LoadState;
 use crate::services::projects::Projects;
+use crate::ui;
+
+/// Le nombre de tickets en cours qu'une carte montre.
+const SHOWN: usize = 2;
 
 #[derive(Default, gtk::CompositeTemplate)]
 #[template(resource = "/dev/overkill/Dashboard/ui/projects_page.ui")]
@@ -18,9 +23,12 @@ pub struct ProjectsPage {
     #[template_child]
     retry: TemplateChild<gtk::Button>,
     #[template_child]
-    grid: TemplateChild<gtk::FlowBox>,
+    pub(super) grid: TemplateChild<gtk::FlowBox>,
 
     projects: OnceCell<Projects>,
+    /// Les images déjà téléchargées, par adresse : une carte refaite ne
+    /// retélécharge pas la sienne.
+    covers: RefCell<HashMap<String, gdk::Texture>>,
 }
 
 #[glib::object_subclass]
@@ -49,12 +57,20 @@ impl ProjectsPage {
             .set(projects.clone())
             .expect("la page n'est configurée qu'une fois");
 
-        self.grid.bind_model(Some(projects.list()), |object| {
-            let project = object
-                .downcast_ref::<Project>()
-                .expect("la liste ne contient que des projets");
-            card(project).upcast()
-        });
+        self.grid.bind_model(
+            Some(projects.list()),
+            glib::clone!(
+                #[weak(rename_to = imp)]
+                self,
+                #[upgrade_or_panic]
+                move |object| {
+                    let project = object
+                        .downcast_ref::<Project>()
+                        .expect("la liste ne contient que des projets");
+                    imp.card(project).upcast()
+                }
+            ),
+        );
 
         let refresh = glib::clone!(
             #[weak(rename_to = imp)]
@@ -98,82 +114,489 @@ impl ProjectsPage {
     }
 }
 
-/// La carte d'un projet : sa planète, son nom et le résumé de ses tickets.
-fn card(project: &Project) -> gtk::FlowBoxChild {
-    let planet = gtk::Box::builder()
-        .halign(gtk::Align::End)
-        .valign(gtk::Align::Start)
-        .build();
-    planet.add_css_class("planet");
-    let cover = gtk::Overlay::builder()
-        .child(&gtk::Box::default())
-        .overflow(gtk::Overflow::Hidden)
-        .vexpand(true)
-        .build();
-    cover.add_overlay(&planet);
-    cover.add_css_class("project-cover");
-    // La couleur suit le rang du projet : elle peut changer après un déplacement.
-    let paint = glib::clone!(
-        #[weak]
-        cover,
-        #[weak]
-        planet,
-        move |project: &Project| {
-            for color in ["blue", "copper", "teal"] {
-                cover.remove_css_class(&format!("cover-{color}"));
-                planet.remove_css_class(&format!("planet-{color}"));
-            }
-            cover.add_css_class(&format!("cover-{}", project.color()));
-            planet.add_css_class(&format!("planet-{}", project.color()));
-        }
-    );
-    paint(project);
-    project.connect_color_notify(paint);
+/// « 2/3 » : les sous-tickets terminés d'un ticket. Vide s'il n'en a pas.
+fn progress(ticket: &TicketData) -> String {
+    match ticket.subs.len() {
+        0 => String::new(),
+        all => format!("{}/{all}", ticket.subs_done()),
+    }
+}
 
+/// Ce qu'une carte dit sous ses tickets en cours.
+fn remainder(doing: usize) -> Option<String> {
+    match doing {
+        0 => Some("Rien en cours".to_owned()),
+        doing if doing > SHOWN => Some(format!("et {} de plus en cours", doing - SHOWN)),
+        _ => None,
+    }
+}
+
+/// Un ticket en cours sur la carte : la couleur de sa feature, son titre et
+/// l'avancement de ses sous-tickets. Un clic l'ouvre dans son projet.
+fn ticket_row(project: &Project, ticket: &TicketData) -> gtk::Button {
+    let content = gtk::Box::default();
+    match &ticket.feature {
+        Some(feature) => content.append(&ui::dot(&feature.color, 8)),
+        None => {
+            let pip = gtk::Box::builder().valign(gtk::Align::Center).build();
+            pip.add_css_class("pip");
+            content.append(&pip);
+        }
+    }
     let name = gtk::Label::builder()
+        .label(&ticket.name)
         .xalign(0.0)
+        .hexpand(true)
         .ellipsize(gtk::pango::EllipsizeMode::End)
         .build();
-    name.add_css_class("project-name");
-    project
-        .bind_property("name", &name, "label")
-        .sync_create()
-        .build();
-    let counts = gtk::Label::builder().xalign(0.0).build();
-    counts.add_css_class("counts");
-    project
-        .bind_property("counts", &counts, "label")
-        .sync_create()
-        .build();
-
-    let titles = gtk::Box::builder()
-        .orientation(gtk::Orientation::Vertical)
-        .hexpand(true)
-        .build();
-    titles.append(&name);
-    titles.append(&counts);
-    let foot = gtk::Box::default();
-    foot.add_css_class("project-foot");
-    foot.append(&titles);
-    foot.append(&gtk::Image::from_icon_name("ph-caret-right-symbolic"));
-
-    let content = gtk::Box::builder()
-        .orientation(gtk::Orientation::Vertical)
-        .build();
-    content.append(&cover);
-    content.append(&foot);
-
-    let button = gtk::Button::builder()
+    content.append(&name);
+    let progress = progress(ticket);
+    if !progress.is_empty() {
+        let subs = gtk::Label::new(Some(&progress));
+        subs.add_css_class("subs");
+        content.append(&subs);
+    }
+    let row = gtk::Button::builder()
         .child(&content)
-        .overflow(gtk::Overflow::Hidden)
-        .action_name("win.navigate")
-        .action_target(&format!("project/{}", project.id()).to_variant())
+        .tooltip_text("Ouvrir le ticket")
+        .action_name("win.open-ticket")
+        .action_target(&format!("{}/{}", project.id(), ticket.id).to_variant())
         .build();
-    button.add_css_class("glass-card");
-    button.add_css_class("project-card");
+    row.add_css_class("doing-ticket");
+    row
+}
 
-    gtk::FlowBoxChild::builder()
-        .child(&button)
-        .focusable(false)
-        .build()
+/// Les deux premiers tickets en cours d'un projet, puis ce qui reste à en
+/// dire. Tant que ses tickets ne sont pas lus, rien.
+fn fill_doing(container: &gtk::Box, project: &Project) {
+    while let Some(child) = container.first_child() {
+        container.remove(&child);
+    }
+    if project.counts().is_empty() {
+        return;
+    }
+    let doing = project.doing();
+    for ticket in doing.iter().take(SHOWN) {
+        container.append(&ticket_row(project, ticket));
+    }
+    if let Some(text) = remainder(doing.len()) {
+        let label = gtk::Label::builder().label(&text).xalign(0.0).build();
+        label.add_css_class(if doing.is_empty() { "nothing" } else { "more" });
+        container.append(&label);
+    }
+}
+
+impl ProjectsPage {
+    /// La carte d'un projet : sa planète ou son image, son nom, ses
+    /// compteurs et ses tickets en cours.
+    fn card(&self, project: &Project) -> gtk::FlowBoxChild {
+        let planet = gtk::Box::builder()
+            .halign(gtk::Align::End)
+            .valign(gtk::Align::Start)
+            .build();
+        planet.add_css_class("planet");
+        let picture = gtk::Picture::builder()
+            .content_fit(gtk::ContentFit::Cover)
+            .can_shrink(true)
+            .visible(false)
+            .accessible_role(gtk::AccessibleRole::Presentation)
+            .build();
+        let cover = gtk::Overlay::builder()
+            .child(&gtk::Box::default())
+            .overflow(gtk::Overflow::Hidden)
+            .build();
+        cover.add_overlay(&planet);
+        cover.add_overlay(&picture);
+        cover.add_css_class("project-cover");
+        // La couleur suit le rang du projet : elle change après un déplacement.
+        let paint = glib::clone!(
+            #[weak]
+            cover,
+            #[weak]
+            planet,
+            move |project: &Project| {
+                for color in ["blue", "copper", "teal"] {
+                    cover.remove_css_class(&format!("cover-{color}"));
+                    planet.remove_css_class(&format!("planet-{color}"));
+                }
+                cover.add_css_class(&format!("cover-{}", project.color()));
+                planet.add_css_class(&format!("planet-{}", project.color()));
+            }
+        );
+        paint(project);
+        let painted = project.connect_color_notify(paint);
+
+        // L'image principale remplace la planète une fois lue.
+        let show_cover = glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
+            #[weak]
+            picture,
+            #[weak]
+            planet,
+            move |project: &Project| imp.show_cover(&project.cover(), &picture, &planet)
+        );
+        show_cover(project);
+        let covered = project.connect_cover_notify(show_cover);
+
+        let name = gtk::Label::builder()
+            .xalign(0.0)
+            .hexpand(true)
+            .ellipsize(gtk::pango::EllipsizeMode::End)
+            .build();
+        name.add_css_class("project-name");
+        project
+            .bind_property("name", &name, "label")
+            .sync_create()
+            .build();
+        let counts = gtk::Label::new(None);
+        counts.add_css_class("counts");
+        project
+            .bind_property("counts", &counts, "label")
+            .sync_create()
+            .build();
+        let head = gtk::Box::default();
+        head.add_css_class("project-head");
+        head.append(&name);
+        head.append(&counts);
+
+        let top = gtk::Box::builder()
+            .orientation(gtk::Orientation::Vertical)
+            .build();
+        top.append(&cover);
+        top.append(&head);
+        let route = format!("project/{}", project.id()).to_variant();
+        let open = gtk::Button::builder()
+            .child(&top)
+            .action_name("win.navigate")
+            .action_target(&route)
+            .build();
+        open.add_css_class("project-open");
+
+        let doing = gtk::Box::builder()
+            .orientation(gtk::Orientation::Vertical)
+            .vexpand(true)
+            .build();
+        doing.add_css_class("project-doing");
+        fill_doing(&doing, project);
+        let summarized = project.connect_counts_notify(glib::clone!(
+            #[weak]
+            doing,
+            move |project| fill_doing(&doing, project)
+        ));
+
+        let card = gtk::Box::builder()
+            .orientation(gtk::Orientation::Vertical)
+            .overflow(gtk::Overflow::Hidden)
+            .build();
+        card.add_css_class("glass-card");
+        card.add_css_class("project-card");
+        card.append(&open);
+        card.append(&doing);
+        // Un clic ailleurs que sur un ticket ouvre le projet.
+        let click = gtk::GestureClick::new();
+        click.connect_released(glib::clone!(
+            #[weak]
+            card,
+            move |_, _, x, y| {
+                let mut under = card.pick(x, y, gtk::PickFlags::DEFAULT);
+                while let Some(current) = under.filter(|current| *current != card) {
+                    if current.is::<gtk::Button>() {
+                        return;
+                    }
+                    under = current.parent();
+                }
+                card.activate_action("win.navigate", Some(&route)).ok();
+            }
+        ));
+        card.add_controller(click);
+
+        let child = gtk::FlowBoxChild::builder()
+            .child(&card)
+            .focusable(false)
+            .build();
+        // La carte partie, le projet ne la prévient plus.
+        let handlers = RefCell::new(Some([painted, covered, summarized]));
+        child.connect_destroy(glib::clone!(
+            #[weak]
+            project,
+            move |_| {
+                for handler in handlers.take().into_iter().flatten() {
+                    project.disconnect(handler);
+                }
+            }
+        ));
+        child
+    }
+
+    /// Montre l'image à cette adresse, ou la planète tant qu'elle n'est pas
+    /// lue, si elle est illisible ou s'il n'y en a pas.
+    fn show_cover(&self, address: &str, picture: &gtk::Picture, planet: &gtk::Box) {
+        // L'adresse attendue : une autre a pu être choisie pendant la lecture.
+        picture.set_widget_name(address);
+        let show = |texture: Option<&gdk::Texture>| {
+            picture.set_paintable(texture);
+            picture.set_visible(texture.is_some());
+            planet.set_visible(texture.is_none());
+        };
+        let known = self.covers.borrow().get(address).cloned();
+        show(known.as_ref());
+        let Some(projects) = self.projects.get().cloned() else {
+            return;
+        };
+        if address.is_empty() || known.is_some() {
+            return;
+        }
+        let address = address.to_owned();
+        glib::spawn_future_local(glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
+            #[weak]
+            picture,
+            #[weak]
+            planet,
+            async move {
+                let bytes = projects.picture(&address).await;
+                let Some(texture) = bytes.and_then(|bytes| gdk::Texture::from_bytes(&bytes).ok())
+                else {
+                    return;
+                };
+                imp.covers
+                    .borrow_mut()
+                    .insert(address.clone(), texture.clone());
+                if picture.widget_name() == address {
+                    picture.set_paintable(Some(&texture));
+                    picture.set_visible(true);
+                    planet.set_visible(false);
+                }
+            }
+        ));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use serde_json::{Value, json};
+    use wiremock::matchers::{method, path};
+    use wiremock::{Mock, MockServer, ResponseTemplate};
+
+    use super::*;
+    use crate::services::board::tests::{
+        DOING, KANBAN, PROJECT, TODO, id, labels, statuses, ticket,
+    };
+    use crate::services::session::tests::{MemoryStore, on_gtk_loop, prepare, server, session};
+
+    const PORTFOLIO: &str = "00000000-0000-4000-8000-0000000000d1";
+    const EDITOR: &str = "00000000-0000-4000-8000-0000000000d2";
+
+    fn project(id: &str, name: &str, position: u32) -> Value {
+        json!({
+            "id": id,
+            "coverUrl": null,
+            "githubUrl": null,
+            "prodUrl": null,
+            "isPublic": false,
+            "isFeatured": false,
+            "position": position,
+            "startDate": null,
+            "endDate": null,
+            "stackIds": [],
+            "translations": [
+                { "languageCode": "fr", "slug": "page", "title": name, "metaTitle": null, "metaDescription": null },
+            ],
+            "createdAt": "2026-01-01T00:00:00.000Z",
+            "updatedAt": "2026-01-01T00:00:00.000Z",
+        })
+    }
+
+    /// Trois projets : le premier a trois tickets en cours et un à faire, le
+    /// deuxième un seul à faire, le dernier aucun.
+    async fn projects_server() -> MockServer {
+        let api = server().await;
+        let overkill = json!([
+            ticket(
+                1,
+                "Brancher la palette",
+                DOING,
+                0,
+                json!({ "labelIds": [KANBAN] })
+            ),
+            ticket(
+                2,
+                "Poser les commandes",
+                TODO,
+                0,
+                json!({ "parentId": id(1) })
+            ),
+            ticket(
+                3,
+                "Lire les raccourcis",
+                crate::services::board::tests::DONE,
+                1,
+                json!({ "parentId": id(1) })
+            ),
+            ticket(4, "Routes des diagrammes", DOING, 1, json!({})),
+            ticket(5, "Fenêtre d'un bloc", DOING, 2, json!({})),
+            ticket(6, "Pièces jointes", TODO, 0, json!({})),
+        ]);
+        for (route, body) in [
+            ("/v1/statuses".to_owned(), statuses()),
+            (
+                "/v1/projects".to_owned(),
+                json!([
+                    project(PORTFOLIO, "Portfolio", 1),
+                    project(PROJECT, "Overkill", 0),
+                    project(EDITOR, "Éditeur", 2),
+                ]),
+            ),
+            (format!("/v1/projects/{PROJECT}/labels"), labels()),
+            (format!("/v1/projects/{PROJECT}/tickets"), overkill),
+            (format!("/v1/projects/{PORTFOLIO}/labels"), json!([])),
+            (
+                format!("/v1/projects/{PORTFOLIO}/tickets"),
+                json!([ticket(7, "Image des projets", TODO, 0, json!({}))]),
+            ),
+            (format!("/v1/projects/{EDITOR}/labels"), json!([])),
+            (format!("/v1/projects/{EDITOR}/tickets"), json!([])),
+        ] {
+            Mock::given(method("GET"))
+                .and(path(route))
+                .respond_with(ResponseTemplate::new(200).set_body_json(body))
+                .mount(&api)
+                .await;
+        }
+        api
+    }
+
+    async fn until(done: impl Fn() -> bool) {
+        for _ in 0..200 {
+            if done() {
+                return;
+            }
+            glib::timeout_future(Duration::from_millis(10)).await;
+        }
+        panic!("l'attente a expiré");
+    }
+
+    /// La liste, ses projets et leurs tickets lus.
+    async fn page(api: &MockServer) -> (super::super::ProjectsPage, Projects) {
+        crate::testing::init_widgets();
+        let session = session(api.uri(), MemoryStore::holding("renouv-1"), None);
+        session.restore().await;
+        let projects = Projects::new(&session);
+        let page = super::super::ProjectsPage::new(&projects);
+        projects.load().await;
+        (page, projects)
+    }
+
+    /// Les textes d'un widget et de ce qu'il contient, dans l'ordre.
+    fn texts(widget: &impl IsA<gtk::Widget>) -> Vec<String> {
+        let mut found = Vec::new();
+        let mut child = widget.as_ref().first_child();
+        while let Some(current) = child {
+            match current.downcast_ref::<gtk::Label>() {
+                Some(label) => found.push(label.label().to_string()),
+                None => found.extend(texts(&current)),
+            }
+            child = current.next_sibling();
+        }
+        found
+    }
+
+    fn card(page: &super::super::ProjectsPage, rank: i32) -> Vec<String> {
+        let card = page
+            .imp()
+            .grid
+            .child_at_index(rank)
+            .expect("une carte à ce rang");
+        texts(&card)
+    }
+
+    #[test]
+    fn a_card_says_what_its_two_tickets_leave_out() {
+        assert_eq!(remainder(0).as_deref(), Some("Rien en cours"));
+        assert_eq!(remainder(1), None);
+        assert_eq!(remainder(2), None);
+        assert_eq!(remainder(5).as_deref(), Some("et 3 de plus en cours"));
+    }
+
+    #[gtk::test]
+    fn a_card_sums_up_the_tickets_of_its_project() {
+        let api = prepare(projects_server());
+        on_gtk_loop(async {
+            let (page, _) = page(&api).await;
+            assert_eq!(
+                page.imp().stack.visible_child_name().as_deref(),
+                Some("list")
+            );
+            // Dans l'ordre de l'API : les deux premiers tickets en cours,
+            // l'avancement des sous-tickets, puis ce qui reste.
+            assert_eq!(
+                card(&page, 0),
+                [
+                    "Overkill",
+                    "1 à faire · 3 en cours",
+                    "Brancher la palette",
+                    "1/2",
+                    "Routes des diagrammes",
+                    "et 1 de plus en cours"
+                ]
+            );
+            assert_eq!(card(&page, 1), ["Portfolio", "1 à faire", "Rien en cours"]);
+            assert_eq!(card(&page, 2), ["Éditeur", "Aucun ticket", "Rien en cours"]);
+        });
+    }
+
+    /// Le premier widget de ce type sous un autre.
+    fn inside<T: IsA<gtk::Widget>>(widget: &impl IsA<gtk::Widget>) -> Option<T> {
+        let mut child = widget.as_ref().first_child();
+        while let Some(current) = child {
+            if let Some(found) = current.downcast_ref::<T>() {
+                return Some(found.clone());
+            }
+            if let Some(found) = inside::<T>(&current) {
+                return Some(found);
+            }
+            child = current.next_sibling();
+        }
+        None
+    }
+
+    #[gtk::test]
+    fn the_main_image_of_a_project_replaces_its_planet() {
+        use base64::Engine;
+        // Un PNG d'un pixel.
+        const PIXEL: &str = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+        let api = prepare(async {
+            let api = projects_server().await;
+            let pixel = base64::engine::general_purpose::STANDARD
+                .decode(PIXEL)
+                .expect("l'image du test est lisible");
+            Mock::given(method("GET"))
+                .and(path("/cover.png"))
+                .respond_with(ResponseTemplate::new(200).set_body_bytes(pixel))
+                .mount(&api)
+                .await;
+            api
+        });
+        on_gtk_loop(async {
+            let (page, projects) = page(&api).await;
+            let card = page.imp().grid.child_at_index(0).expect("une carte");
+            let picture = inside::<gtk::Picture>(&card).expect("la place de l'image");
+            assert!(!picture.is_visible());
+
+            let project = projects.find(PROJECT).expect("le projet lu");
+            project.set_cover(format!("{}/cover.png", api.uri()));
+            until(|| picture.paintable().is_some()).await;
+            assert!(picture.is_visible());
+
+            // L'image retirée ou illisible, la planète revient.
+            project.set_cover(format!("{}/absente.png", api.uri()));
+            assert!(!picture.is_visible());
+            project.set_cover("");
+            assert!(!picture.is_visible());
+        });
+    }
 }
