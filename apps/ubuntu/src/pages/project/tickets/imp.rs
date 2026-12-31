@@ -162,6 +162,9 @@ pub struct TicketsTab {
     /// Le ticket à montrer dès que ceux du projet sont lus : il a été
     /// choisi ailleurs, sur la carte de son projet.
     wanted: RefCell<Option<String>>,
+    /// Le ticket à ouvrir à la place de celui qui est en train d'être
+    /// supprimé.
+    successor: RefCell<Option<String>>,
     /// Le ticket que le détail affichait au dernier rafraîchissement : une
     /// modification en cours ne survit pas à un changement de ticket.
     shown: RefCell<Option<String>>,
@@ -291,6 +294,7 @@ impl TicketsTab {
     pub(super) fn reset(&self) {
         self.selected.replace(None);
         self.wanted.replace(None);
+        self.successor.replace(None);
         self.shown.replace(None);
         self.shown_parent.replace(None);
         self.dragged.replace(None);
@@ -492,17 +496,33 @@ impl TicketsTab {
         dialog.present(Some(&*self.obj()));
     }
 
+    /// Supprime un ticket. S'il était ouvert dans le détail, le suivant de
+    /// la liste prend sa place, ou le précédent s'il était le dernier.
     fn delete(&self, id: String) {
         let board = self.board().clone();
+        self.successor.replace(self.next_after(&id));
         glib::spawn_future_local(glib::clone!(
             #[weak(rename_to = imp)]
             self,
             async move {
-                if board.delete(&id).await {
+                let deleted = board.delete(&id).await;
+                imp.successor.replace(None);
+                if deleted {
                     imp.show_toast("Ticket supprimé", false, true);
                 }
             }
         ));
+    }
+
+    /// Le ticket de premier niveau qui suit `id` dans la liste, ou celui qui
+    /// le précède. `None` pour un sous-ticket : son parent prend sa place.
+    fn next_after(&self, id: &str) -> Option<String> {
+        let cards: Vec<String> = self.open_tickets().map(|ticket| ticket.id).collect();
+        let rank = cards.iter().position(|card| card == id)?;
+        cards
+            .get(rank + 1)
+            .or_else(|| rank.checked_sub(1).and_then(|before| cards.get(before)))
+            .cloned()
     }
 
     /* ───────────── Modification sur place ───────────── */
@@ -1387,8 +1407,9 @@ impl TicketsTab {
     }
 
     /// Met à jour les compteurs, la sélection et le détail. Si le ticket
-    /// sélectionné n'est plus ouvert, son parent prend sa place, sinon le
-    /// premier de la liste.
+    /// sélectionné n'est plus ouvert, son parent prend sa place, sinon celui
+    /// qui le suivait s'il vient d'être supprimé, sinon le premier de la
+    /// liste.
     fn refresh(&self) {
         let board = self.board();
         self.doing_count
@@ -1401,9 +1422,11 @@ impl TicketsTab {
             self.selected.replace(Some(wanted));
         }
         let parent = self.shown_parent.borrow().clone();
+        let successor = self.successor.borrow().clone();
         let ticket = self
             .selected_ticket()
             .or_else(|| parent.and_then(|parent| self.find_open(&parent)))
+            .or_else(|| successor.and_then(|next| self.find_open(&next)))
             .or_else(|| self.open_tickets().next());
         self.selected
             .replace(ticket.as_ref().map(|ticket| ticket.id.clone()));
@@ -1582,12 +1605,12 @@ fn mark_hovered(target: &gtk::DropTarget, widget: &impl IsA<gtk::Widget>) {
 mod tests {
     use std::time::Duration;
 
-    use serde_json::json;
+    use serde_json::{Value, json};
     use wiremock::matchers::{body_json, method, path};
     use wiremock::{Mock, MockServer, ResponseTemplate};
 
     use super::*;
-    use crate::services::board::tests::{PROJECT, id, mount_project, ticket};
+    use crate::services::board::tests::{PROJECT, id, mount_project, ticket, tickets};
     use crate::services::session::tests::{MemoryStore, on_gtk_loop, prepare, server, session};
 
     const TODO: &str = "00000000-0000-4000-8000-000000000001";
@@ -2173,6 +2196,58 @@ mod tests {
             delete_warning(3),
             "Ses 3 sous-tickets partent avec lui. C'est définitif."
         );
+    }
+
+    #[gtk::test]
+    fn the_next_ticket_opens_after_a_deletion() {
+        // Les tickets sont lus une fois entiers, puis sans « Pièces jointes ».
+        let api = prepare(async {
+            let api = server().await;
+            let left: Vec<Value> = tickets()
+                .as_array()
+                .expect("une liste de tickets")
+                .iter()
+                .filter(|ticket| ticket["id"] != json!(id(1)))
+                .cloned()
+                .collect();
+            let route = format!("/v1/projects/{PROJECT}/tickets");
+            Mock::given(method("GET"))
+                .and(path(route.clone()))
+                .respond_with(ResponseTemplate::new(200).set_body_json(tickets()))
+                .up_to_n_times(1)
+                .mount(&api)
+                .await;
+            Mock::given(method("GET"))
+                .and(path(route))
+                .respond_with(ResponseTemplate::new(200).set_body_json(left))
+                .mount(&api)
+                .await;
+            mount_project(&api).await;
+            Mock::given(method("DELETE"))
+                .and(wiremock::matchers::path_regex("^/v1/tickets/[^/]+$"))
+                .respond_with(ResponseTemplate::new(204))
+                .mount(&api)
+                .await;
+            api
+        });
+        on_gtk_loop(async {
+            let tab = tab(&api).await;
+            let imp = tab.imp();
+            // En cours d'abord, puis à faire : le suivant, sinon le précédent.
+            assert_eq!(imp.next_after(&id(5)), Some(id(1)));
+            assert_eq!(imp.next_after(&id(1)), Some(id(2)));
+            assert_eq!(imp.next_after(&id(2)), Some(id(1)));
+            // Un sous-ticket laisse la place à son parent.
+            assert_eq!(imp.next_after(&id(4)), None);
+
+            imp.select(Some(id(1)));
+            assert_eq!(imp.detail_title.label(), "Pièces jointes");
+            act(&tab, "tickets.delete", Some(&id(1)));
+            until(async || imp.toast.is_visible()).await;
+            // Pas le premier de la liste, « Palette Ctrl K » : le suivant.
+            assert_eq!(imp.detail_title.label(), "Version 1.0");
+            assert!(imp.successor.borrow().is_none());
+        });
     }
 
     #[gtk::test]
