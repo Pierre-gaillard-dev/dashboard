@@ -200,6 +200,16 @@ impl WidgetImpl for TicketsTab {}
 impl BinImpl for TicketsTab {}
 
 /// La section désignée par la cible d'une action : `doing` ou `todo`.
+/// Ce que la fenêtre de suppression dit d'un ticket qui a `subs`
+/// sous-tickets, à tous les niveaux.
+fn delete_warning(subs: usize) -> String {
+    match subs {
+        0 => "C'est définitif.".to_owned(),
+        1 => "Son sous-ticket part avec lui. C'est définitif.".to_owned(),
+        subs => format!("Ses {subs} sous-tickets partent avec lui. C'est définitif."),
+    }
+}
+
 fn section_named(name: &str) -> Category {
     match name {
         "doing" => Category::InProgress,
@@ -469,28 +479,14 @@ impl TicketsTab {
         let Some(ticket) = self.selected_ticket() else {
             return;
         };
-        let body = match ticket.descendants() {
-            0 => format!("« {} » sera supprimé définitivement.", ticket.name),
-            1 => format!(
-                "« {} » sera supprimé définitivement, avec son sous-ticket.",
-                ticket.name
-            ),
-            subs => format!(
-                "« {} » sera supprimé définitivement, avec ses {subs} sous-tickets.",
-                ticket.name
-            ),
-        };
-        let dialog = adw::AlertDialog::new(Some("Supprimer ce ticket ?"), Some(&body));
-        dialog.add_responses(&[("cancel", "Annuler"), ("delete", "Supprimer")]);
-        dialog.set_response_appearance("delete", adw::ResponseAppearance::Destructive);
-        dialog.set_default_response(Some("cancel"));
-        dialog.set_close_response("cancel");
-        dialog.connect_response(
-            Some("delete"),
+        let dialog = ui::dialog::confirm(
+            &format!("Supprimer « {} » ?", ticket.name),
+            &delete_warning(ticket.descendants()),
+            "Supprimer",
             glib::clone!(
                 #[weak(rename_to = imp)]
                 self,
-                move |_, _| imp.delete(ticket.id.clone())
+                move || imp.delete(ticket.id.clone())
             ),
         );
         dialog.present(Some(&*self.obj()));
@@ -2164,6 +2160,19 @@ mod tests {
                 .collect();
             assert_eq!(deleted, [format!("/v1/tickets/{}", id(5))]);
         });
+    }
+
+    #[test]
+    fn the_warning_counts_the_sub_tickets_that_leave() {
+        assert_eq!(delete_warning(0), "C'est définitif.");
+        assert_eq!(
+            delete_warning(1),
+            "Son sous-ticket part avec lui. C'est définitif."
+        );
+        assert_eq!(
+            delete_warning(3),
+            "Ses 3 sous-tickets partent avec lui. C'est définitif."
+        );
     }
 
     #[gtk::test]
