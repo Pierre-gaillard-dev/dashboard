@@ -196,9 +196,50 @@ pub(super) fn finished(projects: &[Known], today: NaiveDate) -> Vec<(i32, Vec<Fi
     years
 }
 
+/// Le bouton de la page Projets qui ouvre les projets passés : son icône,
+/// son libellé et son nombre. Il compte les terminés ; sans projet terminé,
+/// les supprimés. `None` : pas de bouton.
+pub fn past_button(finished: usize, deleted: usize) -> Option<(&'static str, &'static str, usize)> {
+    match (finished, deleted) {
+        (0, 0) => None,
+        (0, deleted) => Some(("ph-trash-symbolic", "Supprimés", deleted)),
+        (finished, _) => Some(("ph-check-circle-symbolic", "Terminés", finished)),
+    }
+}
+
+/// Le titre de la fenêtre des projets passés, d'après ce qu'elle montre.
+pub fn past_title(finished: usize, deleted: usize) -> &'static str {
+    match (finished, deleted) {
+        (_, 0) => "Projets terminés",
+        (0, _) => "Projets supprimés",
+        _ => "Projets terminés et supprimés",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_past_button_counts_finished_projects_or_else_deleted_ones() {
+        assert_eq!(past_button(0, 0), None);
+        assert_eq!(
+            past_button(5, 0),
+            Some(("ph-check-circle-symbolic", "Terminés", 5))
+        );
+        assert_eq!(
+            past_button(5, 2),
+            Some(("ph-check-circle-symbolic", "Terminés", 5))
+        );
+        assert_eq!(
+            past_button(0, 2),
+            Some(("ph-trash-symbolic", "Supprimés", 2))
+        );
+        assert_eq!(past_title(5, 0), "Projets terminés");
+        assert_eq!(past_title(5, 1), "Projets terminés et supprimés");
+        assert_eq!(past_title(0, 1), "Projets supprimés");
+        assert_eq!(past_title(0, 0), "Projets terminés");
+    }
 
     fn day(year: i32, month: u32, day: u32) -> NaiveDate {
         NaiveDate::from_ymd_opt(year, month, day).unwrap()

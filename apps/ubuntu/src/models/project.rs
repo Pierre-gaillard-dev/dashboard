@@ -251,6 +251,16 @@ impl BlocDraft {
     }
 }
 
+/// Un projet supprimé, encore récupérable.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DeletedProject {
+    pub id: String,
+    pub name: String,
+    pub color: String,
+    /// Le jour où il sera effacé pour de bon.
+    pub erased: NaiveDate,
+}
+
 /// Ce qu'il faut pour créer un projet. Seul le nom est obligatoire : le
 /// reste de la fiche se complète ensuite.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

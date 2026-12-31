@@ -6,7 +6,7 @@ use gtk::subclass::prelude::*;
 use gtk::{gdk, gio, glib};
 
 use super::finished::FinishedDialog;
-use super::plan::Known;
+use super::plan::{self, Known};
 use crate::dates;
 use crate::models::{Project, TicketData};
 use crate::services::board::LoadState;
@@ -30,6 +30,10 @@ pub struct ProjectsPage {
 
     #[template_child]
     pub(super) finished_button: TemplateChild<gtk::Button>,
+    #[template_child]
+    pub(super) finished_icon: TemplateChild<gtk::Image>,
+    #[template_child]
+    pub(super) finished_label: TemplateChild<gtk::Label>,
     #[template_child]
     pub(super) finished_count: TemplateChild<gtk::Label>,
     #[template_child]
@@ -165,8 +169,8 @@ impl ProjectsPage {
         self.retry.set_visible(can_retry);
         self.stack.set_visible_child_name(page);
 
-        // « Terminés 5 » ne s'affiche pas sans projet terminé, le choix de
-        // l'affichage pas sans projet.
+        // « Terminés 5 » ne s'affiche pas sans projet terminé ni supprimé, le
+        // choix de l'affichage pas sans projet.
         let today = dates::today();
         let finished = projects
             .list()
@@ -174,8 +178,16 @@ impl ProjectsPage {
             .flatten()
             .filter(|project| project.finished(today))
             .count();
-        self.finished_count.set_label(&finished.to_string());
-        self.finished_button.set_visible(finished > 0);
+        let deleted = projects.deleted().len();
+        let button = plan::past_button(finished, deleted);
+        if let Some((icon, label, count)) = button {
+            self.finished_icon.set_icon_name(Some(icon));
+            self.finished_label.set_label(label);
+            self.finished_count.set_label(&count.to_string());
+            self.finished_button
+                .set_tooltip_text(Some(plan::past_title(finished, deleted)));
+        }
+        self.finished_button.set_visible(button.is_some());
         self.views.set_visible(!empty);
         self.show_view();
         self.fill_timeline(today);
@@ -821,6 +833,16 @@ mod tests {
             .collect()
     }
 
+    async fn until_async(done: impl AsyncFn() -> bool) {
+        for _ in 0..200 {
+            if done().await {
+                return;
+            }
+            glib::timeout_future(Duration::from_millis(10)).await;
+        }
+        panic!("l'attente a expiré");
+    }
+
     async fn until(done: impl Fn() -> bool) {
         for _ in 0..200 {
             if done() {
@@ -1029,6 +1051,91 @@ mod tests {
                     ("Portfolio".to_owned(), "copper".to_owned()),
                     ("Éditeur".to_owned(), "teal".to_owned()),
                 ]
+            );
+        });
+    }
+
+    /// Le bouton qui porte ce texte, sous `root`.
+    fn button(root: &impl IsA<gtk::Widget>, label: &str) -> Option<gtk::Button> {
+        let mut child = root.as_ref().first_child();
+        while let Some(current) = child {
+            if let Some(button) = current.downcast_ref::<gtk::Button>()
+                && texts(button).iter().any(|text| text == label)
+            {
+                return Some(button.clone());
+            }
+            if let Some(found) = button(&current, label) {
+                return Some(found);
+            }
+            child = current.next_sibling();
+        }
+        None
+    }
+
+    async fn restores(api: &MockServer) -> Vec<String> {
+        let requests = api.received_requests().await.unwrap_or_default();
+        requests
+            .iter()
+            .filter(|request| request.method.as_str() == "POST")
+            .map(|request| request.url.path().to_owned())
+            .filter(|path| path.ends_with("/restore"))
+            .collect()
+    }
+
+    #[gtk::test]
+    fn deleted_projects_wait_in_the_window_to_be_restored() {
+        let api = prepare(async {
+            let api = history_server().await;
+            let mut gone = project(EDITOR, "Ancien essai", 4);
+            gone["color"] = json!("pink");
+            gone["deletedAt"] = json!("2026-12-28T10:00:00.000Z");
+            gone["purgeAt"] = json!("2027-01-27T10:00:00.000Z");
+            Mock::given(method("GET"))
+                .and(path("/v1/projects/deleted"))
+                .respond_with(ResponseTemplate::new(200).set_body_json(json!([gone])))
+                .mount(&api)
+                .await;
+            Mock::given(method("POST"))
+                .and(path(format!("/v1/projects/{EDITOR}/restore")))
+                .respond_with(ResponseTemplate::new(200).set_body_json(project(
+                    EDITOR,
+                    "Ancien essai",
+                    4,
+                )))
+                .mount(&api)
+                .await;
+            api
+        });
+        on_gtk_loop(async {
+            let (page, projects) = page(&api).await;
+            let imp = page.imp();
+            // Avec des projets terminés, le bouton compte toujours ceux-là.
+            assert_eq!(imp.finished_label.label(), "Terminés");
+            assert_eq!(imp.finished_count.label(), "2");
+            assert_eq!(
+                imp.finished_button.tooltip_text().as_deref(),
+                Some("Projets terminés et supprimés")
+            );
+
+            // Les supprimés ferment la fenêtre, avec leur date d'effacement.
+            let dialog = FinishedDialog::new(&projects);
+            assert_eq!(dialog.imp().title.label(), "Projets terminés et supprimés");
+            let lines = texts(&*dialog.imp().years);
+            assert_eq!(
+                lines[lines.len() - 4..],
+                [
+                    "Supprimés",
+                    "Ancien essai",
+                    "effacé le 27 janvier",
+                    "Restaurer"
+                ]
+            );
+            let restore = button(&*dialog.imp().years, "Restaurer").expect("de quoi restaurer");
+            restore.emit_clicked();
+            until_async(async || restores(&api).await.len() == 1).await;
+            assert_eq!(
+                restores(&api).await,
+                [format!("/v1/projects/{EDITOR}/restore")]
             );
         });
     }

@@ -1,6 +1,6 @@
 //! Les projets du propriétaire, lus depuis l'API.
 
-use std::cell::{Cell, OnceCell};
+use std::cell::{Cell, OnceCell, RefCell};
 use std::sync::OnceLock;
 
 use gtk::glib::subclass::Signal;
@@ -15,8 +15,8 @@ use super::session::Session;
 use crate::api;
 use crate::dates;
 use crate::models::{
-    BlocDraft, BlocText, Change, NewProject, PROJECT_COLORS, Project, ProjectBloc, ProjectInfo,
-    ProjectText, Stack, color_hint, free_color,
+    BlocDraft, BlocText, Change, DeletedProject, NewProject, PROJECT_COLORS, Project, ProjectBloc,
+    ProjectInfo, ProjectText, Stack, color_hint, free_color,
 };
 
 /// La langue dans laquelle l'app nomme un projet.
@@ -245,6 +245,8 @@ mod imp {
         pub session: OnceCell<Session>,
         pub list: OnceCell<gio::ListStore>,
         pub active: OnceCell<gio::ListStore>,
+        /// Les projets supprimés, le dernier en premier.
+        pub deleted: RefCell<Vec<DeletedProject>>,
     }
 
     #[glib::object_subclass]
@@ -311,6 +313,12 @@ impl Projects {
         })
     }
 
+    /// Les projets supprimés, encore récupérables : le dernier supprimé en
+    /// premier.
+    pub fn deleted(&self) -> Vec<DeletedProject> {
+        self.imp().deleted.borrow().clone()
+    }
+
     /// Range les projets en cours d'après les dates lues, puis prévient.
     fn settle(&self) {
         let today = dates::today();
@@ -350,6 +358,7 @@ impl Projects {
     pub fn clear(&self) {
         self.list().remove_all();
         self.active().remove_all();
+        self.imp().deleted.borrow_mut().clear();
         self.set_state(LoadState::Idle);
     }
 
@@ -370,6 +379,23 @@ impl Projects {
             self.set_state(LoadState::Failed);
             return;
         };
+        // Sans réponse, la liste des supprimés reste celle d'avant.
+        let deleted = self
+            .session()
+            .call(|client| async move { client.list_deleted_projects().await })
+            .await;
+        if let Some(deleted) = heard(deleted) {
+            let deleted = deleted
+                .iter()
+                .map(|project| DeletedProject {
+                    id: project.id.to_string(),
+                    name: name(&project.translations),
+                    color: project.color.as_str().to_owned(),
+                    erased: dates::local_day(project.purge_at),
+                })
+                .collect();
+            self.imp().deleted.replace(deleted);
+        }
         fetched.sort_by_key(|project| project.position);
         // Le nom des technologies : la fenêtre des projets terminés les cite.
         let stacks = self
@@ -739,6 +765,23 @@ impl Projects {
             list.remove(position as u32);
         }
         Ok(())
+    }
+
+    /// Remet un projet supprimé à sa place, avec ses tickets.
+    pub async fn restore(&self, id: &str) -> bool {
+        let project = id.to_owned();
+        let answer = self
+            .session()
+            .call(move |client| {
+                let id = project.clone();
+                async move { client.restore_project(&id).await }
+            })
+            .await;
+        if heard(answer).is_none() {
+            return false;
+        }
+        self.load().await;
+        true
     }
 
     /// Crée un projet, en dernière place, et relit la liste. Rend son

@@ -6,12 +6,17 @@ use gtk::glib;
 
 use super::super::plan::{self, Finished, Known};
 use crate::dates;
-use crate::models::Project;
+use crate::models::{DeletedProject, Project};
 use crate::services::projects::Projects;
+use crate::ui;
+
+const NOT_RESTORED: &str = "n'a pas pu être restauré";
 
 #[derive(Default, gtk::CompositeTemplate)]
 #[template(resource = "/dev/overkill/Dashboard/ui/finished_dialog.ui")]
 pub struct FinishedDialog {
+    #[template_child]
+    pub(in crate::pages::projects) title: TemplateChild<gtk::Label>,
     #[template_child]
     pub(in crate::pages::projects) years: TemplateChild<gtk::Box>,
 
@@ -106,7 +111,12 @@ impl FinishedDialog {
             .flatten()
             .map(|project| Known::of(&project))
             .collect();
-        for (year, lines) in plan::finished(&known, dates::today()) {
+        let finished = plan::finished(&known, dates::today());
+        let deleted = projects.deleted();
+        let title = plan::past_title(finished.len(), deleted.len());
+        self.obj().set_title(title);
+        self.title.set_label(title);
+        for (year, lines) in finished {
             let group = gtk::Box::builder()
                 .orientation(gtk::Orientation::Vertical)
                 .build();
@@ -122,6 +132,94 @@ impl FinishedDialog {
             }
             self.years.append(&group);
         }
+
+        // Les projets supprimés, encore récupérables, ferment la liste.
+        if !deleted.is_empty() {
+            let group = gtk::Box::builder()
+                .orientation(gtk::Orientation::Vertical)
+                .build();
+            group.add_css_class("year");
+            let name = gtk::Label::builder().label("Supprimés").xalign(0.0).build();
+            name.add_css_class("year-name");
+            group.append(&name);
+            for project in &deleted {
+                group.append(&self.deleted_row(project));
+            }
+            self.years.append(&group);
+        }
+    }
+
+    /// La ligne d'un projet supprimé : quand il sera effacé, et de quoi le
+    /// restaurer. Elle n'ouvre rien.
+    fn deleted_row(&self, project: &DeletedProject) -> gtk::Box {
+        let planet = gtk::Box::builder().valign(gtk::Align::Center).build();
+        planet.add_css_class("planet");
+        ui::tint(&planet, "planet", &project.color);
+        let name = gtk::Label::builder()
+            .label(&project.name)
+            .xalign(0.0)
+            .hexpand(true)
+            .ellipsize(gtk::pango::EllipsizeMode::End)
+            .build();
+        name.add_css_class("name");
+        // Dans les 30 jours, l'année ne dit rien de plus.
+        let erased = gtk::Label::new(Some(&format!(
+            "effacé le {}",
+            dates::long(project.erased, project.erased)
+        )));
+        erased.add_css_class("erased");
+        let restore = gtk::Button::builder()
+            .label("Restaurer")
+            .valign(gtk::Align::Center)
+            .build();
+        restore.add_css_class("btn");
+        restore.add_css_class("btn-ghost");
+        restore.connect_clicked(glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
+            #[weak]
+            erased,
+            #[strong(rename_to = id)]
+            project.id,
+            move |restore| {
+                restore.set_sensitive(false);
+                imp.restore(&id, restore, &erased);
+            }
+        ));
+
+        let row = gtk::Box::default();
+        row.add_css_class("deleted-row");
+        row.append(&planet);
+        row.append(&name);
+        row.append(&erased);
+        row.append(&restore);
+        row
+    }
+
+    /// Restaure un projet, puis ferme la fenêtre : il est de retour parmi
+    /// les projets. Si l'API refuse, la ligne le dit.
+    fn restore(&self, id: &str, button: &gtk::Button, status: &gtk::Label) {
+        let Some(projects) = self.projects.get().cloned() else {
+            return;
+        };
+        let id = id.to_owned();
+        glib::spawn_future_local(glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
+            #[weak]
+            button,
+            #[weak]
+            status,
+            async move {
+                if projects.restore(&id).await {
+                    imp.obj().close();
+                } else {
+                    status.set_label(NOT_RESTORED);
+                    status.add_css_class("failed");
+                    button.set_sensitive(true);
+                }
+            }
+        ));
     }
 
     /// La ligne d'un projet terminé. Un clic ouvre le projet et ferme la

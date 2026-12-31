@@ -82,3 +82,34 @@ dialog.finished .finished-row .tickets {
 dialog.finished .finished-row .period {
   min-width: 190px;
 }
+
+/* Un projet supprimé : il n'ouvre rien, il se restaure. */
+dialog.finished .deleted-row {
+  min-height: 48px;
+  padding: 0 var(--space-6) 0 var(--space-12);
+  border-spacing: 14px;
+}
+
+dialog.finished .deleted-row .planet {
+  min-width: 24px;
+  min-height: 24px;
+  opacity: 0.55;
+}
+
+dialog.finished .deleted-row .name {
+  font-weight: 500;
+}
+
+dialog.finished .deleted-row .erased {
+  font-size: 13px;
+  color: var(--fg-muted);
+}
+
+dialog.finished .deleted-row .erased.failed {
+  color: var(--danger);
+}
+
+dialog.finished .deleted-row button.btn-ghost {
+  border: 1.5px solid var(--control-border);
+  color: var(--fg);
+}
