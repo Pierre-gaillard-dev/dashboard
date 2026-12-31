@@ -1,0 +1,9 @@
+/* Fenêtre « Connexion perdue » : le verre et les marges de la fenêtre de
+   confirmation, avec « Réessayer » en accent et son icône. */
+dialog.lost button.retry box {
+  border-spacing: var(--space-8);
+}
+
+dialog.lost button.retry image {
+  -gtk-icon-size: 16px;
+}

@@ -1,4 +1,4 @@
-use std::cell::OnceCell;
+use std::cell::{OnceCell, RefCell};
 
 use adw::prelude::*;
 use adw::subclass::prelude::*;
@@ -13,9 +13,11 @@ use crate::pages::project::ProjectPage;
 use crate::pages::projects::{NewProjectDialog, ProjectsPage};
 use crate::pages::settings::SettingsPage;
 use crate::services::board::Board;
+use crate::services::link::Link;
 use crate::services::projects::Projects;
 use crate::services::session::{Session, SessionState};
 use crate::shell::header::Header;
+use crate::shell::lost;
 use crate::shell::sidebar::Sidebar;
 use crate::tokens;
 
@@ -40,6 +42,8 @@ pub struct Window {
     projects: OnceCell<Projects>,
     /// La page partagée par tous les projets.
     project_page: OnceCell<ProjectPage>,
+    /// La fenêtre « Connexion perdue », tant qu'elle est ouverte.
+    lost: RefCell<Option<adw::Dialog>>,
     new_ticket: OnceCell<gio::SimpleAction>,
 }
 
@@ -247,11 +251,42 @@ impl Window {
         ));
         self.obj().add_action(&retry);
 
+        // Une relecture échoue alors que la page a des données : la fenêtre
+        // « Connexion perdue » le dit, une fois par coupure.
+        link.connect_lost(glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
+            #[weak]
+            link,
+            move || imp.tell_lost(&link)
+        ));
         link.connect_restored(glib::clone!(
             #[weak(rename_to = imp)]
             self,
-            move || imp.reread()
+            move || {
+                // Le serveur répond : la fenêtre se ferme et tout est relu.
+                if let Some(lost) = imp.lost.take() {
+                    lost.close();
+                }
+                imp.reread();
+            }
         ));
+    }
+
+    fn tell_lost(&self, link: &Link) {
+        if self.lost.borrow().is_some() {
+            return;
+        }
+        let lost = lost::dialog(link);
+        lost.connect_closed(glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
+            move |_| {
+                imp.lost.replace(None);
+            }
+        ));
+        lost.present(Some(&*self.obj()));
+        self.lost.replace(Some(lost));
     }
 
     /// Relit les projets et le projet ouvert : le serveur répond de nouveau.
