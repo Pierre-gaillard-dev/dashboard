@@ -9,7 +9,6 @@ pub enum Route {
     /// Un projet, avec ses onglets.
     Project(String),
     Activity,
-    Settings,
 }
 
 impl Route {
@@ -20,7 +19,6 @@ impl Route {
             "home" => Self::Home,
             "projects" => Self::Projects,
             "activity" => Self::Activity,
-            "settings" => Self::Settings,
             _ => {
                 let id = path.strip_prefix("project/")?;
                 if id.is_empty() {
@@ -46,7 +44,6 @@ impl Route {
             Self::Projects => "projects",
             Self::Project(_) => "project",
             Self::Activity => "activity",
-            Self::Settings => "settings",
         }
     }
 
@@ -57,7 +54,6 @@ impl Route {
             Self::Projects => "Projets",
             Self::Project(_) => "Projet",
             Self::Activity => "Activité",
-            Self::Settings => "Paramètres",
         }
     }
 
@@ -75,12 +71,7 @@ impl Route {
 mod tests {
     use super::*;
 
-    const FIXED: [Route; 4] = [
-        Route::Home,
-        Route::Projects,
-        Route::Activity,
-        Route::Settings,
-    ];
+    const FIXED: [Route; 3] = [Route::Home, Route::Projects, Route::Activity];
 
     #[test]
     fn fixed_routes_round_trip() {
@@ -113,6 +104,6 @@ mod tests {
             Route::Project("portfolio".to_owned()).entry(),
             Route::Projects
         );
-        assert_eq!(Route::Settings.entry(), Route::Settings);
+        assert_eq!(Route::Home.entry(), Route::Home);
     }
 }

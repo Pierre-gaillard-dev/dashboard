@@ -5,6 +5,7 @@ pub mod dialog;
 mod dot;
 mod eclipse;
 pub mod form;
+mod keys;
 pub mod markdown;
 mod month;
 pub mod nav_item;
@@ -17,6 +18,7 @@ pub mod toast;
 
 pub use dot::dot;
 pub use eclipse::Eclipse;
+pub use keys::keys;
 pub use markdown::Markdown;
 pub use month::Month;
 pub use planet::{Planets, tint};

@@ -20,6 +20,32 @@
   background-color: var(--warning);
 }
 
+/* Avatar du compte : son initiale sur l'accent, avec un reflet. 34 px dans
+   la barre latérale, 36 px dans le menu du compte, 40 px dans les paramètres. */
+.avatar {
+  min-width: 34px;
+  min-height: 34px;
+  border-radius: 50%;
+  background-color: var(--accent);
+  background-image: radial-gradient(circle at 30% 28%, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0) 40%);
+  color: var(--on-accent);
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.avatar.medium {
+  min-width: 36px;
+  min-height: 36px;
+  font-size: 14px;
+}
+
+.avatar.large {
+  min-width: 40px;
+  min-height: 40px;
+  font-size: 16px;
+}
+
 /* Planètes de projet, une par couleur. Les valeurs des dégradés viennent du
    design system (« Couleurs de projet ») : seuls le bleu et le cuivre ont un
    token pour leur valeur du milieu. */

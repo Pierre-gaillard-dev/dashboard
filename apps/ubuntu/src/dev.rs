@@ -1,7 +1,7 @@
 //! Outils de développement, absents des builds release.
 //!
 //! - `OVERKILL_THEME=clair|nuit|systeme` : thème de cette session, sans toucher à la préférence.
-//! - `OVERKILL_ACTIVATE=win.navigate::settings,win.sidebar-collapsed` : actions
+//! - `OVERKILL_ACTIVATE=win.navigate::projects,win.sidebar-collapsed` : actions
 //!   à déclencher au démarrage. Avec `@900`, une action attend 900 ms : de quoi
 //!   capturer une animation en cours (la capture part à 1200 ms). L'action
 //!   d'un écran s'écrit avec son préfixe : `tickets.finish::<id>`.

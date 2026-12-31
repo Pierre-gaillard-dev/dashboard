@@ -6,6 +6,7 @@ use gtk::subclass::prelude::*;
 
 use crate::navigation::Route;
 use crate::services::link::LinkState;
+use crate::shell::sync;
 use crate::ui::nav_item::NavItem;
 
 const LOGO_CLAIR: &str = "/dev/overkill/Dashboard/icons/overkill-mark.svg";
@@ -131,7 +132,7 @@ impl Sidebar {
         // tourne. Le point garde la couleur du lien pendant un essai.
         let state = self.link_state.get();
         let offline = self.offline.get();
-        self.state_label.set_label(state_text(state));
+        self.state_label.set_label(sync::word(state));
         self.pip.set_visible(state != LinkState::Syncing);
         self.sync_icon.set_visible(state == LinkState::Syncing);
         for pip in [&*self.pip, &*self.avatar_pip] {
@@ -141,7 +142,7 @@ impl Sidebar {
         self.retry_button.set_visible(offline && !collapsed);
         set_class(&*self.retry_button, "turning", self.retrying.get());
         self.account
-            .set_tooltip_text(collapsed.then(|| state_text(state)));
+            .set_tooltip_text(collapsed.then(|| sync::word(state)));
 
         let entry = Route::parse(&self.route.borrow()).map(|route| route.entry().path());
         for item in nav_items(obj.upcast_ref()) {
@@ -158,15 +159,6 @@ impl Sidebar {
             LOGO_CLAIR
         };
         self.logo.set_resource(Some(logo));
-    }
-}
-
-/// Ce qui s'écrit sous le nom du compte.
-fn state_text(state: LinkState) -> &'static str {
-    match state {
-        LinkState::Synced => "Synchronisé",
-        LinkState::Syncing => "Synchronisation",
-        LinkState::Offline => "Hors ligne",
     }
 }
 

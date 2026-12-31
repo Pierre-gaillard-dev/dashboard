@@ -136,7 +136,9 @@ impl Application {
 
         self.set_accels_for_action("app.quit", &["<Control>q"]);
         self.set_accels_for_action("win.sidebar-collapsed", &["F9"]);
-        self.set_accels_for_action("win.navigate::settings", &["<Control>comma"]);
+        // Les paramètres, sur leur première rubrique ou sur les raccourcis.
+        self.set_accels_for_action("win.open-settings::appearance", &["<Control>comma"]);
+        self.set_accels_for_action("win.open-settings::shortcuts", &["<Control>question"]);
     }
 
     /// Expose la session en actions, puis reprend celle du lancement précédent.

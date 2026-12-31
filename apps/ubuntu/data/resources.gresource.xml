@@ -8,7 +8,7 @@
     <file alias="ui/header.ui">ui/shell/header/header.ui</file>
     <file alias="ui/nav_item.ui">ui/ui/nav_item/nav_item.ui</file>
     <file alias="ui/placeholder_page.ui">ui/pages/placeholder/placeholder_page.ui</file>
-    <file alias="ui/settings_page.ui">ui/pages/settings/settings_page.ui</file>
+    <file alias="ui/settings_dialog.ui">ui/shell/settings/settings_dialog.ui</file>
     <file alias="ui/onboarding.ui">ui/pages/onboarding/onboarding.ui</file>
     <file alias="ui/projects_page.ui">ui/pages/projects/projects_page.ui</file>
     <file alias="ui/project_page.ui">ui/pages/project/project_page.ui</file>
@@ -31,9 +31,18 @@
     <file>illustrations/eclipse-nuit.svg</file>
     <file>illustrations/systeme-solaire.svg</file>
     <file>illustrations/systeme-solaire-nuit.svg</file>
+    <file>illustrations/theme-clair.svg</file>
+    <file>illustrations/theme-nuit.svg</file>
+    <file>illustrations/theme-systeme.svg</file>
     <file>icons/scalable/actions/ph-bell-symbolic.svg</file>
+    <file>icons/scalable/actions/ph-desktop-symbolic.svg</file>
+    <file>icons/scalable/actions/ph-device-mobile-symbolic.svg</file>
+    <file>icons/scalable/actions/ph-devices-symbolic.svg</file>
+    <file>icons/scalable/actions/ph-keyboard-symbolic.svg</file>
     <file>icons/scalable/actions/ph-list-bullets-symbolic.svg</file>
     <file>icons/scalable/actions/ph-dots-six-vertical-symbolic.svg</file>
+    <file>icons/scalable/actions/ph-sign-out-symbolic.svg</file>
+    <file>icons/scalable/actions/ph-sun-symbolic.svg</file>
     <file>icons/scalable/actions/ph-trash-symbolic.svg</file>
     <file>icons/scalable/actions/ph-calendar-blank-symbolic.svg</file>
     <file>icons/scalable/actions/ph-browser-symbolic.svg</file>
@@ -74,6 +83,7 @@
     <file>icons/scalable/actions/ph-square-symbolic.svg</file>
     <file>icons/scalable/actions/ph-tray-symbolic.svg</file>
     <file>icons/scalable/actions/ph-tree-structure-symbolic.svg</file>
+    <file>icons/scalable/actions/ph-user-symbolic.svg</file>
     <file>icons/scalable/actions/ph-warning-circle-symbolic.svg</file>
     <file>icons/scalable/actions/ph-x-symbolic.svg</file>
   </gresource>

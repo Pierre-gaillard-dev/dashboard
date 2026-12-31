@@ -11,13 +11,14 @@ use crate::pages::onboarding::Onboarding;
 use crate::pages::placeholder::PlaceholderPage;
 use crate::pages::project::ProjectPage;
 use crate::pages::projects::{NewProjectDialog, ProjectsPage};
-use crate::pages::settings::SettingsPage;
 use crate::services::board::Board;
+use crate::services::devices::Devices;
 use crate::services::link::Link;
 use crate::services::projects::Projects;
 use crate::services::session::{Session, SessionState};
 use crate::shell::header::Header;
 use crate::shell::lost;
+use crate::shell::settings::{SECTIONS, SettingsDialog};
 use crate::shell::sidebar::Sidebar;
 use crate::tokens;
 
@@ -42,6 +43,11 @@ pub struct Window {
     projects: OnceCell<Projects>,
     /// La page partagée par tous les projets.
     project_page: OnceCell<ProjectPage>,
+    /// Les appareils connectés : la fenêtre Paramètres et le menu du compte
+    /// lisent la même liste.
+    devices: OnceCell<Devices>,
+    /// La fenêtre Paramètres, tant qu'elle est ouverte.
+    settings_dialog: glib::WeakRef<SettingsDialog>,
     /// La fenêtre « Connexion perdue », tant qu'elle est ouverte.
     lost: RefCell<Option<adw::Dialog>>,
     new_ticket: OnceCell<gio::SimpleAction>,
@@ -106,6 +112,10 @@ impl Window {
         let session = app.session();
         let projects = Projects::new(session);
         self.add_pages(&projects, &Board::new(session));
+        self.devices
+            .set(Devices::new(session))
+            .expect("la fenêtre n'est configurée qu'une fois");
+        let open_settings = self.add_settings_action(session);
         self.follow_link(session);
         // Le fil d'Ariane ne propose que les projets en cours.
         self.header.bind_projects(projects.active());
@@ -119,12 +129,20 @@ impl Window {
             #[weak]
             projects,
             move |session: &Session| {
-                if session.state() == SessionState::SignedIn {
+                let signed_in = session.state() == SessionState::SignedIn;
+                open_settings.set_enabled(signed_in);
+                if signed_in {
                     glib::spawn_future_local(async move { projects.load().await });
                 } else {
                     projects.clear();
                     if let Some(page) = imp.project_page.get() {
                         page.forget();
+                    }
+                    if let Some(devices) = imp.devices.get() {
+                        devices.forget();
+                    }
+                    if let Some(dialog) = imp.settings_dialog.upgrade() {
+                        dialog.close();
                     }
                 }
             }
@@ -214,6 +232,34 @@ impl Window {
         ));
         obj.add_action(&open_ticket);
         self.show(&Route::DEFAULT);
+    }
+
+    /// `win.open-settings` ouvre la fenêtre Paramètres sur une rubrique. Si
+    /// elle est déjà ouverte, elle change de rubrique. La page en cours reste
+    /// derrière, et son entrée reste surlignée dans la barre latérale.
+    fn add_settings_action(&self, session: &Session) -> gio::SimpleAction {
+        let open = gio::SimpleAction::new("open-settings", Some(glib::VariantTy::STRING));
+        open.connect_activate(glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
+            #[weak]
+            session,
+            move |_, target| {
+                let section = target.and_then(|t| t.str()).unwrap_or(SECTIONS[0]);
+                if let Some(dialog) = imp.settings_dialog.upgrade() {
+                    dialog.set_section(section);
+                    return;
+                }
+                let Some(devices) = imp.devices.get() else {
+                    return;
+                };
+                let dialog = SettingsDialog::new(&session, devices, demo::ACCOUNT_NAME, section);
+                imp.settings_dialog.set(Some(&dialog));
+                dialog.present(Some(&*imp.obj()));
+            }
+        ));
+        self.obj().add_action(&open);
+        open
     }
 
     /// L'état du serveur s'écrit sous le nom du compte. Pendant une coupure,
@@ -314,8 +360,6 @@ impl Window {
         waiting(Route::Activity, "Ce qui a changé récemment.");
         self.stack
             .add_named(&ProjectsPage::new(projects), Some(Route::Projects.page()));
-        self.stack
-            .add_named(&SettingsPage::default(), Some(Route::Settings.page()));
 
         let project_page = ProjectPage::new(projects, board);
         project_page.connect_tab_notify(glib::clone!(

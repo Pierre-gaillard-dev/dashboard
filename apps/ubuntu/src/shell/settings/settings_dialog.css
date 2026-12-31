@@ -1,0 +1,224 @@
+/* Fenêtre Paramètres : 780 × 480 px, le verre des surfaces flottantes. Les
+   rubriques à gauche sur 210 px, la rubrique choisie à droite. */
+dialog.settings sheet {
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-panel);
+  background-color: transparent;
+  background-image: linear-gradient(160deg, var(--glass-menu-top), var(--glass-menu-bottom));
+  backdrop-filter: var(--blur-float);
+  box-shadow: var(--shadow-float);
+  color: var(--fg);
+}
+
+@media (prefers-color-scheme: dark) {
+  dialog.settings sheet {
+    backdrop-filter: var(--blur-float-nuit);
+  }
+}
+
+/* Le voile du design system, plus léger que celui de libadwaita : la page
+   reste lisible derrière la fenêtre. */
+dialog.settings dimming {
+  background-color: var(--scrim);
+}
+
+dialog.settings .sections {
+  padding: var(--space-20) var(--space-12) var(--space-16);
+  border-right: 1px solid var(--line);
+}
+
+dialog.settings .settings-title,
+dialog.settings .section-title {
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 700;
+}
+
+dialog.settings .settings-title {
+  margin: 0 0 14px var(--space-12);
+}
+
+dialog.settings .section-list {
+  border-spacing: var(--space-2);
+}
+
+dialog.settings .section-list button {
+  min-height: 40px;
+  padding: 0 var(--space-12);
+  border: none;
+  border-radius: var(--radius-item);
+  background: none;
+  box-shadow: none;
+  color: var(--fg-nav);
+  font-weight: 500;
+  transition: background-color var(--duration-hover) ease-out;
+}
+
+dialog.settings .section-list button > box {
+  border-spacing: var(--space-12);
+}
+
+dialog.settings .section-list button image {
+  -gtk-icon-size: 18px;
+}
+
+dialog.settings .section-list button:hover {
+  background-color: var(--accent-hover-bg);
+}
+
+dialog.settings .section-list button:checked {
+  background-color: var(--accent-selected);
+  color: var(--accent-strong);
+  font-weight: 600;
+}
+
+dialog.settings .version {
+  margin-left: var(--space-12);
+  font-size: 12px;
+}
+
+dialog.settings .section-body {
+  padding: var(--space-24) var(--space-28);
+  border-spacing: 18px;
+}
+
+dialog.settings .section-head {
+  border-spacing: var(--space-4);
+}
+
+dialog.settings button.close {
+  margin: 14px 14px 0 0;
+}
+
+/* Apparence : le thème en trois vignettes. */
+dialog.settings .themes {
+  border-spacing: var(--space-12);
+}
+
+dialog.settings button.theme {
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-item);
+  background: none;
+  box-shadow: none;
+  color: var(--fg-nav);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+dialog.settings button.theme > box {
+  border-spacing: var(--space-8);
+}
+
+/* Le contour d'une vignette est une ombre : il ne change pas sa taille. */
+dialog.settings button.theme .thumb {
+  margin: 2px;
+  border-radius: var(--radius-item);
+  box-shadow: 0 0 0 1px var(--control-border);
+}
+
+dialog.settings button.theme label {
+  margin-left: 2px;
+}
+
+dialog.settings button.theme:checked {
+  color: var(--accent-strong);
+  font-weight: 600;
+}
+
+dialog.settings button.theme:checked .thumb {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+dialog.settings .rule {
+  min-height: 1px;
+  background-color: var(--line);
+}
+
+dialog.settings .setting {
+  border-spacing: var(--space-16);
+}
+
+dialog.settings .setting-name {
+  font-weight: 500;
+}
+
+/* Un bouton à contour : « Déconnecter », « Réessayer », « Se déconnecter ». */
+dialog.settings button.btn-line {
+  min-height: 31px;
+  padding: 0 14px;
+  border: 1.5px solid var(--control-border);
+  font-weight: 600;
+}
+
+dialog.settings button.btn-line:hover {
+  background-color: var(--accent-hover-bg);
+}
+
+dialog.settings button.btn-line:active {
+  background-color: var(--accent-press-bg);
+}
+
+dialog.settings button.btn-line.danger {
+  color: var(--danger);
+}
+
+dialog.settings button.btn-line > box {
+  border-spacing: var(--space-8);
+}
+
+/* Appareils : une ligne par session ouverte. */
+dialog.settings .device {
+  min-height: 60px;
+  border-spacing: var(--space-12);
+}
+
+dialog.settings .device > image {
+  color: var(--fg-nav);
+  -gtk-icon-size: 20px;
+}
+
+dialog.settings .device .detail {
+  color: var(--fg-muted);
+  font-size: 12px;
+}
+
+dialog.settings .device .detail.error {
+  color: var(--danger);
+}
+
+dialog.settings .device .here {
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  background-color: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+dialog.settings .device button.btn-line {
+  min-height: 27px;
+  padding: 0 var(--space-12);
+  font-size: 13px;
+}
+
+dialog.settings .devices-failed {
+  padding: 14px 0;
+  border-spacing: var(--space-16);
+}
+
+/* Raccourcis : ce que fait le raccourci, puis ses touches. */
+dialog.settings .shortcut {
+  min-height: 40px;
+  border-spacing: var(--space-12);
+}
+
+/* Compte. */
+dialog.settings .account-row {
+  border-spacing: var(--space-12);
+}
+
+dialog.settings .account-sync {
+  border-spacing: var(--space-8);
+  font-size: 13px;
+}

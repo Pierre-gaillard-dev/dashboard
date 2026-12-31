@@ -91,16 +91,3 @@ app-sidebar .avatar-pip {
   border: 2px solid var(--ground);
   border-radius: 50%;
 }
-
-/* Avatar : initiale sur l'accent, avec un reflet. */
-app-sidebar .avatar {
-  min-width: 34px;
-  min-height: 34px;
-  border-radius: 50%;
-  background-color: var(--accent);
-  background-image: radial-gradient(circle at 30% 28%, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0) 40%);
-  color: var(--on-accent);
-  font-family: var(--font-display);
-  font-size: 13px;
-  font-weight: 700;
-}

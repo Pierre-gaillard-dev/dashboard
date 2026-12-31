@@ -1,0 +1,567 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $OverkillSettingsDialog: Adw.Dialog {
+  title: "Paramètres";
+  content-width: 780;
+  content-height: 480;
+  presentation-mode: floating;
+
+  styles [
+    "settings",
+  ]
+
+  child: Overlay {
+    child: Box {
+      // Les rubriques, à gauche.
+      Box {
+        orientation: vertical;
+        width-request: 210;
+
+        styles [
+          "sections",
+        ]
+
+        Label {
+          label: "Paramètres";
+          xalign: 0;
+
+          styles [
+            "settings-title",
+          ]
+        }
+
+        Box {
+          orientation: vertical;
+
+          accessibility {
+            label: "Rubriques";
+          }
+
+          styles [
+            "section-list",
+          ]
+
+          ToggleButton appearance_tab {
+            action-name: "settings.section";
+            action-target: "'appearance'";
+
+            child: Box {
+              Image {
+                icon-name: "ph-sun-symbolic";
+                accessible-role: presentation;
+              }
+
+              Label {
+                label: "Apparence";
+              }
+            };
+          }
+
+          ToggleButton devices_tab {
+            action-name: "settings.section";
+            action-target: "'devices'";
+
+            child: Box {
+              Image {
+                icon-name: "ph-devices-symbolic";
+                accessible-role: presentation;
+              }
+
+              Label {
+                label: "Appareils";
+              }
+            };
+          }
+
+          ToggleButton shortcuts_tab {
+            action-name: "settings.section";
+            action-target: "'shortcuts'";
+
+            child: Box {
+              Image {
+                icon-name: "ph-keyboard-symbolic";
+                accessible-role: presentation;
+              }
+
+              Label {
+                label: "Raccourcis";
+              }
+            };
+          }
+
+          ToggleButton account_tab {
+            action-name: "settings.section";
+            action-target: "'account'";
+
+            child: Box {
+              Image {
+                icon-name: "ph-user-symbolic";
+                accessible-role: presentation;
+              }
+
+              Label {
+                label: "Compte";
+              }
+            };
+          }
+        }
+
+        Box {
+          vexpand: true;
+        }
+
+        Label version {
+          xalign: 0;
+
+          styles [
+            "version",
+            "muted",
+          ]
+        }
+      }
+
+      // La rubrique choisie. Une rubrique plus longue défile.
+      ScrolledWindow {
+        hexpand: true;
+        hscrollbar-policy: never;
+
+        child: Stack views {
+          vhomogeneous: false;
+
+          styles [
+            "section",
+          ]
+
+          StackPage {
+            name: "appearance";
+
+            child: Box {
+              orientation: vertical;
+              valign: start;
+
+              styles [
+                "section-body",
+              ]
+
+              Label {
+                label: "Apparence";
+                xalign: 0;
+
+                styles [
+                  "section-title",
+                ]
+              }
+
+              Box {
+                homogeneous: true;
+
+                accessibility {
+                  label: "Thème";
+                }
+
+                styles [
+                  "themes",
+                ]
+
+                ToggleButton {
+                  action-name: "app.color-scheme";
+                  action-target: "'systeme'";
+
+                  styles [
+                    "theme",
+                  ]
+
+                  child: Box {
+                    orientation: vertical;
+
+                    Picture theme_system {
+                      can-shrink: true;
+                      content-fit: fill;
+                      overflow: hidden;
+                      accessible-role: presentation;
+
+                      styles [
+                        "thumb",
+                      ]
+                    }
+
+                    Label {
+                      label: "Comme Ubuntu";
+                      xalign: 0;
+                    }
+                  };
+                }
+
+                ToggleButton {
+                  action-name: "app.color-scheme";
+                  action-target: "'clair'";
+
+                  styles [
+                    "theme",
+                  ]
+
+                  child: Box {
+                    orientation: vertical;
+
+                    Picture theme_light {
+                      can-shrink: true;
+                      content-fit: fill;
+                      overflow: hidden;
+                      accessible-role: presentation;
+
+                      styles [
+                        "thumb",
+                      ]
+                    }
+
+                    Label {
+                      label: "Clair";
+                      xalign: 0;
+                    }
+                  };
+                }
+
+                ToggleButton {
+                  action-name: "app.color-scheme";
+                  action-target: "'nuit'";
+
+                  styles [
+                    "theme",
+                  ]
+
+                  child: Box {
+                    orientation: vertical;
+
+                    Picture theme_night {
+                      can-shrink: true;
+                      content-fit: fill;
+                      overflow: hidden;
+                      accessible-role: presentation;
+
+                      styles [
+                        "thumb",
+                      ]
+                    }
+
+                    Label {
+                      label: "Nuit spatiale";
+                      xalign: 0;
+                    }
+                  };
+                }
+              }
+
+              Box {
+                accessible-role: presentation;
+
+                styles [
+                  "rule",
+                ]
+              }
+
+              Box {
+                styles [
+                  "setting",
+                ]
+
+                Box {
+                  orientation: vertical;
+                  hexpand: true;
+                  valign: center;
+
+                  Label sidebar_label {
+                    label: "Replier la barre latérale";
+                    xalign: 0;
+
+                    styles [
+                      "setting-name",
+                    ]
+                  }
+
+                  Label {
+                    label: "Ne garde que les icônes. Raccourci : F9.";
+                    xalign: 0;
+
+                    styles [
+                      "muted",
+                      "t-caption",
+                    ]
+                  }
+                }
+
+                Switch {
+                  action-name: "win.sidebar-collapsed";
+                  valign: center;
+
+                  accessibility {
+                    labelled-by: [
+                      sidebar_label,
+                    ];
+                  }
+                }
+              }
+            };
+          }
+
+          StackPage {
+            name: "devices";
+
+            child: Box {
+              orientation: vertical;
+              valign: start;
+
+              styles [
+                "section-body",
+              ]
+
+              Box {
+                orientation: vertical;
+
+                styles [
+                  "section-head",
+                ]
+
+                Label {
+                  label: "Appareils connectés";
+                  xalign: 0;
+
+                  styles [
+                    "section-title",
+                  ]
+                }
+
+                Label {
+                  label: "Un appareil perdu ou prêté se déconnecte d'ici, sans attendre.";
+                  xalign: 0;
+                  wrap: true;
+
+                  styles [
+                    "muted",
+                    "t-caption",
+                  ]
+                }
+              }
+
+              Stack devices_views {
+                vhomogeneous: false;
+
+                StackPage {
+                  name: "loading";
+
+                  child: $OverkillSkeleton devices_contours {};
+                }
+
+                StackPage {
+                  name: "list";
+
+                  child: Box devices_list {
+                    orientation: vertical;
+                  };
+                }
+
+                StackPage {
+                  name: "failed";
+
+                  child: Box {
+                    accessible-role: alert;
+
+                    styles [
+                      "devices-failed",
+                    ]
+
+                    Box {
+                      orientation: vertical;
+                      hexpand: true;
+                      valign: center;
+
+                      Label {
+                        label: "Appareils non lus";
+                        xalign: 0;
+
+                        styles [
+                          "t-body-strong",
+                        ]
+                      }
+
+                      Label {
+                        label: "Le serveur ne répond pas.";
+                        xalign: 0;
+
+                        styles [
+                          "muted",
+                          "t-caption",
+                        ]
+                      }
+                    }
+
+                    Button {
+                      label: "Réessayer";
+                      action-name: "settings.read-devices";
+                      valign: center;
+
+                      styles [
+                        "btn",
+                        "btn-line",
+                      ]
+                    }
+                  };
+                }
+              }
+            };
+          }
+
+          StackPage {
+            name: "shortcuts";
+
+            child: Box {
+              orientation: vertical;
+              valign: start;
+
+              styles [
+                "section-body",
+              ]
+
+              Label {
+                label: "Raccourcis clavier";
+                xalign: 0;
+
+                styles [
+                  "section-title",
+                ]
+              }
+
+              Box shortcuts_list {
+                orientation: vertical;
+              }
+            };
+          }
+
+          StackPage {
+            name: "account";
+
+            child: Box {
+              orientation: vertical;
+              valign: start;
+
+              styles [
+                "section-body",
+              ]
+
+              Label {
+                label: "Compte";
+                xalign: 0;
+
+                styles [
+                  "section-title",
+                ]
+              }
+
+              Box {
+                styles [
+                  "account-row",
+                ]
+
+                Label avatar {
+                  valign: center;
+                  accessible-role: presentation;
+
+                  styles [
+                    "avatar",
+                    "large",
+                  ]
+                }
+
+                Box {
+                  orientation: vertical;
+                  hexpand: true;
+                  valign: center;
+
+                  Label account_name {
+                    xalign: 0;
+                    ellipsize: end;
+
+                    styles [
+                      "t-body-strong",
+                    ]
+                  }
+
+                  Label account_email {
+                    xalign: 0;
+                    ellipsize: end;
+
+                    styles [
+                      "muted",
+                      "t-caption",
+                    ]
+                  }
+                }
+
+                Button {
+                  action-name: "settings.sign-out";
+                  valign: center;
+
+                  styles [
+                    "btn",
+                    "btn-line",
+                    "danger",
+                  ]
+
+                  child: Box {
+                    Image {
+                      icon-name: "ph-sign-out-symbolic";
+                      accessible-role: presentation;
+                    }
+
+                    Label {
+                      label: "Se déconnecter";
+                    }
+                  };
+                }
+              }
+
+              Box {
+                styles [
+                  "account-sync",
+                  "muted",
+                ]
+
+                Box sync_pip {
+                  valign: center;
+                  accessible-role: presentation;
+
+                  styles [
+                    "pip",
+                    "pip-ok",
+                  ]
+                }
+
+                Label sync_label {
+                  xalign: 0;
+                }
+              }
+            };
+          }
+        };
+      }
+    };
+
+    [overlay]
+    Button close_button {
+      icon-name: "ph-x-symbolic";
+      tooltip-text: "Fermer";
+      action-name: "settings.close";
+      halign: end;
+      valign: start;
+
+      accessibility {
+        label: "Fermer";
+      }
+
+      styles [
+        "btn-quiet",
+        "close",
+      ]
+    }
+  };
+}

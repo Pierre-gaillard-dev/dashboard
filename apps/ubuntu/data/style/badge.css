@@ -56,3 +56,19 @@
   background-color: var(--accent-soft);
   color: var(--accent-text);
 }
+
+/* Touches d'un raccourci, dans une liste ou un menu. */
+.keys {
+  border-spacing: var(--space-4);
+}
+
+.key {
+  min-width: 8px;
+  padding: 2px 7px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-check);
+  color: var(--fg-nav);
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 600;
+}
