@@ -77,6 +77,27 @@ button.btn-ghost:active {
   transform: scale(0.97);
 }
 
+/* Bouton danger : une action destructrice, déjà confirmée ou sur le point
+   de l'être. */
+button.btn-danger {
+  border: 1.5px solid var(--danger-line);
+  background-color: var(--danger-soft);
+  color: var(--danger);
+}
+
+button.btn-danger:hover {
+  background-color: var(--danger-soft-strong);
+}
+
+button.btn-danger:active {
+  background-color: var(--danger-soft-strong);
+  transform: scale(0.97);
+}
+
+button.btn-danger:focus-visible {
+  outline-color: var(--danger-mark);
+}
+
 button.btn-round {
   min-width: 30px;
   min-height: 30px;

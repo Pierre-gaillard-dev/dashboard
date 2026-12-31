@@ -1,0 +1,110 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $OverkillDeleteProjectDialog: Adw.Dialog {
+  content-width: 460;
+
+  styles [
+    "delete-project",
+  ]
+
+  child: Box {
+    orientation: vertical;
+
+    styles [
+      "delete-body",
+    ]
+
+    Box {
+      styles [
+        "delete-head",
+      ]
+
+      Box planet {
+        valign: center;
+
+        styles [
+          "planet",
+        ]
+      }
+
+      Label title {
+        xalign: 0;
+        wrap: true;
+
+        styles [
+          "delete-title",
+        ]
+      }
+    }
+
+    Label text {
+      xalign: 0;
+      wrap: true;
+    }
+
+    // Une ligne par chose qui part : son nombre, puis ce que c'est.
+    Box lines {
+      orientation: vertical;
+
+      styles [
+        "delete-lines",
+      ]
+    }
+
+    Label note {
+      xalign: 0;
+      wrap: true;
+
+      styles [
+        "delete-note",
+      ]
+    }
+
+    Box {
+      orientation: vertical;
+
+      styles [
+        "form-field",
+      ]
+
+      Label {
+        label: "Nom du projet, pour confirmer";
+        xalign: 0;
+      }
+
+      Entry name_entry {
+        accessibility {
+          label: "Nom du projet, pour confirmer";
+        }
+      }
+    }
+
+    Box {
+      halign: end;
+
+      styles [
+        "delete-buttons",
+      ]
+
+      Button {
+        label: "Annuler";
+        action-name: "delete-project.close";
+
+        styles [
+          "btn",
+          "btn-ghost",
+        ]
+      }
+
+      Button delete_button {
+        label: "Supprimer";
+
+        styles [
+          "btn",
+          "btn-danger",
+        ]
+      }
+    }
+  };
+}

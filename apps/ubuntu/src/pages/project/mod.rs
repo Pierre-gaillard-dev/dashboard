@@ -2,6 +2,7 @@
 //! ([décision 0006](../../../docs/decisions/0006-navigation-par-projet.md)).
 
 mod bloc;
+mod delete;
 mod history;
 mod imp;
 mod infos;

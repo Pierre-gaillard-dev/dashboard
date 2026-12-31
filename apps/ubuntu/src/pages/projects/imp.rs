@@ -16,6 +16,7 @@ use crate::ui;
 /// Le nombre de tickets en cours qu'une carte montre.
 const SHOWN: usize = 2;
 const FAILURE: &str = "L'enregistrement n'a pas abouti";
+const NOT_RESTORED: &str = "Le projet n'a pas pu être restauré";
 /// La page s'ouvre sur les cartes des projets en cours.
 const DEFAULT_VIEW: &str = "cards";
 
@@ -63,6 +64,8 @@ pub struct ProjectsPage {
     covers: RefCell<HashMap<String, gdk::Texture>>,
     /// Le projet en train d'être glissé.
     dragged: RefCell<Option<String>>,
+    /// Le projet qui vient d'être supprimé : « Annuler » le restaure.
+    deleted: RefCell<Option<String>>,
     toast: ui::Toast,
 }
 
@@ -132,6 +135,22 @@ impl ProjectsPage {
             move |_| refresh()
         });
         projects.connect_changed(move |_| refresh());
+
+        // Un projet supprimé depuis sa page : la liste le dit, et « Annuler »
+        // le restaure.
+        projects.connect_deleted(glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
+            move |id, name| {
+                imp.deleted.replace(Some(id.to_owned()));
+                imp.toast.show(&format!("« {name} » supprimé"), true, true);
+            }
+        ));
+        self.toast.connect_undo(glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
+            move || imp.restore_deleted()
+        ));
         self.retry.connect_clicked(glib::clone!(
             #[weak]
             projects,
@@ -206,6 +225,22 @@ impl ProjectsPage {
                     .collect()
             })
             .unwrap_or_default()
+    }
+
+    /// Restaure le projet que le toast vient d'annoncer supprimé.
+    fn restore_deleted(&self) {
+        let (Some(projects), Some(id)) = (self.projects.get().cloned(), self.deleted.take()) else {
+            return;
+        };
+        glib::spawn_future_local(glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
+            async move {
+                if !projects.restore(&id).await {
+                    imp.toast.show(NOT_RESTORED, false, false);
+                }
+            }
+        ));
     }
 
     fn show_finished(&self) {
@@ -1137,6 +1172,15 @@ mod tests {
                 restores(&api).await,
                 [format!("/v1/projects/{EDITOR}/restore")]
             );
+
+            // Un projet tout juste supprimé : la liste le dit, et « Annuler »
+            // le restaure.
+            projects.emit_by_name::<()>("deleted", &[&EDITOR, &"Ancien essai"]);
+            assert!(texts(imp.toast.widget()).contains(&"« Ancien essai » supprimé".to_owned()));
+            let undo = button(imp.toast.widget(), "Annuler").expect("de quoi annuler");
+            assert!(undo.is_visible());
+            undo.emit_clicked();
+            until_async(async || restores(&api).await.len() == 2).await;
         });
     }
 

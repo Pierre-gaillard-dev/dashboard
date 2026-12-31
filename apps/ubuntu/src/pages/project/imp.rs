@@ -4,6 +4,7 @@ use adw::prelude::*;
 use gtk::subclass::prelude::*;
 use gtk::{gdk, glib};
 
+use super::delete::DeleteProjectDialog;
 use super::history::HistoryDialog;
 use super::infos::InfosTab;
 use super::tickets::TicketsTab;
@@ -11,13 +12,14 @@ use super::timeline::Timeline;
 use crate::dates;
 use crate::models::Project;
 use crate::services::board::Board;
-use crate::services::projects::{Projects, SaveError};
+use crate::services::projects::Projects;
 use crate::ui;
 
 /// L'onglet sur lequel un projet s'ouvre.
 const DEFAULT_TAB: &str = "tickets";
 /// L'affichage sur lequel l'onglet Tickets s'ouvre.
 const DEFAULT_VIEW: &str = "list";
+const DELETE_FAILED: &str = "La suppression n'a pas abouti";
 const COLOR_NOT_SAVED: &str = "La couleur n'a pas pu être enregistrée";
 
 #[derive(Default, glib::Properties, gtk::CompositeTemplate)]
@@ -47,8 +49,6 @@ pub struct ProjectPage {
     name_entry: TemplateChild<gtk::Entry>,
     #[template_child]
     more_button: TemplateChild<gtk::MenuButton>,
-    #[template_child]
-    delete_hint: TemplateChild<gtk::Label>,
     #[template_child]
     views: TemplateChild<gtk::Box>,
     #[template_child]
@@ -140,7 +140,6 @@ impl ProjectPage {
             move |board| {
                 imp.done_count
                     .set_label(&board.done().n_items().to_string());
-                imp.allow_delete();
             }
         ));
     }
@@ -236,49 +235,42 @@ impl ProjectPage {
 
     /* ───────────── Suppression du projet ───────────── */
 
-    /// Un projet ne se supprime pas tant qu'il a des tickets : le menu le dit.
-    fn allow_delete(&self) {
-        let Some(board) = self.board.get() else {
-            return;
-        };
-        // Un sous-ticket a toujours un ticket au-dessus de lui : compter le
-        // premier niveau suffit.
-        let tickets = [board.todo(), board.doing(), board.done(), board.archived()]
-            .iter()
-            .map(|list| list.n_items())
-            .sum::<u32>();
-        self.obj()
-            .action_set_enabled("project.delete", tickets == 0);
-        self.delete_hint.set_label(if tickets == 0 {
-            "Définitif"
-        } else {
-            "Impossible tant qu'il a des tickets"
-        });
-    }
-
+    /// Compte ce qui part avec le projet, puis demande son nom pour
+    /// confirmer.
     fn confirm_delete(&self) {
-        let Some(project) = self.project.borrow().clone() else {
+        let (Some(projects), Some(project)) =
+            (self.projects.get().cloned(), self.project.borrow().clone())
+        else {
             return;
         };
         self.more_button.popdown();
-        let body = format!("« {} » sera supprimé définitivement.", project.name());
-        let dialog = adw::AlertDialog::new(Some("Supprimer ce projet ?"), Some(&body));
-        dialog.add_responses(&[("cancel", "Annuler"), ("delete", "Supprimer")]);
-        dialog.set_response_appearance("delete", adw::ResponseAppearance::Destructive);
-        dialog.set_default_response(Some("cancel"));
-        dialog.set_close_response("cancel");
-        dialog.connect_response(
-            Some("delete"),
-            glib::clone!(
-                #[weak(rename_to = imp)]
-                self,
-                move |_, _| imp.delete(project.id())
-            ),
-        );
-        dialog.present(Some(&*self.obj()));
+        glib::spawn_future_local(glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
+            async move {
+                let Some(contents) = projects.contents(&project.id()).await else {
+                    imp.toast.show(DELETE_FAILED, false, false);
+                    return;
+                };
+                // Un autre projet a pu s'ouvrir pendant le compte.
+                if imp.project.borrow().as_ref() != Some(&project) {
+                    return;
+                }
+                let dialog = DeleteProjectDialog::new(&project.name(), &project.color(), contents);
+                dialog.connect_confirmed(glib::clone!(
+                    #[weak]
+                    imp,
+                    #[strong]
+                    project,
+                    move || imp.delete(project.id())
+                ));
+                dialog.present(Some(&*imp.obj()));
+            }
+        ));
     }
 
-    /// Supprime le projet, puis revient à la liste des projets.
+    /// Supprime le projet, puis revient à la liste des projets : c'est elle
+    /// qui le dit, et qui offre d'annuler.
     pub(super) fn delete(&self, id: String) {
         let Some(projects) = self.projects.get().cloned() else {
             return;
@@ -287,21 +279,13 @@ impl ProjectPage {
             #[weak(rename_to = imp)]
             self,
             async move {
-                match projects.delete(&id).await {
-                    Ok(()) => {
-                        imp.project.replace(None);
-                        imp.obj()
-                            .activate_action("win.navigate", Some(&"projects".to_variant()))
-                            .ok();
-                    }
-                    Err(SaveError::InUse) => imp.toast.show(
-                        "Le projet a encore des tickets ou des features",
-                        false,
-                        false,
-                    ),
-                    Err(_) => imp
-                        .toast
-                        .show("La suppression n'a pas abouti", false, false),
+                if projects.delete(&id).await {
+                    imp.project.replace(None);
+                    imp.obj()
+                        .activate_action("win.navigate", Some(&"projects".to_variant()))
+                        .ok();
+                } else {
+                    imp.toast.show(DELETE_FAILED, false, false);
                 }
             }
         ));
@@ -519,7 +503,7 @@ mod tests {
         let project = projects.find(PROJECT).expect("le projet est dans la liste");
         page.open(&project);
         until(async || board.project().as_deref() == Some(PROJECT)).await;
-        until(async || !page.imp().delete_hint.label().is_empty()).await;
+        until(async || !page.imp().done_count.label().is_empty()).await;
         (page, projects)
     }
 
@@ -707,35 +691,56 @@ mod tests {
     }
 
     #[gtk::test]
-    fn a_project_with_tickets_is_not_deleted() {
+    fn the_service_counts_what_leaves_with_a_project() {
         let api = prepare(project_server(tickets()));
         on_gtk_loop(async {
-            let (page, _) = page(&api).await;
-            let imp = page.imp();
+            let (_, projects) = page(&api).await;
+            let all = tickets();
+            let all = all.as_array().expect("une liste de tickets");
+            let subtickets = all
+                .iter()
+                .filter(|ticket| !ticket["parentId"].is_null())
+                .count();
+            assert!(subtickets > 0);
+            let features = labels().as_array().map(Vec::len).unwrap_or_default();
             assert_eq!(
-                imp.delete_hint.label(),
-                "Impossible tant qu'il a des tickets"
+                projects.contents(PROJECT).await,
+                Some(crate::models::ProjectContents {
+                    tickets: all.len() - subtickets,
+                    subtickets,
+                    features,
+                    blocs: 0,
+                    github: false,
+                })
             );
-            // L'action est désactivée : rien ne part.
-            WidgetExt::activate_action(&page, "project.delete", None).ok();
-            assert!(sent(&api, "DELETE").await.is_empty());
         });
     }
 
     #[gtk::test]
-    fn an_empty_project_is_deleted() {
-        let api = prepare(project_server(json!([])));
+    fn a_project_is_deleted_with_its_tickets() {
+        let api = prepare(project_server(tickets()));
         on_gtk_loop(async {
             let (page, projects) = page(&api).await;
             let imp = page.imp();
-            assert_eq!(imp.delete_hint.label(), "Définitif");
+            let told = std::rc::Rc::new(RefCell::new(Vec::new()));
+            projects.connect_deleted({
+                let told = told.clone();
+                move |id, name| told.borrow_mut().push((id.to_owned(), name.to_owned()))
+            });
 
+            // La ligne du menu est active, tickets ou non.
             imp.delete(PROJECT.to_owned());
-            until(async || projects.find(PROJECT).is_none()).await;
+            until(async || !told.borrow().is_empty()).await;
             assert_eq!(
                 sent(&api, "DELETE").await,
                 [(format!("/v1/projects/{PROJECT}"), Value::Null)]
             );
+            // La liste des projets le dira, avec de quoi annuler.
+            assert_eq!(
+                *told.borrow(),
+                [(PROJECT.to_owned(), "Overkill".to_owned())]
+            );
+            assert!(imp.project.borrow().is_none());
         });
     }
 }

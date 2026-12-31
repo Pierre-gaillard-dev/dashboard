@@ -16,7 +16,7 @@ use crate::api;
 use crate::dates;
 use crate::models::{
     BlocDraft, BlocText, Change, DeletedProject, NewProject, PROJECT_COLORS, Project, ProjectBloc,
-    ProjectInfo, ProjectText, Stack, color_hint, free_color,
+    ProjectContents, ProjectInfo, ProjectText, Stack, color_hint, free_color,
 };
 
 /// La langue dans laquelle l'app nomme un projet.
@@ -70,8 +70,6 @@ pub fn slot(order: &[String], moved: &str, target: &str, after: bool) -> Option<
 pub enum SaveError {
     /// L'adresse ou le nom demandé est déjà pris.
     Taken,
-    /// Le projet a encore des tickets ou des features.
-    InUse,
     /// L'API n'a pas répondu, ou a refusé pour une autre raison.
     Failed,
 }
@@ -259,7 +257,15 @@ mod imp {
     impl ObjectImpl for Projects {
         fn signals() -> &'static [Signal] {
             static SIGNALS: OnceLock<Vec<Signal>> = OnceLock::new();
-            SIGNALS.get_or_init(|| vec![Signal::builder("changed").build()])
+            SIGNALS.get_or_init(|| {
+                vec![
+                    Signal::builder("changed").build(),
+                    // Un projet vient d'être supprimé : son identifiant, son nom.
+                    Signal::builder("deleted")
+                        .param_types([String::static_type(), String::static_type()])
+                        .build(),
+                ]
+            })
         }
     }
 }
@@ -309,6 +315,20 @@ impl Projects {
         self.connect_local("changed", false, move |values| {
             let projects = values[0].get::<Self>().expect("l'émetteur est le service");
             callback(&projects);
+            None
+        })
+    }
+
+    /// Prévient qu'un projet vient d'être supprimé, avec son identifiant et
+    /// son nom : de quoi le dire, et offrir de l'annuler.
+    pub fn connect_deleted<F: Fn(&str, &str) + 'static>(
+        &self,
+        callback: F,
+    ) -> glib::SignalHandlerId {
+        self.connect_local("deleted", false, move |values| {
+            let id = values[1].get::<String>().expect("un identifiant");
+            let name = values[2].get::<String>().expect("un nom");
+            callback(&id, &name);
             None
         })
     }
@@ -745,26 +765,68 @@ impl Projects {
         bytes.map(glib::Bytes::from_owned)
     }
 
-    /// Supprime un projet. L'API refuse tant qu'il a des tickets ou des
-    /// features.
-    pub async fn delete(&self, id: &str) -> Result<(), SaveError> {
+    /// Ce qui part avec un projet : ses tickets, archivés compris, ses
+    /// features et ses blocs. `None` si l'API ne répond pas.
+    pub async fn contents(&self, id: &str) -> Option<ProjectContents> {
+        let session = self.session();
         let project = id.to_owned();
-        self.session()
+        let tickets = session
+            .call({
+                let id = project.clone();
+                move |client| {
+                    let id = id.clone();
+                    let archived = Some(api::ListTicketsIncludeArchived::TrueValue);
+                    async move { client.list_tickets(&id, archived).await }
+                }
+            })
+            .await;
+        let labels = session
+            .call({
+                let id = project.clone();
+                move |client| {
+                    let id = id.clone();
+                    async move { client.list_labels(&id).await }
+                }
+            })
+            .await;
+        let detail = session
+            .call(move |client| {
+                let id = project.clone();
+                async move { client.get_project(&id).await }
+            })
+            .await;
+        let (tickets, labels, detail) = (heard(tickets)?, heard(labels)?, heard(detail)?);
+        let subtickets = tickets
+            .iter()
+            .filter(|ticket| ticket.parent_id.is_some())
+            .count();
+        Some(ProjectContents {
+            tickets: tickets.len() - subtickets,
+            subtickets,
+            features: labels.len(),
+            blocs: detail.blocs.len(),
+            github: detail.github_url.is_some(),
+        })
+    }
+
+    /// Supprime un projet, avec ses tickets : il quitte la liste, et reste
+    /// récupérable parmi les supprimés.
+    pub async fn delete(&self, id: &str) -> bool {
+        let name = self.find(id).map(|project| project.name());
+        let project = id.to_owned();
+        let answer = self
+            .session()
             .call(move |client| {
                 let id = project.clone();
                 async move { client.delete_project(&id).await }
             })
-            .await
-            .map_err(|error| refusal(error, SaveError::InUse))?;
-        let list = self.list();
-        if let Some(position) = list
-            .iter::<Project>()
-            .flatten()
-            .position(|project| project.id() == id)
-        {
-            list.remove(position as u32);
+            .await;
+        if heard(answer).is_none() {
+            return false;
         }
-        Ok(())
+        self.load().await;
+        self.emit_by_name::<()>("deleted", &[&id, &name.unwrap_or_default()]);
+        true
     }
 
     /// Remet un projet supprimé à sa place, avec ses tickets.

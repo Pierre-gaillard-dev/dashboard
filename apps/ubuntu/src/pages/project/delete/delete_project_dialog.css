@@ -1,0 +1,71 @@
+/* Fenêtre « Supprimer le projet ? » : 460 px de large, le verre des fenêtres
+   de saisie. */
+dialog.delete-project sheet {
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-panel);
+  background-color: transparent;
+  background-image: linear-gradient(160deg, var(--glass-form-top), var(--glass-form-bottom));
+  backdrop-filter: var(--blur-form);
+  box-shadow: var(--shadow-dialog);
+  color: var(--fg);
+}
+
+@media (prefers-color-scheme: dark) {
+  dialog.delete-project sheet {
+    backdrop-filter: var(--blur-form-nuit);
+  }
+}
+
+dialog.delete-project .delete-body {
+  padding: 22px var(--space-24) 20px;
+  border-spacing: 14px;
+}
+
+dialog.delete-project .delete-head {
+  border-spacing: var(--space-12);
+}
+
+dialog.delete-project .delete-head .planet {
+  min-width: 28px;
+  min-height: 28px;
+}
+
+dialog.delete-project .delete-title {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+dialog.delete-project .delete-lines {
+  border-spacing: var(--space-6);
+}
+
+dialog.delete-project .delete-lines > box {
+  border-spacing: var(--space-10);
+}
+
+/* Les nombres s'alignent à droite, dans une colonne de leur largeur. */
+dialog.delete-project .delete-lines .count {
+  min-width: 26px;
+  font-weight: 700;
+}
+
+dialog.delete-project .delete-note {
+  color: var(--fg-muted);
+  font-size: 13px;
+}
+
+dialog.delete-project .form-field entry {
+  border: 1.5px solid var(--control-border);
+  background-color: var(--field-bg);
+}
+
+dialog.delete-project .delete-buttons {
+  margin-top: var(--space-4);
+  border-spacing: var(--space-8);
+}
+
+dialog.delete-project .delete-buttons button.btn-ghost {
+  border: 1.5px solid var(--control-border);
+  color: var(--fg);
+}

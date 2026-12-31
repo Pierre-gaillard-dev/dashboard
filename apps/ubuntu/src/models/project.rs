@@ -261,6 +261,50 @@ pub struct DeletedProject {
     pub erased: NaiveDate,
 }
 
+/// Ce qui part avec un projet supprimé.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ProjectContents {
+    /// Ses tickets de premier niveau, archivés compris.
+    pub tickets: usize,
+    pub subtickets: usize,
+    pub features: usize,
+    pub blocs: usize,
+    /// Le projet a un dépôt GitHub, que la suppression ne touche pas.
+    pub github: bool,
+}
+
+impl ProjectContents {
+    /// Une ligne par chose qui part, avec son nombre : « 17 », « tickets et
+    /// leurs 10 sous-tickets ». Une ligne à zéro ne s'écrit pas.
+    pub fn lines(&self) -> Vec<(usize, String)> {
+        let plural =
+            |count: usize, one: &str, many: &str| (if count > 1 { many } else { one }).to_owned();
+        let mut tickets = plural(self.tickets, "ticket", "tickets");
+        match (self.tickets, self.subtickets) {
+            (_, 0) => {}
+            (1, 1) => tickets.push_str(" et son sous-ticket"),
+            (1, subs) => tickets.push_str(&format!(" et ses {subs} sous-tickets")),
+            (_, 1) => tickets.push_str(" et leur sous-ticket"),
+            (_, subs) => tickets.push_str(&format!(" et leurs {subs} sous-tickets")),
+        }
+        [
+            (self.tickets, tickets),
+            (self.features, plural(self.features, "feature", "features")),
+            (
+                self.blocs,
+                plural(
+                    self.blocs,
+                    "bloc de la page de portfolio",
+                    "blocs de la page de portfolio",
+                ),
+            ),
+        ]
+        .into_iter()
+        .filter(|(count, _)| *count > 0)
+        .collect()
+    }
+}
+
 /// Ce qu'il faut pour créer un projet. Seul le nom est obligatoire : le
 /// reste de la fiche se complète ensuite.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -406,6 +450,47 @@ mod tests {
         assert_eq!(free_color(&used(&taken)), "blue");
         taken.extend(["blue", "copper", "teal", "pink", "olive", "grey"]);
         assert_eq!(free_color(&used(&taken)), "purple");
+    }
+
+    #[test]
+    fn a_deleted_project_lists_what_leaves_with_it() {
+        let texts = |contents: ProjectContents| {
+            contents
+                .lines()
+                .into_iter()
+                .map(|(count, text)| format!("{count} {text}"))
+                .collect::<Vec<_>>()
+        };
+        let full = ProjectContents {
+            tickets: 17,
+            subtickets: 10,
+            features: 4,
+            blocs: 3,
+            github: true,
+        };
+        assert_eq!(
+            texts(full),
+            [
+                "17 tickets et leurs 10 sous-tickets",
+                "4 features",
+                "3 blocs de la page de portfolio"
+            ]
+        );
+        let small = ProjectContents {
+            tickets: 1,
+            subtickets: 2,
+            features: 0,
+            blocs: 1,
+            github: false,
+        };
+        assert_eq!(
+            texts(small),
+            [
+                "1 ticket et ses 2 sous-tickets",
+                "1 bloc de la page de portfolio"
+            ]
+        );
+        assert!(ProjectContents::default().lines().is_empty());
     }
 
     #[test]
