@@ -27,6 +27,12 @@ impl Timeline {
         self.imp().setup(board);
     }
 
+    /// Montre la période où `day` se trouve. `unfolded` : la carte à déplier
+    /// sur ses sous-tickets terminés.
+    pub fn show_day(&self, day: chrono::NaiveDate, unfolded: Option<&str>) {
+        self.imp().show_day(day, unfolded);
+    }
+
     /// Un autre projet : la période en cours, tout replié.
     pub fn reset(&self) {
         self.imp().reset();

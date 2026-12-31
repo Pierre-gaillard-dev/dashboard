@@ -23,6 +23,9 @@ const FEATURE_REFUSED: &str = "La feature n'a pas été enregistrée";
 const DWELL_MS: u64 = 600;
 const DWELL_SLACK: f64 = 8.0;
 
+/// Ce qui suit l'ouverture d'un ticket, par son identifiant.
+type Opened = Box<dyn Fn(&str)>;
+
 /// Où la carte glissée serait déposée.
 #[derive(Clone, Debug, PartialEq)]
 enum Landing {
@@ -169,6 +172,8 @@ pub struct TicketsTab {
     /// Le ticket à ouvrir à la place de celui qui est en train d'être
     /// supprimé.
     successor: RefCell<Option<String>>,
+    /// Ce qui suit l'ouverture d'un ticket : la liste des dernières ouvertures.
+    opened: RefCell<Option<Opened>>,
     /// Le ticket que le détail affichait au dernier rafraîchissement : une
     /// modification en cours ne survit pas à un changement de ticket.
     shown: RefCell<Option<String>>,
@@ -886,6 +891,34 @@ impl TicketsTab {
         );
     }
 
+    /// Crée un ticket « À faire » sans passer par la saisie : son titre
+    /// vient de la palette. Un toast permet de l'annuler.
+    pub(super) fn create_told(&self, name: String) {
+        let tab = self.obj().downgrade();
+        self.attempt(
+            "Le ticket n'a pas été créé",
+            move |board| {
+                let (name, tab) = (name.clone(), tab.clone());
+                async move {
+                    let created = board.create_undoable(&name, Category::Todo).await;
+                    if let (Some(id), Some(tab)) = (&created, tab.upgrade()) {
+                        tab.imp().select(Some(id.clone()));
+                    }
+                    created.is_some()
+                }
+            },
+            |imp, created| {
+                if created {
+                    imp.toast.show("Ticket créé", true);
+                }
+            },
+        );
+    }
+
+    pub(super) fn connect_opened(&self, run: Opened) {
+        self.opened.replace(Some(run));
+    }
+
     fn create_sub(&self, name: String) {
         let Some(parent) = self.selected.borrow().clone() else {
             return;
@@ -1473,6 +1506,9 @@ impl TicketsTab {
                 row.set_unfolded(true);
             }
         }
+        if let (Some(id), Some(opened)) = (&id, &*self.opened.borrow()) {
+            opened(id);
+        }
         self.selected.replace(id);
         self.refresh();
     }
@@ -1785,6 +1821,61 @@ mod tests {
             imp.todo_entry.emit_activate();
             assert!(!shown(&imp.todo_entry));
             until(async || posts(&api).await == 1).await;
+        });
+    }
+
+    #[gtk::test]
+    fn a_ticket_created_by_its_title_is_told_and_can_be_undone() {
+        let api = prepare(async {
+            let api = server().await;
+            mount_project(&api).await;
+            Mock::given(method("POST"))
+                .and(path(format!("/v1/projects/{PROJECT}/tickets")))
+                .and(body_json(json!({ "name": "Sauvegarde", "statusId": TODO })))
+                .respond_with(ResponseTemplate::new(201).set_body_json(ticket(
+                    9,
+                    "Sauvegarde",
+                    TODO,
+                    2,
+                    json!({}),
+                )))
+                .expect(1)
+                .mount(&api)
+                .await;
+            Mock::given(method("DELETE"))
+                .and(path(format!("/v1/tickets/{}", id(9))))
+                .respond_with(ResponseTemplate::new(204))
+                .expect(1)
+                .mount(&api)
+                .await;
+            api
+        });
+        on_gtk_loop(async {
+            let tab = tab(&api).await;
+            let imp = tab.imp();
+            // Chaque ticket ouvert dans le détail est signalé.
+            let opened = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+            tab.connect_opened({
+                let opened = opened.clone();
+                move |ticket| opened.borrow_mut().push(ticket.to_owned())
+            });
+
+            // Le titre vient de la palette : aucune saisie ne s'ouvre.
+            tab.create("Sauvegarde");
+            until(async || imp.toast.is_shown()).await;
+            assert!(!shown(&imp.todo_entry));
+            assert_eq!(imp.toast.text(), "Ticket créé");
+            assert!(imp.toast.offers_undo());
+            assert_eq!(*opened.borrow(), [id(9)]);
+
+            imp.toast.undo();
+            let deleted = async || {
+                let requests = api.received_requests().await.unwrap_or_default();
+                requests
+                    .iter()
+                    .any(|request| request.method.as_str() == "DELETE")
+            };
+            until(deleted).await;
         });
     }
 

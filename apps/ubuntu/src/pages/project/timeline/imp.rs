@@ -140,6 +140,18 @@ impl Timeline {
         self.render();
     }
 
+    /// Montre la période de `day`, la carte `unfolded` dépliée sur ses
+    /// sous-tickets.
+    pub(super) fn show_day(&self, day: chrono::NaiveDate, unfolded: Option<&str>) {
+        if !self.shown_period(self.today()).holds(day) {
+            self.period.set(Some(Period::around(day)));
+        }
+        if let Some(card) = unfolded {
+            self.unfolded.borrow_mut().insert(card.to_owned());
+        }
+        self.render();
+    }
+
     fn today(&self) -> chrono::NaiveDate {
         self.today.get().unwrap_or_else(dates::today)
     }
@@ -298,6 +310,37 @@ mod tests {
             }
         }
         ids
+    }
+
+    #[gtk::test]
+    fn the_period_of_a_day_is_shown_on_request() {
+        let api = prepare(project());
+        on_gtk_loop(async {
+            crate::testing::init_widgets();
+            let session = session(api.uri(), MemoryStore::holding("renouv-1"), None);
+            session.restore().await;
+            let board = Board::new(&session);
+            let timeline: super::super::Timeline = glib::Object::new();
+            let imp = timeline.imp();
+            let today = NaiveDate::from_ymd_opt(2026, 12, 28).expect("un jour qui existe");
+            imp.today.set(Some(today));
+            timeline.setup(&board);
+            board.open(PROJECT).await;
+
+            // Un jour déjà à l'écran : la période reste celle du jour.
+            timeline.show_day(today, None);
+            assert_eq!(imp.period.get(), None);
+            assert_eq!(shown(imp), [id(2), id(1)]);
+
+            // Un jour ancien : sa période, la carte dépliée sur ses
+            // sous-tickets.
+            let old = NaiveDate::from_ymd_opt(2026, 3, 4).expect("un jour qui existe");
+            timeline.show_day(old, Some(&id(1)));
+            let period = imp.period.get().expect("une autre période");
+            assert!(period.holds(old));
+            assert!(!period.holds(today));
+            assert!(imp.unfolded.borrow().contains(&id(1)));
+        });
     }
 
     #[gtk::test]

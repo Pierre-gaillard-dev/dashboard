@@ -95,6 +95,10 @@ impl HistoryDialog {
         self.refresh();
     }
 
+    pub(super) fn look_for(&self, title: &str) {
+        self.search.set_text(title);
+    }
+
     fn set_tab(&self, tab: String) {
         self.tab.replace(tab);
         if self.board.get().is_some() {

@@ -24,6 +24,9 @@ const DEFAULT_VIEW: &str = "list";
 const DELETE_REFUSED: &str = "Le projet n'a pas été supprimé";
 const COLOR_REFUSED: &str = "La couleur n'a pas été enregistrée";
 
+/// Ce qui suit l'ouverture d'un ticket : son projet, puis le ticket.
+type TicketOpened = Box<dyn Fn(&str, &str)>;
+
 #[derive(Default, glib::Properties, gtk::CompositeTemplate)]
 #[properties(wrapper_type = super::ProjectPage)]
 #[template(resource = "/dev/overkill/Dashboard/ui/project_page.ui")]
@@ -466,6 +469,53 @@ impl ProjectPage {
         self.tickets.start_adding();
     }
 
+    /// Montre un ticket terminé sur la frise, à la période de son dernier
+    /// jour. Sans date de fin, la frise ne le montre pas : la fenêtre
+    /// « Terminés et archivés » s'ouvre sur son titre.
+    pub(super) fn show_finished(
+        &self,
+        title: &str,
+        ended: Option<chrono::NaiveDate>,
+        unfolded: Option<&str>,
+    ) {
+        let obj = self.obj();
+        obj.set_tab("tickets");
+        match ended {
+            Some(ended) => {
+                obj.set_view("timeline");
+                self.timeline.show_day(ended, unfolded);
+            }
+            None => self.show_in_history("done", title),
+        }
+    }
+
+    /// Ouvre « Terminés et archivés » sur un ticket, par son titre.
+    pub(super) fn show_in_history(&self, tab: &str, title: &str) {
+        let Some(board) = self.board.get() else {
+            return;
+        };
+        self.obj().set_tab("tickets");
+        HistoryDialog::on(board, tab, title).present(Some(&*self.obj()));
+    }
+
+    pub(super) fn create_ticket(&self, title: &str) {
+        self.obj().set_view(DEFAULT_VIEW);
+        self.obj().set_tab("tickets");
+        self.tickets.create(title);
+    }
+
+    pub(super) fn connect_ticket_opened(&self, run: TicketOpened) {
+        let page = self.obj().downgrade();
+        self.tickets.connect_opened(move |ticket| {
+            let project = page
+                .upgrade()
+                .and_then(|page| page.imp().project.borrow().as_ref().map(Project::id));
+            if let Some(project) = project {
+                run(&project, ticket);
+            }
+        });
+    }
+
     fn show_history(&self) {
         let Some(board) = self.board.get() else {
             return;
@@ -682,6 +732,24 @@ mod tests {
             // Un nouveau ticket se saisit dans la liste.
             page.start_new_ticket();
             assert_eq!(shown(), "tickets");
+        });
+    }
+
+    #[gtk::test]
+    fn a_finished_ticket_is_shown_on_the_timeline() {
+        let api = prepare(project_server(tickets()));
+        on_gtk_loop(async {
+            let (page, _) = page(&api).await;
+            let imp = page.imp();
+            page.set_tab("infos");
+            let ended = chrono::NaiveDate::from_ymd_opt(2026, 3, 4);
+            page.show_finished("Schéma de la base", ended, None);
+            assert_eq!(page.tab(), "tickets");
+            assert_eq!(page.view(), "timeline");
+            assert_eq!(
+                imp.tabs.visible_child_name().unwrap_or_default(),
+                "timeline"
+            );
         });
     }
 

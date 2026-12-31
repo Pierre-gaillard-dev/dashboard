@@ -42,7 +42,7 @@ impl Period {
         ((day - self.start).num_days() as f64 + offset) / DAYS as f64
     }
 
-    fn holds(self, day: NaiveDate) -> bool {
+    pub fn holds(self, day: NaiveDate) -> bool {
         (0..DAYS).contains(&(day - self.start).num_days())
     }
 

@@ -20,4 +20,13 @@ impl HistoryDialog {
         dialog.imp().setup(board);
         dialog
     }
+
+    /// Ouvre la fenêtre sur un ticket : l'onglet `done` ou `archived`, la
+    /// recherche sur son titre.
+    pub fn on(board: &Board, tab: &str, title: &str) -> Self {
+        let dialog = Self::new(board);
+        dialog.set_tab(tab);
+        dialog.imp().look_for(title);
+        dialog
+    }
 }

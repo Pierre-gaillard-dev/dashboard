@@ -42,6 +42,35 @@ impl ProjectPage {
         self.imp().want_ticket(ticket);
     }
 
+    /// Montre un ticket terminé du projet qui vient de s'ouvrir : sur la
+    /// frise à la période de `ended`, ou sans date de fin dans « Terminés et
+    /// archivés », sur son titre. `unfolded` : la carte à déplier sur ses
+    /// sous-tickets.
+    pub fn show_finished(
+        &self,
+        title: &str,
+        ended: Option<chrono::NaiveDate>,
+        unfolded: Option<&str>,
+    ) {
+        self.imp().show_finished(title, ended, unfolded);
+    }
+
+    /// Ouvre « Terminés et archivés » sur un ticket archivé, par son titre.
+    pub fn show_archived(&self, title: &str) {
+        self.imp().show_in_history("archived", title);
+    }
+
+    /// Crée un ticket « À faire » de ce titre dans le projet affiché.
+    pub fn create_ticket(&self, title: &str) {
+        self.imp().create_ticket(title);
+    }
+
+    /// `run` reçoit le projet et l'identifiant de chaque ticket ouvert dans
+    /// le détail.
+    pub fn connect_ticket_opened(&self, run: impl Fn(&str, &str) + 'static) {
+        self.imp().connect_ticket_opened(Box::new(run));
+    }
+
     /// Ouvre la saisie d'un nouveau ticket.
     pub fn start_new_ticket(&self) {
         self.imp().start_new_ticket();
