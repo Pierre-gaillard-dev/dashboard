@@ -102,34 +102,11 @@ template $OverkillProjectsPage: Box {
       };
     }
 
+    // Jamais lus, et le serveur ne répond pas.
     StackPage {
-      name: "message";
+      name: "failed";
 
-      child: Box {
-        orientation: vertical;
-        halign: center;
-        valign: center;
-
-        styles [
-          "page-message",
-        ]
-
-        Label message {
-          styles [
-            "muted",
-          ]
-        }
-
-        Button retry {
-          label: "Réessayer";
-          halign: center;
-
-          styles [
-            "btn",
-            "btn-secondary",
-          ]
-        }
-      };
+      child: $OverkillEclipse eclipse {};
     }
 
     // Aucun projet : de quoi créer le premier.

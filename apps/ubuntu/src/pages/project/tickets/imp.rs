@@ -152,6 +152,8 @@ pub struct TicketsTab {
     sub_entry: TemplateChild<gtk::Entry>,
     #[template_child]
     frame: TemplateChild<gtk::Overlay>,
+    #[template_child]
+    eclipse: TemplateChild<ui::Eclipse>,
     toast: ui::Toast,
 
     board: OnceCell<Board>,
@@ -186,6 +188,7 @@ impl ObjectSubclass for TicketsTab {
 
     fn class_init(klass: &mut Self::Class) {
         Split::ensure_type();
+        ui::Eclipse::ensure_type();
         klass.bind_template();
         klass.set_css_name("tickets-tab");
     }
@@ -284,6 +287,11 @@ impl TicketsTab {
         ));
         let toast = self.toast.clone();
         board.link().connect_called(move || toast.dismiss_refusal());
+        board
+            .link()
+            .bind_property("retrying", &*self.eclipse, "retrying")
+            .sync_create()
+            .build();
         self.show_state();
         self.refresh();
     }
@@ -419,14 +427,6 @@ impl TicketsTab {
             imp.sub_entry.grab_focus();
         });
         plain("undo", Self::undo);
-        plain("reload", |imp| {
-            let board = imp.board().clone();
-            glib::spawn_future_local(async move {
-                if let Some(project) = board.project() {
-                    board.open(&project).await;
-                }
-            });
-        });
         self.obj().insert_action_group("tickets", Some(&group));
     }
 
@@ -2221,6 +2221,32 @@ mod tests {
                 .map(|request| request.url.path().to_owned())
                 .collect();
             assert_eq!(deleted, [format!("/v1/tickets/{}", id(5))]);
+        });
+    }
+
+    #[gtk::test]
+    fn tickets_never_read_show_the_eclipse_when_the_server_is_silent() {
+        let api = prepare(lone_server());
+        on_gtk_loop(async {
+            crate::testing::init_widgets();
+            let session = session(api.uri(), MemoryStore::holding("renouv-1"), None);
+            session.restore().await;
+            stop(api);
+            let board = Board::new(&session);
+            let tab: super::super::TicketsTab = glib::Object::new();
+            tab.setup(&board);
+            board.open(PROJECT).await;
+
+            let imp = tab.imp();
+            assert_eq!(imp.stack.visible_child_name().as_deref(), Some("failed"));
+            assert!(board.link().offline());
+            // Le bouton de l'éclipse suit l'essai en cours.
+            assert!(!imp.eclipse.retrying());
+            let trial = glib::spawn_future_local(async move { session.retry().await });
+            until(async || imp.eclipse.retrying()).await;
+            assert!(!trial.await.expect("l'essai va au bout"));
+            assert!(!imp.eclipse.retrying());
+            assert_eq!(imp.stack.visible_child_name().as_deref(), Some("failed"));
         });
     }
 

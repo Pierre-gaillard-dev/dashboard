@@ -224,11 +224,19 @@ impl Window {
 
         let retry = gio::SimpleAction::new("retry-link", None);
         retry.connect_activate(glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
             #[weak]
             session,
             move |_, _| {
                 glib::spawn_future_local(async move {
-                    session.retry().await;
+                    // Le retour du serveur fait tout relire (`restored`).
+                    // S'il n'était pas coupé mais en panne, rien ne le
+                    // signale : la relecture se demande ici.
+                    let cut = session.link().offline();
+                    if session.retry().await && !cut {
+                        imp.reread();
+                    }
                 });
             }
         ));

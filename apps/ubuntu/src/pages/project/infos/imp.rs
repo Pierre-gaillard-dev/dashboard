@@ -65,6 +65,10 @@ pub struct InfosTab {
     #[template_child]
     frame: TemplateChild<gtk::Overlay>,
     #[template_child]
+    views: TemplateChild<gtk::Stack>,
+    #[template_child]
+    eclipse: TemplateChild<ui::Eclipse>,
+    #[template_child]
     cover: TemplateChild<gtk::Overlay>,
     #[template_child]
     cover_picture: TemplateChild<gtk::Picture>,
@@ -193,6 +197,8 @@ pub struct InfosTab {
     pub(super) project: RefCell<Option<String>>,
     /// La fiche du projet affiché a été lue.
     loaded: Cell<bool>,
+    /// La fiche montrée a été lue : une relecture qui échoue la laisse.
+    read: Cell<bool>,
     /// La fiche affichée, et la langue de la présentation montrée.
     pub(super) info: RefCell<ProjectInfo>,
     language: RefCell<Option<String>>,
@@ -229,6 +235,7 @@ impl ObjectSubclass for InfosTab {
 
     fn class_init(klass: &mut Self::Class) {
         ui::Month::ensure_type();
+        ui::Eclipse::ensure_type();
         klass.bind_template();
         klass.set_css_name("infos-tab");
     }
@@ -294,6 +301,11 @@ impl InfosTab {
         projects
             .link()
             .connect_called(move || toast.dismiss_refusal());
+        projects
+            .link()
+            .bind_property("retrying", &*self.eclipse, "retrying")
+            .sync_create()
+            .build();
         self.toast.connect_undo(glib::clone!(
             #[weak(rename_to = imp)]
             self,
@@ -798,6 +810,8 @@ impl InfosTab {
         self.close_page();
         self.close_panels();
         self.paint_as(&project.color());
+        self.read.set(false);
+        self.views.set_visible_child_name("loading");
         self.fill(&ProjectInfo::default());
         self.fill_features();
     }
@@ -831,8 +845,20 @@ impl InfosTab {
                     return;
                 }
                 match info {
-                    Some(info) => imp.fill(&info),
-                    None => imp.loaded.set(false),
+                    Some(info) => {
+                        imp.fill(&info);
+                        imp.read.set(true);
+                        imp.views.set_visible_child_name("sheet");
+                    }
+                    None => {
+                        imp.loaded.set(false);
+                        if imp.read.get() {
+                            // La fiche affichée reste : le lien dit la coupure.
+                            projects.link().reading_failed();
+                        } else {
+                            imp.views.set_visible_child_name("failed");
+                        }
+                    }
                 }
             }
         ));
@@ -1102,6 +1128,40 @@ mod tests {
             names.push(widget.widget_name().to_string());
         }
         names
+    }
+
+    #[gtk::test]
+    fn a_sheet_never_read_shows_the_eclipse_until_the_server_answers() {
+        let api = prepare(server());
+        on_gtk_loop(async {
+            crate::testing::init_widgets();
+            let session = session(api.uri(), MemoryStore::holding("renouv-1"), None);
+            session.restore().await;
+            let tab: super::super::InfosTab = glib::Object::new();
+            tab.setup(&Projects::new(&session), &Board::new(&session));
+            tab.show(&Project::new(PROJECT, "Overkill", "blue"));
+            let imp = tab.imp();
+            assert_eq!(imp.views.visible_child_name().as_deref(), Some("loading"));
+
+            // Le faux serveur ne connaît pas encore le projet.
+            tab.load();
+            until(async || imp.views.visible_child_name().as_deref() == Some("failed")).await;
+
+            // Il répond : la fiche relue prend la place de l'éclipse.
+            for (route, body) in [
+                ("/v1/stacks".to_owned(), json!([stack(RUST, "Rust")])),
+                (format!("/v1/projects/{PROJECT}"), project(FRENCH)),
+            ] {
+                Mock::given(method("GET"))
+                    .and(path(route))
+                    .respond_with(ResponseTemplate::new(200).set_body_json(body))
+                    .mount(&api)
+                    .await;
+            }
+            tab.load();
+            until(async || imp.views.visible_child_name().as_deref() == Some("sheet")).await;
+            assert_eq!(imp.description.label(), FRENCH);
+        });
     }
 
     #[gtk::test]

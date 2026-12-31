@@ -52,9 +52,7 @@ pub struct ProjectsPage {
     #[template_child]
     pub(super) lines: TemplateChild<gtk::Box>,
     #[template_child]
-    message: TemplateChild<gtk::Label>,
-    #[template_child]
-    retry: TemplateChild<gtk::Button>,
+    eclipse: TemplateChild<ui::Eclipse>,
     #[template_child]
     list: TemplateChild<gtk::Overlay>,
     #[template_child]
@@ -79,6 +77,7 @@ impl ObjectSubclass for ProjectsPage {
 
     fn class_init(klass: &mut Self::Class) {
         ui::Rail::ensure_type();
+        ui::Eclipse::ensure_type();
         klass.bind_template();
         klass.set_css_name("projects-page");
         klass.install_property_action("projects.view", "view");
@@ -158,13 +157,11 @@ impl ProjectsPage {
             self,
             move || imp.restore_deleted()
         ));
-        self.retry.connect_clicked(glib::clone!(
-            #[weak]
-            projects,
-            move |_| {
-                glib::spawn_future_local(async move { projects.load().await });
-            }
-        ));
+        projects
+            .link()
+            .bind_property("retrying", &*self.eclipse, "retrying")
+            .sync_create()
+            .build();
         self.refresh();
     }
 
@@ -177,22 +174,19 @@ impl ProjectsPage {
         self.shown.set_visible_child_name(&self.view.borrow());
     }
 
-    /// Choisit entre l'attente, un message, l'invitation à créer un projet
+    /// Choisit entre l'attente, l'éclipse, l'invitation à créer un projet
     /// et la liste, puis met à jour ce qui dépend des dates des projets.
     fn refresh(&self) {
         let Some(projects) = self.projects.get() else {
             return;
         };
         let empty = projects.list().n_items() == 0;
-        let (page, can_retry) = match projects.state() {
-            LoadState::Failed if empty => ("message", true),
-            LoadState::Ready if empty => ("empty", false),
-            _ if empty => ("loading", false),
-            _ => ("list", false),
+        let page = match projects.state() {
+            LoadState::Failed if empty => "failed",
+            LoadState::Ready if empty => "empty",
+            _ if empty => "loading",
+            _ => "list",
         };
-        self.message
-            .set_label("Les projets n'ont pas pu être chargés.");
-        self.retry.set_visible(can_retry);
         self.stack.set_visible_child_name(page);
 
         // « Terminés 5 » ne s'affiche pas sans projet terminé ni supprimé, le
@@ -1081,6 +1075,19 @@ mod tests {
                     format!("/v1/projects/{EDITOR}/move"),
                     json!({ "position": 0 })
                 )]
+            );
+        });
+    }
+
+    #[gtk::test]
+    fn projects_never_read_show_the_eclipse() {
+        let api = prepare(server());
+        on_gtk_loop(async {
+            // Le faux serveur ne connaît pas la liste des projets.
+            let (page, _) = page(&api).await;
+            assert_eq!(
+                page.imp().stack.visible_child_name().as_deref(),
+                Some("failed")
             );
         });
     }

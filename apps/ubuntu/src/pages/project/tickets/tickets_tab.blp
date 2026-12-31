@@ -19,37 +19,11 @@ template $OverkillTicketsTab: Adw.Bin {
         };
       }
 
+      // Jamais lus, et le serveur ne répond pas.
       StackPage {
         name: "failed";
 
-        child: Box {
-          orientation: vertical;
-          halign: center;
-          valign: center;
-
-          styles [
-            "page-message",
-          ]
-
-          Label {
-            label: "Les tickets n'ont pas pu être chargés.";
-
-            styles [
-              "muted",
-            ]
-          }
-
-          Button {
-            label: "Réessayer";
-            halign: center;
-            action-name: "tickets.reload";
-
-            styles [
-              "btn",
-              "btn-secondary",
-            ]
-          }
-        };
+        child: $OverkillEclipse eclipse {};
       }
 
       StackPage {

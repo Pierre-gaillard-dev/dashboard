@@ -1,0 +1,30 @@
+/* L'éclipse d'une page qui n'a pas pu être lue. Le dessin fait 580 × 520 px,
+   lueur comprise : il déborde de 110 px autour du disque, et le titre
+   remonte de 22 px dans la lueur. */
+eclipse {
+  border-spacing: var(--space-10);
+}
+
+eclipse picture {
+  margin: -110px -110px -132px;
+}
+
+eclipse .eclipse-title {
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 700;
+}
+
+eclipse .eclipse-text {
+  margin-bottom: var(--space-10);
+  color: var(--fg-muted);
+  font-size: 15px;
+}
+
+eclipse button box {
+  border-spacing: var(--space-8);
+}
+
+eclipse button image {
+  -gtk-icon-size: 16px;
+}

@@ -76,14 +76,14 @@
 /* Une icône qui tourne : la synchronisation, un essai en cours. Sur un
    bouton, seule son icône tourne. */
 image.turning,
-button.turning > image {
+button.turning image {
   animation: spinner-turn 1100ms linear infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .spinner,
   image.turning,
-  button.turning > image {
+  button.turning image {
     animation: none;
   }
 }

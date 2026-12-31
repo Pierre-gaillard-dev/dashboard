@@ -5,880 +5,97 @@ template $OverkillInfosTab: Box {
   Overlay frame {
     hexpand: true;
 
-    child: Box {
-      styles [
-        "infos",
-      ]
-
-      ScrolledWindow {
-        hscrollbar-policy: never;
-        hexpand: true;
+    child: Stack views {
+      StackPage {
+        name: "loading";
 
         child: Box {
-          orientation: vertical;
+          halign: center;
+          valign: center;
+          accessible-role: presentation;
 
           styles [
-            "infos-main",
+            "spinner",
           ]
-
-          Overlay cover {
-            overflow: hidden;
-
-            styles [
-              "project-cover",
-            ]
-
-            child: Picture cover_picture {
-              content-fit: cover;
-              can-shrink: true;
-              accessible-role: presentation;
-            };
-
-            [overlay]
-            Box cover_planet {
-              halign: end;
-              valign: start;
-
-              styles [
-                "planet",
-              ]
-            }
-
-            [overlay]
-            MenuButton image_button {
-              halign: start;
-              valign: end;
-
-              styles [
-                "cover-button",
-              ]
-
-              child: Box {
-                Image {
-                  icon-name: "ph-image-symbolic";
-                }
-
-                Label image_label {
-                  label: "Ajouter une image";
-                }
-              };
-
-              popover: Popover image_panel {
-                has-arrow: false;
-                halign: start;
-
-                styles [
-                  "menu",
-                  "panel",
-                ]
-
-                child: Box {
-                  orientation: vertical;
-
-                  Box {
-                    orientation: vertical;
-
-                    styles [
-                      "form-field",
-                    ]
-
-                    Label {
-                      label: "Adresse de l'image";
-                      xalign: 0;
-                    }
-
-                    Entry image_entry {
-                      placeholder-text: "https://…";
-                      input-purpose: url;
-                      max-length: 2048;
-
-                      accessibility {
-                        label: "Adresse de l'image";
-                      }
-                    }
-
-                    Label image_error {
-                      visible: false;
-                      xalign: 0;
-                      wrap: true;
-
-                      styles [
-                        "error",
-                      ]
-                    }
-                  }
-
-                  Box {
-                    styles [
-                      "in-place-actions",
-                    ]
-
-                    Button {
-                      label: "Enregistrer";
-                      action-name: "infos.save-image";
-
-                      styles [
-                        "btn",
-                        "btn-primary",
-                        "small",
-                      ]
-                    }
-
-                    Button {
-                      label: "Annuler";
-                      action-name: "infos.close-panels";
-
-                      styles [
-                        "btn-quiet",
-                        "text",
-                      ]
-                    }
-                  }
-                };
-              };
-            }
-          }
-
-          Box {
-            orientation: vertical;
-
-            styles [
-              "block",
-            ]
-
-            Box {
-              Label {
-                label: "Présentation";
-                xalign: 0;
-                hexpand: true;
-
-                styles [
-                  "block-title",
-                ]
-              }
-
-              Box languages {
-                styles [
-                  "tabs",
-                ]
-              }
-            }
-
-            // La page du portfolio dans une langue : son titre, son texte, son adresse.
-            Stack page_stack {
-              vhomogeneous: false;
-
-              StackPage {
-                name: "read";
-
-                child: Button {
-                  tooltip-text: "Modifier la présentation";
-                  action-name: "infos.edit-page";
-
-                  styles [
-                    "in-place",
-                  ]
-
-                  child: Box {
-                    orientation: vertical;
-
-                    styles [
-                      "page-text",
-                    ]
-
-                    Label meta_title {
-                      xalign: 0;
-                      wrap: true;
-                      wrap-mode: word_char;
-
-                      styles [
-                        "meta-title",
-                      ]
-                    }
-
-                    Label description {
-                      xalign: 0;
-                      wrap: true;
-                      wrap-mode: word_char;
-
-                      styles [
-                        "description",
-                      ]
-                    }
-
-                    Box {
-                      styles [
-                        "address",
-                      ]
-
-                      Label {
-                        label: "Adresse :";
-
-                        styles [
-                          "muted",
-                        ]
-                      }
-
-                      Label slug {
-                        xalign: 0;
-                        ellipsize: end;
-                      }
-                    }
-                  };
-                };
-              }
-
-              StackPage {
-                name: "edit";
-
-                child: Box page_edit {
-                  orientation: vertical;
-
-                  styles [
-                    "in-place-edit",
-                  ]
-
-                  Box {
-                    orientation: vertical;
-
-                    styles [
-                      "form-field",
-                    ]
-
-                    Label {
-                      label: "Titre de la page";
-                      xalign: 0;
-                    }
-
-                    Entry meta_entry {
-                      placeholder-text: "Titre affiché par le portfolio";
-                      max-length: 200;
-
-                      accessibility {
-                        label: "Titre de la page";
-                      }
-                    }
-                  }
-
-                  Box {
-                    orientation: vertical;
-
-                    styles [
-                      "form-field",
-                    ]
-
-                    Box {
-                      Label {
-                        label: "Présentation";
-                        xalign: 0;
-                        hexpand: true;
-                      }
-
-                      Label description_count {}
-                    }
-
-                    ScrolledWindow {
-                      hscrollbar-policy: never;
-                      min-content-height: 110;
-                      max-content-height: 320;
-                      propagate-natural-height: true;
-
-                      styles [
-                        "in-place-field",
-                      ]
-
-                      child: TextView description_view {
-                        wrap-mode: word_char;
-                        accepts-tab: false;
-
-                        accessibility {
-                          label: "Présentation du projet";
-                        }
-                      };
-                    }
-                  }
-
-                  Box {
-                    orientation: vertical;
-
-                    styles [
-                      "form-field",
-                    ]
-
-                    Label {
-                      label: "Adresse de la page";
-                      xalign: 0;
-                    }
-
-                    Entry slug_entry {
-                      placeholder-text: "mon-projet";
-                      max-length: 120;
-
-                      accessibility {
-                        label: "Adresse de la page";
-                      }
-                    }
-
-                    Label slug_error {
-                      visible: false;
-                      xalign: 0;
-                      wrap: true;
-
-                      styles [
-                        "error",
-                      ]
-                    }
-                  }
-
-                  Box {
-                    styles [
-                      "in-place-actions",
-                    ]
-
-                    Button {
-                      label: "Enregistrer";
-                      action-name: "infos.save-page";
-
-                      styles [
-                        "btn",
-                        "btn-primary",
-                        "small",
-                      ]
-                    }
-
-                    Button {
-                      label: "Annuler";
-                      action-name: "infos.cancel-page";
-
-                      styles [
-                        "btn-quiet",
-                        "text",
-                      ]
-                    }
-
-                    Label page_hint {
-                      xalign: 1;
-                      hexpand: true;
-                      ellipsize: end;
-
-                      styles [
-                        "t-caption",
-                        "muted",
-                      ]
-                    }
-                  }
-                };
-              }
-            }
-          }
-
-          Box blocs_block {
-            orientation: vertical;
-
-            styles [
-              "block",
-            ]
-
-            Label {
-              label: "Contenu de la page";
-              xalign: 0;
-
-              styles [
-                "block-title",
-              ]
-            }
-
-            Box blocs {
-              orientation: vertical;
-            }
-
-            MenuButton add_bloc_button {
-              halign: start;
-
-              styles [
-                "btn-quiet",
-                "add-bloc",
-              ]
-
-              child: Box {
-                Image {
-                  icon-name: "ph-plus-symbolic";
-                }
-
-                Label {
-                  label: "Ajouter un bloc";
-                }
-              };
-
-              popover: Popover {
-                has-arrow: false;
-                halign: start;
-
-                accessibility {
-                  label: "Type de bloc";
-                }
-
-                styles [
-                  "menu",
-                ]
-
-                child: Box {
-                  orientation: vertical;
-
-                  Button {
-                    action-name: "infos.add-bloc";
-                    action-target: "'text'";
-
-                    styles [
-                      "menu-row",
-                      "two-lines",
-                    ]
-
-                    child: Box {
-                      Image {
-                        icon-name: "ph-text-align-left-symbolic";
-                      }
-
-                      Box {
-                        orientation: vertical;
-                        valign: center;
-
-                        Label {
-                          label: "Texte";
-                          xalign: 0;
-                        }
-
-                        Label {
-                          label: "Un titre et du contenu";
-                          xalign: 0;
-
-                          styles [
-                            "t-caption",
-                            "muted",
-                          ]
-                        }
-                      }
-                    };
-                  }
-
-                  Button {
-                    action-name: "infos.add-bloc";
-                    action-target: "'demo'";
-
-                    styles [
-                      "menu-row",
-                      "two-lines",
-                    ]
-
-                    child: Box {
-                      Image {
-                        icon-name: "ph-browser-symbolic";
-                      }
-
-                      Box {
-                        orientation: vertical;
-                        valign: center;
-
-                        Label {
-                          label: "Démo";
-                          xalign: 0;
-                        }
-
-                        Label {
-                          label: "Une page intégrée";
-                          xalign: 0;
-
-                          styles [
-                            "t-caption",
-                            "muted",
-                          ]
-                        }
-                      }
-                    };
-                  }
-
-                  Button {
-                    action-name: "infos.add-bloc";
-                    action-target: "'video'";
-
-                    styles [
-                      "menu-row",
-                      "two-lines",
-                    ]
-
-                    child: Box {
-                      Image {
-                        icon-name: "ph-play-symbolic";
-                      }
-
-                      Box {
-                        orientation: vertical;
-                        valign: center;
-
-                        Label {
-                          label: "Vidéo";
-                          xalign: 0;
-                        }
-
-                        Label {
-                          label: "Une vidéo intégrée";
-                          xalign: 0;
-
-                          styles [
-                            "t-caption",
-                            "muted",
-                          ]
-                        }
-                      }
-                    };
-                  }
-                };
-              };
-            }
-          }
         };
       }
 
-      Box {
-        orientation: vertical;
-        width-request: 300;
-        // Sans ça, ses libellés extensibles lui feraient prendre la place du contenu.
-        hexpand: false;
+      // Jamais lue, et le serveur ne répond pas.
+      StackPage {
+        name: "failed";
 
-        styles [
-          "infos-aside",
-        ]
+        child: $OverkillEclipse eclipse {};
+      }
 
-        Box {
-          orientation: vertical;
+      StackPage {
+        name: "sheet";
 
+        child: Box {
           styles [
-            "block",
+            "infos",
           ]
 
-          Label {
-            label: "Portfolio";
-            xalign: 0;
+          ScrolledWindow {
+            hscrollbar-policy: never;
+            hexpand: true;
 
-            styles [
-              "block-title",
-            ]
-          }
-
-          Box {
-            styles [
-              "line",
-            ]
-
-            Label {
-              label: "Visible en ligne";
-              xalign: 0;
-              hexpand: true;
-            }
-
-            Switch public {
-              valign: center;
-
-              accessibility {
-                label: "Visible en ligne";
-              }
-            }
-          }
-
-          Box {
-            styles [
-              "line",
-            ]
-
-            Label {
-              label: "Mis en avant";
-              xalign: 0;
-              hexpand: true;
-            }
-
-            Switch featured {
-              valign: center;
-
-              accessibility {
-                label: "Mis en avant";
-              }
-            }
-          }
-
-          Label completeness {
-            xalign: 0;
-            wrap: true;
-
-            styles [
-              "t-caption",
-              "muted",
-            ]
-          }
-        }
-
-        Box {
-          orientation: vertical;
-
-          styles [
-            "block",
-          ]
-
-          Box {
-            Label {
-              label: "Liens";
-              xalign: 0;
-              hexpand: true;
+            child: Box {
+              orientation: vertical;
 
               styles [
-                "block-title",
-              ]
-            }
-
-            MenuButton links_button {
-              icon-name: "ph-pencil-simple-symbolic";
-              tooltip-text: "Modifier les liens";
-
-              styles [
-                "btn-quiet",
-                "pencil",
+                "infos-main",
               ]
 
-              popover: Popover links_panel {
-                has-arrow: false;
-                halign: end;
+              Overlay cover {
+                overflow: hidden;
 
                 styles [
-                  "menu",
-                  "panel",
+                  "project-cover",
                 ]
 
-                child: Box {
-                  orientation: vertical;
-
-                  Box {
-                    orientation: vertical;
-
-                    styles [
-                      "form-field",
-                    ]
-
-                    Label {
-                      label: "Dépôt GitHub";
-                      xalign: 0;
-                    }
-
-                    Entry github_entry {
-                      placeholder-text: "https://github.com/…";
-                      input-purpose: url;
-                      max-length: 2048;
-
-                      accessibility {
-                        label: "Dépôt GitHub";
-                      }
-                    }
-
-                    Label github_error {
-                      visible: false;
-                      xalign: 0;
-                      wrap: true;
-
-                      styles [
-                        "error",
-                      ]
-                    }
-                  }
-
-                  Box {
-                    orientation: vertical;
-
-                    styles [
-                      "form-field",
-                    ]
-
-                    Label {
-                      label: "Site en ligne";
-                      xalign: 0;
-                    }
-
-                    Entry site_entry {
-                      placeholder-text: "https://…";
-                      input-purpose: url;
-                      max-length: 2048;
-
-                      accessibility {
-                        label: "Site en ligne";
-                      }
-                    }
-
-                    Label site_error {
-                      visible: false;
-                      xalign: 0;
-                      wrap: true;
-
-                      styles [
-                        "error",
-                      ]
-                    }
-                  }
-
-                  Box {
-                    styles [
-                      "in-place-actions",
-                    ]
-
-                    Button {
-                      label: "Enregistrer";
-                      action-name: "infos.save-links";
-
-                      styles [
-                        "btn",
-                        "btn-primary",
-                        "small",
-                      ]
-                    }
-
-                    Button {
-                      label: "Annuler";
-                      action-name: "infos.close-panels";
-
-                      styles [
-                        "btn-quiet",
-                        "text",
-                      ]
-                    }
-                  }
+                child: Picture cover_picture {
+                  content-fit: cover;
+                  can-shrink: true;
+                  accessible-role: presentation;
                 };
-              };
-            }
-          }
 
-          Box links {
-            styles [
-              "links",
-            ]
-          }
-        }
+                [overlay]
+                Box cover_planet {
+                  halign: end;
+                  valign: start;
 
-        Box {
-          orientation: vertical;
+                  styles [
+                    "planet",
+                  ]
+                }
 
-          styles [
-            "block",
-          ]
+                [overlay]
+                MenuButton image_button {
+                  halign: start;
+                  valign: end;
 
-          Box {
-            Label {
-              label: "Technologies";
-              xalign: 0;
-              hexpand: true;
+                  styles [
+                    "cover-button",
+                  ]
 
-              styles [
-                "block-title",
-              ]
-            }
-
-            MenuButton stacks_button {
-              icon-name: "ph-pencil-simple-symbolic";
-              tooltip-text: "Choisir les technologies";
-
-              styles [
-                "btn-quiet",
-                "pencil",
-              ]
-
-              popover: Popover stacks_panel {
-                has-arrow: false;
-                halign: end;
-
-                styles [
-                  "menu",
-                  "panel",
-                  "picker",
-                ]
-
-                child: Box {
-                  orientation: vertical;
-
-                  Entry stack_search {
-                    placeholder-text: "Chercher ou créer";
-                    primary-icon-name: "ph-magnifying-glass-symbolic";
-                    max-length: 100;
-
-                    accessibility {
-                      label: "Chercher ou créer une technologie";
+                  child: Box {
+                    Image {
+                      icon-name: "ph-image-symbolic";
                     }
-                  }
 
-                  ScrolledWindow {
-                    hscrollbar-policy: never;
-                    max-content-height: 232;
-                    propagate-natural-height: true;
+                    Label image_label {
+                      label: "Ajouter une image";
+                    }
+                  };
 
-                    child: Box stack_rows {
-                      orientation: vertical;
-                      accessible-role: list;
+                  popover: Popover image_panel {
+                    has-arrow: false;
+                    halign: start;
 
-                      accessibility {
-                        label: "Technologies";
-                      }
-                    };
-                  }
-                };
-              };
-            }
-          }
-
-          Adw.WrapBox stacks {
-            child-spacing: 6;
-            line-spacing: 6;
-            // Sans ça, toutes les étiquettes sur une ligne élargiraient la colonne.
-            natural-line-length: 300;
-          }
-        }
-
-        Box {
-          orientation: vertical;
-
-          styles [
-            "block",
-          ]
-
-          Box {
-            Label {
-              label: "Features";
-              xalign: 0;
-              hexpand: true;
-
-              styles [
-                "block-title",
-              ]
-            }
-
-            MenuButton features_button {
-              icon-name: "ph-pencil-simple-symbolic";
-              tooltip-text: "Modifier les features";
-
-              styles [
-                "btn-quiet",
-                "pencil",
-              ]
-
-              popover: Popover features_panel {
-                has-arrow: false;
-                halign: end;
-
-                styles [
-                  "menu",
-                  "panel",
-                  "picker",
-                  "features",
-                ]
-
-                child: Stack feature_stack {
-                  vhomogeneous: false;
-
-                  StackPage {
-                    name: "list";
+                    styles [
+                      "menu",
+                      "panel",
+                    ]
 
                     child: Box {
                       orientation: vertical;
@@ -890,89 +107,30 @@ template $OverkillInfosTab: Box {
                           "form-field",
                         ]
 
-                        Entry feature_search {
-                          placeholder-text: "Chercher ou créer";
-                          primary-icon-name: "ph-magnifying-glass-symbolic";
-                          max-length: 100;
+                        Label {
+                          label: "Adresse de l'image";
+                          xalign: 0;
+                        }
+
+                        Entry image_entry {
+                          placeholder-text: "https://…";
+                          input-purpose: url;
+                          max-length: 2048;
 
                           accessibility {
-                            label: "Chercher ou créer une feature";
+                            label: "Adresse de l'image";
                           }
                         }
 
-                        Label feature_search_error {
+                        Label image_error {
                           visible: false;
                           xalign: 0;
                           wrap: true;
-                          max-width-chars: 30;
 
                           styles [
                             "error",
                           ]
                         }
-                      }
-
-                      ScrolledWindow {
-                        hscrollbar-policy: never;
-                        max-content-height: 232;
-                        propagate-natural-height: true;
-
-                        child: Box feature_rows {
-                          orientation: vertical;
-                          accessible-role: list;
-
-                          accessibility {
-                            label: "Features";
-                          }
-                        };
-                      }
-                    };
-                  }
-
-                  StackPage {
-                    name: "form";
-
-                    child: Box feature_form {
-                      orientation: vertical;
-
-                      Box {
-                        orientation: vertical;
-
-                        styles [
-                          "form-field",
-                        ]
-
-                        Entry feature_name {
-                          placeholder-text: "Nom de la feature";
-                          max-length: 100;
-
-                          accessibility {
-                            label: "Nom de la feature";
-                          }
-                        }
-
-                        Label feature_error {
-                          visible: false;
-                          xalign: 0;
-                          wrap: true;
-                          max-width-chars: 30;
-
-                          styles [
-                            "error",
-                          ]
-                        }
-                      }
-
-                      Box feature_colors {
-                        accessible-role: radio_group;
-
-                        accessibility {
-                          label: "Couleur";
-                        }
-
-                        styles [
-                          "swatches",
-                        ]
                       }
 
                       Box {
@@ -982,7 +140,7 @@ template $OverkillInfosTab: Box {
 
                         Button {
                           label: "Enregistrer";
-                          action-name: "infos.save-feature";
+                          action-name: "infos.save-image";
 
                           styles [
                             "btn",
@@ -993,54 +151,208 @@ template $OverkillInfosTab: Box {
 
                         Button {
                           label: "Annuler";
-                          action-name: "infos.list-features";
+                          action-name: "infos.close-panels";
 
                           styles [
                             "btn-quiet",
                             "text",
                           ]
                         }
+                      }
+                    };
+                  };
+                }
+              }
 
-                        Button {
-                          icon-name: "ph-trash-symbolic";
-                          tooltip-text: "Supprimer la feature";
-                          action-name: "infos.ask-delete-feature";
-                          halign: end;
-                          hexpand: true;
+              Box {
+                orientation: vertical;
+
+                styles [
+                  "block",
+                ]
+
+                Box {
+                  Label {
+                    label: "Présentation";
+                    xalign: 0;
+                    hexpand: true;
+
+                    styles [
+                      "block-title",
+                    ]
+                  }
+
+                  Box languages {
+                    styles [
+                      "tabs",
+                    ]
+                  }
+                }
+
+                // La page du portfolio dans une langue : son titre, son texte, son adresse.
+                Stack page_stack {
+                  vhomogeneous: false;
+
+                  StackPage {
+                    name: "read";
+
+                    child: Button {
+                      tooltip-text: "Modifier la présentation";
+                      action-name: "infos.edit-page";
+
+                      styles [
+                        "in-place",
+                      ]
+
+                      child: Box {
+                        orientation: vertical;
+
+                        styles [
+                          "page-text",
+                        ]
+
+                        Label meta_title {
+                          xalign: 0;
+                          wrap: true;
+                          wrap-mode: word_char;
 
                           styles [
-                            "btn-quiet",
+                            "meta-title",
                           ]
                         }
-                      }
+
+                        Label description {
+                          xalign: 0;
+                          wrap: true;
+                          wrap-mode: word_char;
+
+                          styles [
+                            "description",
+                          ]
+                        }
+
+                        Box {
+                          styles [
+                            "address",
+                          ]
+
+                          Label {
+                            label: "Adresse :";
+
+                            styles [
+                              "muted",
+                            ]
+                          }
+
+                          Label slug {
+                            xalign: 0;
+                            ellipsize: end;
+                          }
+                        }
+                      };
                     };
                   }
 
                   StackPage {
-                    name: "delete";
+                    name: "edit";
 
-                    child: Box {
+                    child: Box page_edit {
                       orientation: vertical;
 
-                      Label delete_title {
-                        xalign: 0;
-                        wrap: true;
-                        max-width-chars: 30;
+                      styles [
+                        "in-place-edit",
+                      ]
+
+                      Box {
+                        orientation: vertical;
 
                         styles [
-                          "delete-title",
+                          "form-field",
                         ]
+
+                        Label {
+                          label: "Titre de la page";
+                          xalign: 0;
+                        }
+
+                        Entry meta_entry {
+                          placeholder-text: "Titre affiché par le portfolio";
+                          max-length: 200;
+
+                          accessibility {
+                            label: "Titre de la page";
+                          }
+                        }
                       }
 
-                      Label delete_text {
-                        xalign: 0;
-                        wrap: true;
-                        max-width-chars: 30;
+                      Box {
+                        orientation: vertical;
 
                         styles [
-                          "t-caption",
-                          "muted",
+                          "form-field",
                         ]
+
+                        Box {
+                          Label {
+                            label: "Présentation";
+                            xalign: 0;
+                            hexpand: true;
+                          }
+
+                          Label description_count {}
+                        }
+
+                        ScrolledWindow {
+                          hscrollbar-policy: never;
+                          min-content-height: 110;
+                          max-content-height: 320;
+                          propagate-natural-height: true;
+
+                          styles [
+                            "in-place-field",
+                          ]
+
+                          child: TextView description_view {
+                            wrap-mode: word_char;
+                            accepts-tab: false;
+
+                            accessibility {
+                              label: "Présentation du projet";
+                            }
+                          };
+                        }
+                      }
+
+                      Box {
+                        orientation: vertical;
+
+                        styles [
+                          "form-field",
+                        ]
+
+                        Label {
+                          label: "Adresse de la page";
+                          xalign: 0;
+                        }
+
+                        Entry slug_entry {
+                          placeholder-text: "mon-projet";
+                          max-length: 120;
+
+                          accessibility {
+                            label: "Adresse de la page";
+                          }
+                        }
+
+                        Label slug_error {
+                          visible: false;
+                          xalign: 0;
+                          wrap: true;
+
+                          styles [
+                            "error",
+                          ]
+                        }
                       }
 
                       Box {
@@ -1049,19 +361,410 @@ template $OverkillInfosTab: Box {
                         ]
 
                         Button {
-                          label: "Supprimer";
-                          action-name: "infos.delete-feature";
+                          label: "Enregistrer";
+                          action-name: "infos.save-page";
 
                           styles [
                             "btn",
-                            "btn-danger",
+                            "btn-primary",
                             "small",
                           ]
                         }
 
-                        Button keep_feature {
-                          label: "Garder";
-                          action-name: "infos.keep-feature";
+                        Button {
+                          label: "Annuler";
+                          action-name: "infos.cancel-page";
+
+                          styles [
+                            "btn-quiet",
+                            "text",
+                          ]
+                        }
+
+                        Label page_hint {
+                          xalign: 1;
+                          hexpand: true;
+                          ellipsize: end;
+
+                          styles [
+                            "t-caption",
+                            "muted",
+                          ]
+                        }
+                      }
+                    };
+                  }
+                }
+              }
+
+              Box blocs_block {
+                orientation: vertical;
+
+                styles [
+                  "block",
+                ]
+
+                Label {
+                  label: "Contenu de la page";
+                  xalign: 0;
+
+                  styles [
+                    "block-title",
+                  ]
+                }
+
+                Box blocs {
+                  orientation: vertical;
+                }
+
+                MenuButton add_bloc_button {
+                  halign: start;
+
+                  styles [
+                    "btn-quiet",
+                    "add-bloc",
+                  ]
+
+                  child: Box {
+                    Image {
+                      icon-name: "ph-plus-symbolic";
+                    }
+
+                    Label {
+                      label: "Ajouter un bloc";
+                    }
+                  };
+
+                  popover: Popover {
+                    has-arrow: false;
+                    halign: start;
+
+                    accessibility {
+                      label: "Type de bloc";
+                    }
+
+                    styles [
+                      "menu",
+                    ]
+
+                    child: Box {
+                      orientation: vertical;
+
+                      Button {
+                        action-name: "infos.add-bloc";
+                        action-target: "'text'";
+
+                        styles [
+                          "menu-row",
+                          "two-lines",
+                        ]
+
+                        child: Box {
+                          Image {
+                            icon-name: "ph-text-align-left-symbolic";
+                          }
+
+                          Box {
+                            orientation: vertical;
+                            valign: center;
+
+                            Label {
+                              label: "Texte";
+                              xalign: 0;
+                            }
+
+                            Label {
+                              label: "Un titre et du contenu";
+                              xalign: 0;
+
+                              styles [
+                                "t-caption",
+                                "muted",
+                              ]
+                            }
+                          }
+                        };
+                      }
+
+                      Button {
+                        action-name: "infos.add-bloc";
+                        action-target: "'demo'";
+
+                        styles [
+                          "menu-row",
+                          "two-lines",
+                        ]
+
+                        child: Box {
+                          Image {
+                            icon-name: "ph-browser-symbolic";
+                          }
+
+                          Box {
+                            orientation: vertical;
+                            valign: center;
+
+                            Label {
+                              label: "Démo";
+                              xalign: 0;
+                            }
+
+                            Label {
+                              label: "Une page intégrée";
+                              xalign: 0;
+
+                              styles [
+                                "t-caption",
+                                "muted",
+                              ]
+                            }
+                          }
+                        };
+                      }
+
+                      Button {
+                        action-name: "infos.add-bloc";
+                        action-target: "'video'";
+
+                        styles [
+                          "menu-row",
+                          "two-lines",
+                        ]
+
+                        child: Box {
+                          Image {
+                            icon-name: "ph-play-symbolic";
+                          }
+
+                          Box {
+                            orientation: vertical;
+                            valign: center;
+
+                            Label {
+                              label: "Vidéo";
+                              xalign: 0;
+                            }
+
+                            Label {
+                              label: "Une vidéo intégrée";
+                              xalign: 0;
+
+                              styles [
+                                "t-caption",
+                                "muted",
+                              ]
+                            }
+                          }
+                        };
+                      }
+                    };
+                  };
+                }
+              }
+            };
+          }
+
+          Box {
+            orientation: vertical;
+            width-request: 300;
+            // Sans ça, ses libellés extensibles lui feraient prendre la place du contenu.
+            hexpand: false;
+
+            styles [
+              "infos-aside",
+            ]
+
+            Box {
+              orientation: vertical;
+
+              styles [
+                "block",
+              ]
+
+              Label {
+                label: "Portfolio";
+                xalign: 0;
+
+                styles [
+                  "block-title",
+                ]
+              }
+
+              Box {
+                styles [
+                  "line",
+                ]
+
+                Label {
+                  label: "Visible en ligne";
+                  xalign: 0;
+                  hexpand: true;
+                }
+
+                Switch public {
+                  valign: center;
+
+                  accessibility {
+                    label: "Visible en ligne";
+                  }
+                }
+              }
+
+              Box {
+                styles [
+                  "line",
+                ]
+
+                Label {
+                  label: "Mis en avant";
+                  xalign: 0;
+                  hexpand: true;
+                }
+
+                Switch featured {
+                  valign: center;
+
+                  accessibility {
+                    label: "Mis en avant";
+                  }
+                }
+              }
+
+              Label completeness {
+                xalign: 0;
+                wrap: true;
+
+                styles [
+                  "t-caption",
+                  "muted",
+                ]
+              }
+            }
+
+            Box {
+              orientation: vertical;
+
+              styles [
+                "block",
+              ]
+
+              Box {
+                Label {
+                  label: "Liens";
+                  xalign: 0;
+                  hexpand: true;
+
+                  styles [
+                    "block-title",
+                  ]
+                }
+
+                MenuButton links_button {
+                  icon-name: "ph-pencil-simple-symbolic";
+                  tooltip-text: "Modifier les liens";
+
+                  styles [
+                    "btn-quiet",
+                    "pencil",
+                  ]
+
+                  popover: Popover links_panel {
+                    has-arrow: false;
+                    halign: end;
+
+                    styles [
+                      "menu",
+                      "panel",
+                    ]
+
+                    child: Box {
+                      orientation: vertical;
+
+                      Box {
+                        orientation: vertical;
+
+                        styles [
+                          "form-field",
+                        ]
+
+                        Label {
+                          label: "Dépôt GitHub";
+                          xalign: 0;
+                        }
+
+                        Entry github_entry {
+                          placeholder-text: "https://github.com/…";
+                          input-purpose: url;
+                          max-length: 2048;
+
+                          accessibility {
+                            label: "Dépôt GitHub";
+                          }
+                        }
+
+                        Label github_error {
+                          visible: false;
+                          xalign: 0;
+                          wrap: true;
+
+                          styles [
+                            "error",
+                          ]
+                        }
+                      }
+
+                      Box {
+                        orientation: vertical;
+
+                        styles [
+                          "form-field",
+                        ]
+
+                        Label {
+                          label: "Site en ligne";
+                          xalign: 0;
+                        }
+
+                        Entry site_entry {
+                          placeholder-text: "https://…";
+                          input-purpose: url;
+                          max-length: 2048;
+
+                          accessibility {
+                            label: "Site en ligne";
+                          }
+                        }
+
+                        Label site_error {
+                          visible: false;
+                          xalign: 0;
+                          wrap: true;
+
+                          styles [
+                            "error",
+                          ]
+                        }
+                      }
+
+                      Box {
+                        styles [
+                          "in-place-actions",
+                        ]
+
+                        Button {
+                          label: "Enregistrer";
+                          action-name: "infos.save-links";
+
+                          styles [
+                            "btn",
+                            "btn-primary",
+                            "small",
+                          ]
+                        }
+
+                        Button {
+                          label: "Annuler";
+                          action-name: "infos.close-panels";
 
                           styles [
                             "btn-quiet",
@@ -1070,191 +773,515 @@ template $OverkillInfosTab: Box {
                         }
                       }
                     };
-                  }
-                };
-              };
-            }
-          }
+                  };
+                }
+              }
 
-          Adw.WrapBox features {
-            child-spacing: 6;
-            line-spacing: 6;
-            natural-line-length: 300;
-          }
-        }
-
-        Box {
-          orientation: vertical;
-
-          styles [
-            "block",
-          ]
-
-          Box {
-            Label {
-              label: "Période";
-              xalign: 0;
-              hexpand: true;
-
-              styles [
-                "block-title",
-              ]
-            }
-
-            MenuButton period_button {
-              icon-name: "ph-pencil-simple-symbolic";
-              tooltip-text: "Modifier la période";
-
-              styles [
-                "btn-quiet",
-                "pencil",
-              ]
-
-              popover: Popover period_panel {
-                has-arrow: false;
-                halign: end;
-
+              Box links {
                 styles [
-                  "menu",
-                  "panel",
+                  "links",
+                ]
+              }
+            }
+
+            Box {
+              orientation: vertical;
+
+              styles [
+                "block",
+              ]
+
+              Box {
+                Label {
+                  label: "Technologies";
+                  xalign: 0;
+                  hexpand: true;
+
+                  styles [
+                    "block-title",
+                  ]
+                }
+
+                MenuButton stacks_button {
+                  icon-name: "ph-pencil-simple-symbolic";
+                  tooltip-text: "Choisir les technologies";
+
+                  styles [
+                    "btn-quiet",
+                    "pencil",
+                  ]
+
+                  popover: Popover stacks_panel {
+                    has-arrow: false;
+                    halign: end;
+
+                    styles [
+                      "menu",
+                      "panel",
+                      "picker",
+                    ]
+
+                    child: Box {
+                      orientation: vertical;
+
+                      Entry stack_search {
+                        placeholder-text: "Chercher ou créer";
+                        primary-icon-name: "ph-magnifying-glass-symbolic";
+                        max-length: 100;
+
+                        accessibility {
+                          label: "Chercher ou créer une technologie";
+                        }
+                      }
+
+                      ScrolledWindow {
+                        hscrollbar-policy: never;
+                        max-content-height: 232;
+                        propagate-natural-height: true;
+
+                        child: Box stack_rows {
+                          orientation: vertical;
+                          accessible-role: list;
+
+                          accessibility {
+                            label: "Technologies";
+                          }
+                        };
+                      }
+                    };
+                  };
+                }
+              }
+
+              Adw.WrapBox stacks {
+                child-spacing: 6;
+                line-spacing: 6;
+                // Sans ça, toutes les étiquettes sur une ligne élargiraient la colonne.
+                natural-line-length: 300;
+              }
+            }
+
+            Box {
+              orientation: vertical;
+
+              styles [
+                "block",
+              ]
+
+              Box {
+                Label {
+                  label: "Features";
+                  xalign: 0;
+                  hexpand: true;
+
+                  styles [
+                    "block-title",
+                  ]
+                }
+
+                MenuButton features_button {
+                  icon-name: "ph-pencil-simple-symbolic";
+                  tooltip-text: "Modifier les features";
+
+                  styles [
+                    "btn-quiet",
+                    "pencil",
+                  ]
+
+                  popover: Popover features_panel {
+                    has-arrow: false;
+                    halign: end;
+
+                    styles [
+                      "menu",
+                      "panel",
+                      "picker",
+                      "features",
+                    ]
+
+                    child: Stack feature_stack {
+                      vhomogeneous: false;
+
+                      StackPage {
+                        name: "list";
+
+                        child: Box {
+                          orientation: vertical;
+
+                          Box {
+                            orientation: vertical;
+
+                            styles [
+                              "form-field",
+                            ]
+
+                            Entry feature_search {
+                              placeholder-text: "Chercher ou créer";
+                              primary-icon-name: "ph-magnifying-glass-symbolic";
+                              max-length: 100;
+
+                              accessibility {
+                                label: "Chercher ou créer une feature";
+                              }
+                            }
+
+                            Label feature_search_error {
+                              visible: false;
+                              xalign: 0;
+                              wrap: true;
+                              max-width-chars: 30;
+
+                              styles [
+                                "error",
+                              ]
+                            }
+                          }
+
+                          ScrolledWindow {
+                            hscrollbar-policy: never;
+                            max-content-height: 232;
+                            propagate-natural-height: true;
+
+                            child: Box feature_rows {
+                              orientation: vertical;
+                              accessible-role: list;
+
+                              accessibility {
+                                label: "Features";
+                              }
+                            };
+                          }
+                        };
+                      }
+
+                      StackPage {
+                        name: "form";
+
+                        child: Box feature_form {
+                          orientation: vertical;
+
+                          Box {
+                            orientation: vertical;
+
+                            styles [
+                              "form-field",
+                            ]
+
+                            Entry feature_name {
+                              placeholder-text: "Nom de la feature";
+                              max-length: 100;
+
+                              accessibility {
+                                label: "Nom de la feature";
+                              }
+                            }
+
+                            Label feature_error {
+                              visible: false;
+                              xalign: 0;
+                              wrap: true;
+                              max-width-chars: 30;
+
+                              styles [
+                                "error",
+                              ]
+                            }
+                          }
+
+                          Box feature_colors {
+                            accessible-role: radio_group;
+
+                            accessibility {
+                              label: "Couleur";
+                            }
+
+                            styles [
+                              "swatches",
+                            ]
+                          }
+
+                          Box {
+                            styles [
+                              "in-place-actions",
+                            ]
+
+                            Button {
+                              label: "Enregistrer";
+                              action-name: "infos.save-feature";
+
+                              styles [
+                                "btn",
+                                "btn-primary",
+                                "small",
+                              ]
+                            }
+
+                            Button {
+                              label: "Annuler";
+                              action-name: "infos.list-features";
+
+                              styles [
+                                "btn-quiet",
+                                "text",
+                              ]
+                            }
+
+                            Button {
+                              icon-name: "ph-trash-symbolic";
+                              tooltip-text: "Supprimer la feature";
+                              action-name: "infos.ask-delete-feature";
+                              halign: end;
+                              hexpand: true;
+
+                              styles [
+                                "btn-quiet",
+                              ]
+                            }
+                          }
+                        };
+                      }
+
+                      StackPage {
+                        name: "delete";
+
+                        child: Box {
+                          orientation: vertical;
+
+                          Label delete_title {
+                            xalign: 0;
+                            wrap: true;
+                            max-width-chars: 30;
+
+                            styles [
+                              "delete-title",
+                            ]
+                          }
+
+                          Label delete_text {
+                            xalign: 0;
+                            wrap: true;
+                            max-width-chars: 30;
+
+                            styles [
+                              "t-caption",
+                              "muted",
+                            ]
+                          }
+
+                          Box {
+                            styles [
+                              "in-place-actions",
+                            ]
+
+                            Button {
+                              label: "Supprimer";
+                              action-name: "infos.delete-feature";
+
+                              styles [
+                                "btn",
+                                "btn-danger",
+                                "small",
+                              ]
+                            }
+
+                            Button keep_feature {
+                              label: "Garder";
+                              action-name: "infos.keep-feature";
+
+                              styles [
+                                "btn-quiet",
+                                "text",
+                              ]
+                            }
+                          }
+                        };
+                      }
+                    };
+                  };
+                }
+              }
+
+              Adw.WrapBox features {
+                child-spacing: 6;
+                line-spacing: 6;
+                natural-line-length: 300;
+              }
+            }
+
+            Box {
+              orientation: vertical;
+
+              styles [
+                "block",
+              ]
+
+              Box {
+                Label {
+                  label: "Période";
+                  xalign: 0;
+                  hexpand: true;
+
+                  styles [
+                    "block-title",
+                  ]
+                }
+
+                MenuButton period_button {
+                  icon-name: "ph-pencil-simple-symbolic";
+                  tooltip-text: "Modifier la période";
+
+                  styles [
+                    "btn-quiet",
+                    "pencil",
+                  ]
+
+                  popover: Popover period_panel {
+                    has-arrow: false;
+                    halign: end;
+
+                    styles [
+                      "menu",
+                      "panel",
+                    ]
+
+                    child: Box {
+                      orientation: vertical;
+
+                      Box {
+                        homogeneous: true;
+
+                        styles [
+                          "period-fields",
+                        ]
+
+                        Box {
+                          orientation: vertical;
+
+                          styles [
+                            "form-field",
+                          ]
+
+                          Label {
+                            label: "Début";
+                            xalign: 0;
+                          }
+
+                          ToggleButton start_field {
+                            active: true;
+
+                            styles [
+                              "date-field",
+                            ]
+
+                            child: Box {
+                              Label start_value {
+                                xalign: 0;
+                                hexpand: true;
+                              }
+
+                              Image {
+                                icon-name: "ph-calendar-blank-symbolic";
+                              }
+                            };
+
+                            accessibility {
+                              label: "Début";
+                            }
+                          }
+                        }
+
+                        Box {
+                          orientation: vertical;
+
+                          styles [
+                            "form-field",
+                          ]
+
+                          Label {
+                            label: "Fin";
+                            xalign: 0;
+                          }
+
+                          ToggleButton end_field {
+                            group: start_field;
+
+                            styles [
+                              "date-field",
+                            ]
+
+                            child: Box {
+                              Label end_value {
+                                xalign: 0;
+                                hexpand: true;
+                              }
+
+                              Image {
+                                icon-name: "ph-calendar-blank-symbolic";
+                              }
+                            };
+
+                            accessibility {
+                              label: "Fin";
+                            }
+                          }
+                        }
+                      }
+
+                      $OverkillMonth month {}
+
+                      Button ongoing {
+                        label: "Projet en cours, sans fin";
+                        visible: false;
+                        action-name: "infos.ongoing";
+
+                        styles [
+                          "btn-quiet",
+                          "text",
+                        ]
+                      }
+                    };
+                  };
+                }
+              }
+
+              Box {
+                styles [
+                  "line",
                 ]
 
-                child: Box {
-                  orientation: vertical;
+                Label {
+                  label: "Début";
+                  xalign: 0;
+                  hexpand: true;
 
-                  Box {
-                    homogeneous: true;
+                  styles [
+                    "muted",
+                  ]
+                }
 
-                    styles [
-                      "period-fields",
-                    ]
+                Label started {}
+              }
 
-                    Box {
-                      orientation: vertical;
+              Box {
+                styles [
+                  "line",
+                ]
 
-                      styles [
-                        "form-field",
-                      ]
+                Label {
+                  label: "Fin";
+                  xalign: 0;
+                  hexpand: true;
 
-                      Label {
-                        label: "Début";
-                        xalign: 0;
-                      }
+                  styles [
+                    "muted",
+                  ]
+                }
 
-                      ToggleButton start_field {
-                        active: true;
-
-                        styles [
-                          "date-field",
-                        ]
-
-                        child: Box {
-                          Label start_value {
-                            xalign: 0;
-                            hexpand: true;
-                          }
-
-                          Image {
-                            icon-name: "ph-calendar-blank-symbolic";
-                          }
-                        };
-
-                        accessibility {
-                          label: "Début";
-                        }
-                      }
-                    }
-
-                    Box {
-                      orientation: vertical;
-
-                      styles [
-                        "form-field",
-                      ]
-
-                      Label {
-                        label: "Fin";
-                        xalign: 0;
-                      }
-
-                      ToggleButton end_field {
-                        group: start_field;
-
-                        styles [
-                          "date-field",
-                        ]
-
-                        child: Box {
-                          Label end_value {
-                            xalign: 0;
-                            hexpand: true;
-                          }
-
-                          Image {
-                            icon-name: "ph-calendar-blank-symbolic";
-                          }
-                        };
-
-                        accessibility {
-                          label: "Fin";
-                        }
-                      }
-                    }
-                  }
-
-                  $OverkillMonth month {}
-
-                  Button ongoing {
-                    label: "Projet en cours, sans fin";
-                    visible: false;
-                    action-name: "infos.ongoing";
-
-                    styles [
-                      "btn-quiet",
-                      "text",
-                    ]
-                  }
-                };
-              };
+                Label ended {}
+              }
             }
           }
-
-          Box {
-            styles [
-              "line",
-            ]
-
-            Label {
-              label: "Début";
-              xalign: 0;
-              hexpand: true;
-
-              styles [
-                "muted",
-              ]
-            }
-
-            Label started {}
-          }
-
-          Box {
-            styles [
-              "line",
-            ]
-
-            Label {
-              label: "Fin";
-              xalign: 0;
-              hexpand: true;
-
-              styles [
-                "muted",
-              ]
-            }
-
-            Label ended {}
-          }
-        }
+        };
       }
     };
   }

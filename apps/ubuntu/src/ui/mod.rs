@@ -3,6 +3,7 @@
 
 pub mod dialog;
 mod dot;
+mod eclipse;
 pub mod form;
 pub mod markdown;
 mod month;
@@ -14,6 +15,7 @@ pub mod text_edit;
 pub mod toast;
 
 pub use dot::dot;
+pub use eclipse::Eclipse;
 pub use markdown::Markdown;
 pub use month::Month;
 pub use planet::{Planets, tint};
