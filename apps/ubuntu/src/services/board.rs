@@ -43,7 +43,7 @@ pub struct Arranged {
     pub archived: Vec<TicketData>,
 }
 
-fn category(value: &api::StatusCategory) -> Category {
+pub(super) fn category(value: &api::StatusCategory) -> Category {
     match value {
         api::StatusCategory::Todo => Category::Todo,
         api::StatusCategory::InProgress => Category::InProgress,

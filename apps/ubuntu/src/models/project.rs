@@ -30,6 +30,10 @@ mod imp {
         cover: RefCell<String>,
         /// Ses tickets en cours, dans l'ordre de l'onglet Tickets.
         pub(super) doing: RefCell<Vec<TicketData>>,
+        /// Ses tickets à faire, dans le même ordre.
+        pub(super) todo: RefCell<Vec<TicketData>>,
+        /// Le jour de fin de chacun de ses tickets terminés.
+        pub(super) ended: RefCell<Vec<NaiveDate>>,
         pub(super) span: RefCell<ProjectSpan>,
     }
 
@@ -61,10 +65,25 @@ impl Project {
         self.imp().doing.borrow().clone()
     }
 
-    /// Pose le résumé de ses tickets. Les tickets en cours passent avant
-    /// le texte : c'est `counts` qui prévient la carte, à chaque fois.
-    pub fn summarize(&self, counts: &str, doing: Vec<TicketData>) {
-        self.imp().doing.replace(doing);
+    /// Ses tickets à faire : l'accueil montre le premier quand rien n'est
+    /// en cours.
+    pub fn todo(&self) -> Vec<TicketData> {
+        self.imp().todo.borrow().clone()
+    }
+
+    /// Le jour de fin de chacun de ses tickets terminés : la courbe de
+    /// l'accueil les compte par mois.
+    pub fn ended(&self) -> Vec<NaiveDate> {
+        self.imp().ended.borrow().clone()
+    }
+
+    /// Pose le résumé de ses tickets de premier niveau. Les tickets passent
+    /// avant le texte : c'est `counts` qui prévient la carte, à chaque fois.
+    pub fn summarize(&self, counts: &str, tickets: Summary) {
+        let imp = self.imp();
+        imp.doing.replace(tickets.doing);
+        imp.todo.replace(tickets.todo);
+        imp.ended.replace(tickets.ended);
         self.set_counts(counts);
     }
 
@@ -82,6 +101,17 @@ impl Project {
     pub fn finished(&self, today: NaiveDate) -> bool {
         self.imp().span.borrow().finished(today)
     }
+}
+
+/// Les tickets de premier niveau d'un projet, tels que la liste des projets
+/// et l'accueil les lisent.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Summary {
+    pub doing: Vec<TicketData>,
+    pub todo: Vec<TicketData>,
+    /// Le jour de fin des tickets terminés. Un ticket terminé sans date n'y
+    /// est pas.
+    pub ended: Vec<NaiveDate>,
 }
 
 /// Ce que la liste des projets sait d'un projet dans le temps.

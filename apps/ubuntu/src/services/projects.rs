@@ -1,6 +1,7 @@
 //! Les projets du propriétaire, lus depuis l'API.
 
 use std::cell::{Cell, OnceCell, RefCell};
+use std::collections::HashMap;
 use std::sync::OnceLock;
 
 use gtk::glib::subclass::Signal;
@@ -9,15 +10,15 @@ use gtk::subclass::prelude::*;
 use gtk::{gio, glib};
 
 use super::auth::CallError;
-use super::board::{LoadState, arrange, heard};
+use super::board::{LoadState, arrange, category, heard};
 use super::link::Link;
 use super::runtime;
 use super::session::Session;
 use crate::api;
 use crate::dates;
 use crate::models::{
-    BlocDraft, BlocText, Change, DeletedProject, NewProject, PROJECT_COLORS, Project, ProjectBloc,
-    ProjectContents, ProjectInfo, ProjectText, Stack, color_hint, free_color,
+    BlocDraft, BlocText, Category, Change, DeletedProject, NewProject, PROJECT_COLORS, Project,
+    ProjectBloc, ProjectContents, ProjectInfo, ProjectText, Stack, Summary, color_hint, free_color,
 };
 
 /// La langue dans laquelle l'app nomme un projet.
@@ -55,6 +56,15 @@ fn first_day(tickets: &[api::Ticket]) -> Option<chrono::NaiveDate> {
                 .map_or(created, |started| dates::local_day(started).min(created))
         })
         .min()
+}
+
+/// Ce qu'il faut pour remettre à sa place un ticket terminé depuis l'accueil.
+#[derive(Debug, Clone)]
+struct Reopen {
+    project: String,
+    ticket: String,
+    status_id: uuid::Uuid,
+    position: i64,
 }
 
 /// Le rang que prend un projet lâché sur un autre, avant ou après lui.
@@ -246,6 +256,15 @@ mod imp {
         pub active: OnceCell<gio::ListStore>,
         /// Les projets supprimés, le dernier en premier.
         pub deleted: RefCell<Vec<DeletedProject>>,
+        /// Où en est la lecture des tickets de tous les projets : l'accueil
+        /// n'a rien à montrer avant.
+        #[property(get, builder(LoadState::default()))]
+        pub summary: Cell<LoadState>,
+        /// Les statuts, et les tickets de chaque projet tels que l'API les
+        /// écrit : de quoi terminer un ticket hors de son projet.
+        pub statuses: RefCell<Vec<api::Status>>,
+        pub tickets: RefCell<HashMap<String, Vec<api::Ticket>>>,
+        pub(super) reopen: RefCell<Option<Reopen>>,
     }
 
     #[glib::object_subclass]
@@ -381,12 +400,23 @@ impl Projects {
         }
     }
 
+    fn set_summary(&self, summary: LoadState) {
+        if self.imp().summary.replace(summary) != summary {
+            self.notify_summary();
+        }
+    }
+
     /// Vide la liste : la session est fermée.
     pub fn clear(&self) {
+        let imp = self.imp();
         self.list().remove_all();
         self.active().remove_all();
-        self.imp().deleted.borrow_mut().clear();
+        imp.deleted.borrow_mut().clear();
+        imp.statuses.borrow_mut().clear();
+        imp.tickets.borrow_mut().clear();
+        imp.reopen.replace(None);
         self.set_state(LoadState::Idle);
+        self.set_summary(LoadState::Idle);
     }
 
     /// Lit les projets, puis le résumé de leurs tickets. Un projet déjà
@@ -484,45 +514,158 @@ impl Projects {
         self.load_summaries(&fresh).await;
     }
 
-    /// Le résumé des tickets de chaque projet : ses compteurs et ses tickets
-    /// en cours, avec la couleur de leur feature.
+    /// Le résumé des tickets de chaque projet : ses compteurs, ses tickets
+    /// en cours et à faire, les jours de fin de ses tickets terminés. Un
+    /// résumé déjà lu reste si sa relecture échoue ; jamais lu, il n'est dit
+    /// lu que si tous les projets l'ont été.
     async fn load_summaries(&self, projects: &[Project]) {
+        let read = self.summary() == LoadState::Ready;
+        if !read {
+            self.set_summary(LoadState::Loading);
+        }
         let session = self.session();
         let statuses = session
             .read(|client| async move { client.list_statuses().await })
             .await;
         let Some(statuses) = heard(statuses) else {
+            if !read {
+                self.set_summary(LoadState::Failed);
+            }
             return;
         };
+        self.imp().statuses.replace(statuses);
+        let mut complete = true;
         for project in projects {
-            let id = project.id();
-            let tickets = session
-                .read(move |client| {
-                    let id = id.clone();
-                    async move { client.list_tickets(&id, None).await }
-                })
-                .await;
-            let id = project.id();
-            let labels = session
-                .read(move |client| {
-                    let id = id.clone();
-                    async move { client.list_labels(&id).await }
-                })
-                .await;
-            if let (Some(tickets), Some(labels)) = (heard(tickets), heard(labels)) {
-                let arranged = arrange(&tickets, &statuses, &labels);
-                project.update_span(|span| {
-                    span.done = arranged.done.len();
-                    span.first_ticket = first_day(&tickets);
-                });
-                project.summarize(
-                    &counts(arranged.todo.len(), arranged.doing.len()),
-                    arranged.doing,
-                );
-            }
+            complete &= self.read_summary(project).await;
+        }
+        if complete || read {
+            self.set_summary(LoadState::Ready);
+        } else {
+            self.set_summary(LoadState::Failed);
         }
         // Les tickets terminés et le premier ticket de chaque projet sont lus.
         self.emit_by_name::<()>("changed", &[]);
+    }
+
+    /// Lit les tickets d'un projet et pose leur résumé. Renvoie `false` si
+    /// l'API n'a pas répondu : le projet garde ce qui était lu de lui.
+    async fn read_summary(&self, project: &Project) -> bool {
+        let session = self.session();
+        let id = project.id();
+        let tickets = session
+            .read(move |client| {
+                let id = id.clone();
+                async move { client.list_tickets(&id, None).await }
+            })
+            .await;
+        let id = project.id();
+        let labels = session
+            .read(move |client| {
+                let id = id.clone();
+                async move { client.list_labels(&id).await }
+            })
+            .await;
+        let (Some(tickets), Some(labels)) = (heard(tickets), heard(labels)) else {
+            return false;
+        };
+        let arranged = arrange(&tickets, &self.imp().statuses.borrow(), &labels);
+        project.update_span(|span| {
+            span.done = arranged.done.len();
+            span.first_ticket = first_day(&tickets);
+        });
+        let counts = counts(arranged.todo.len(), arranged.doing.len());
+        let summary = Summary {
+            ended: arranged
+                .done
+                .iter()
+                .filter_map(|ticket| ticket.ended)
+                .collect(),
+            doing: arranged.doing,
+            todo: arranged.todo,
+        };
+        self.imp()
+            .tickets
+            .borrow_mut()
+            .insert(project.id(), tickets);
+        project.summarize(&counts, summary);
+        true
+    }
+
+    /// Termine un ticket hors de son projet, depuis l'accueil. Le résumé du
+    /// projet est relu ; [`Self::reopen_ticket`] défait l'action.
+    pub async fn finish_ticket(&self, project: &str, ticket: &str) -> bool {
+        let imp = self.imp();
+        let found = imp.tickets.borrow().get(project).and_then(|tickets| {
+            tickets
+                .iter()
+                .find(|known| known.id.to_string() == ticket)
+                .cloned()
+        });
+        // La première colonne des tickets terminés.
+        let done = imp
+            .statuses
+            .borrow()
+            .iter()
+            .filter(|status| category(&status.category) == Category::Done)
+            .min_by_key(|status| status.position)
+            .map(|status| status.id);
+        let (Some(found), Some(done)) = (found, done) else {
+            return false;
+        };
+        let request = api::TicketMove {
+            status_id: Some(done),
+            ..Default::default()
+        };
+        let finished = self.move_ticket(project, ticket, request).await;
+        imp.reopen.replace(finished.then(|| Reopen {
+            project: project.to_owned(),
+            ticket: ticket.to_owned(),
+            status_id: found.status_id,
+            position: found.position,
+        }));
+        finished
+    }
+
+    /// Remet à sa place le ticket que [`Self::finish_ticket`] vient de
+    /// terminer. Refusée, l'action peut être refaite.
+    pub async fn reopen_ticket(&self) -> bool {
+        let Some(reopen) = self.imp().reopen.borrow().clone() else {
+            return false;
+        };
+        let request = api::TicketMove {
+            status_id: Some(reopen.status_id),
+            parent_id: None,
+            position: Some(reopen.position),
+        };
+        let reopened = self
+            .move_ticket(&reopen.project, &reopen.ticket, request)
+            .await;
+        if reopened {
+            self.imp().reopen.replace(None);
+        }
+        reopened
+    }
+
+    async fn move_ticket(&self, project: &str, ticket: &str, request: api::TicketMove) -> bool {
+        let id = ticket.to_owned();
+        let moved = self
+            .session()
+            .call(move |client| {
+                let (id, request) = (id.clone(), request.clone());
+                async move { client.move_ticket(&id, request).await }
+            })
+            .await;
+        if heard(moved).is_none() {
+            return false;
+        }
+        if let Some(project) = self.find(project) {
+            // Le résumé affiché reste : c'est le lien qui dit la coupure.
+            if !self.read_summary(&project).await {
+                self.link().reading_failed();
+            }
+            self.emit_by_name::<()>("changed", &[]);
+        }
+        true
     }
 
     /// Déplace un projet au rang `to` de la liste. La liste le montre tout
