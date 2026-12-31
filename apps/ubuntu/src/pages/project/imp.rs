@@ -11,6 +11,7 @@ use super::tickets::TicketsTab;
 use super::timeline::Timeline;
 use crate::dates;
 use crate::models::Project;
+use crate::pages::attempt::{attempt, refuse};
 use crate::services::board::Board;
 use crate::services::projects::Projects;
 use crate::ui;
@@ -19,8 +20,9 @@ use crate::ui;
 const DEFAULT_TAB: &str = "tickets";
 /// L'affichage sur lequel l'onglet Tickets s'ouvre.
 const DEFAULT_VIEW: &str = "list";
-const DELETE_FAILED: &str = "La suppression n'a pas abouti";
-const COLOR_NOT_SAVED: &str = "La couleur n'a pas pu être enregistrée";
+/// Ce que dit le toast quand l'API refuse une action.
+const DELETE_REFUSED: &str = "Le projet n'a pas été supprimé";
+const COLOR_REFUSED: &str = "La couleur n'a pas été enregistrée";
 
 #[derive(Default, glib::Properties, gtk::CompositeTemplate)]
 #[properties(wrapper_type = super::ProjectPage)]
@@ -133,6 +135,11 @@ impl ProjectPage {
         self.infos.setup(projects, board);
         self.setup_name_entry();
         self.setup_color(projects);
+        // Une action refusée s'efface quand la suivante part.
+        let toast = self.toast.clone();
+        projects
+            .link()
+            .connect_called(move || toast.dismiss_refusal());
 
         board.connect_changed(glib::clone!(
             #[weak(rename_to = imp)]
@@ -249,7 +256,12 @@ impl ProjectPage {
             self,
             async move {
                 let Some(contents) = projects.contents(&project.id()).await else {
-                    imp.toast.show(DELETE_FAILED, false, false);
+                    let again = glib::clone!(
+                        #[weak]
+                        imp,
+                        move || imp.confirm_delete()
+                    );
+                    refuse(&projects.link(), &imp.toast, DELETE_REFUSED, again);
                     return;
                 };
                 // Un autre projet a pu s'ouvrir pendant le compte.
@@ -275,20 +287,31 @@ impl ProjectPage {
         let Some(projects) = self.projects.get().cloned() else {
             return;
         };
-        glib::spawn_future_local(glib::clone!(
-            #[weak(rename_to = imp)]
-            self,
-            async move {
-                if projects.delete(&id).await {
-                    imp.project.replace(None);
-                    imp.obj()
-                        .activate_action("win.navigate", Some(&"projects".to_variant()))
-                        .ok();
-                } else {
-                    imp.toast.show(DELETE_FAILED, false, false);
+        attempt(
+            &projects.link(),
+            &self.toast,
+            DELETE_REFUSED,
+            glib::clone!(
+                #[strong]
+                projects,
+                move || {
+                    let (projects, id) = (projects.clone(), id.clone());
+                    async move { projects.delete(&id).await }
                 }
-            }
-        ));
+            ),
+            glib::clone!(
+                #[weak(rename_to = imp)]
+                self,
+                move |deleted| {
+                    if deleted {
+                        imp.project.replace(None);
+                        imp.obj()
+                            .activate_action("win.navigate", Some(&"projects".to_variant()))
+                            .ok();
+                    }
+                }
+            ),
+        );
     }
 
     fn set_tab(&self, tab: String) {
@@ -352,15 +375,20 @@ impl ProjectPage {
             return;
         };
         let color = color.to_owned();
-        glib::spawn_future_local(glib::clone!(
-            #[weak(rename_to = imp)]
-            self,
-            async move {
-                if !projects.set_color(&project.id(), &color).await {
-                    imp.toast.show(COLOR_NOT_SAVED, false, false);
+        attempt(
+            &projects.link(),
+            &self.toast,
+            COLOR_REFUSED,
+            glib::clone!(
+                #[strong]
+                projects,
+                move || {
+                    let (projects, id, color) = (projects.clone(), project.id(), color.clone());
+                    async move { projects.set_color(&id, &color).await }
                 }
-            }
-        ));
+            ),
+            |_| {},
+        );
     }
 
     pub(super) fn open(&self, project: &Project) {

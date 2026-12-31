@@ -9,14 +9,16 @@ use super::finished::FinishedDialog;
 use super::plan::{self, Known};
 use crate::dates;
 use crate::models::{Project, TicketData};
+use crate::pages::attempt::attempt;
 use crate::services::board::LoadState;
 use crate::services::projects::{Projects, slot};
 use crate::ui;
 
 /// Le nombre de tickets en cours qu'une carte montre.
 const SHOWN: usize = 2;
-const FAILURE: &str = "L'enregistrement n'a pas abouti";
-const NOT_RESTORED: &str = "Le projet n'a pas pu être restauré";
+/// Ce que dit le toast quand l'API refuse une action.
+const MOVE_REFUSED: &str = "Le projet n'a pas été déplacé";
+const RESTORE_REFUSED: &str = "Le projet n'a pas été restauré";
 /// La page s'ouvre sur les cartes des projets en cours.
 const DEFAULT_VIEW: &str = "cards";
 
@@ -110,6 +112,11 @@ impl ProjectsPage {
             .expect("la page n'est configurée qu'une fois");
 
         self.list.add_overlay(self.toast.widget());
+        // Une action refusée s'efface quand la suivante part.
+        let toast = self.toast.clone();
+        projects
+            .link()
+            .connect_called(move || toast.dismiss_refusal());
         self.grid.bind_model(
             Some(projects.active()),
             glib::clone!(
@@ -143,7 +150,7 @@ impl ProjectsPage {
             self,
             move |id, name| {
                 imp.deleted.replace(Some(id.to_owned()));
-                imp.toast.show(&format!("« {name} » supprimé"), true, true);
+                imp.toast.show(&format!("« {name} » supprimé"), true);
             }
         ));
         self.toast.connect_undo(glib::clone!(
@@ -232,15 +239,20 @@ impl ProjectsPage {
         let (Some(projects), Some(id)) = (self.projects.get().cloned(), self.deleted.take()) else {
             return;
         };
-        glib::spawn_future_local(glib::clone!(
-            #[weak(rename_to = imp)]
-            self,
-            async move {
-                if !projects.restore(&id).await {
-                    imp.toast.show(NOT_RESTORED, false, false);
+        attempt(
+            &projects.link(),
+            &self.toast,
+            RESTORE_REFUSED,
+            glib::clone!(
+                #[strong]
+                projects,
+                move || {
+                    let (projects, id) = (projects.clone(), id.clone());
+                    async move { projects.restore(&id).await }
                 }
-            }
-        ));
+            ),
+            |_| {},
+        );
     }
 
     fn show_finished(&self) {
@@ -638,15 +650,20 @@ impl ProjectsPage {
             return false;
         };
         let moved = moved.to_owned();
-        glib::spawn_future_local(glib::clone!(
-            #[weak(rename_to = imp)]
-            self,
-            async move {
-                if !projects.move_project(&moved, to).await {
-                    imp.toast.show(FAILURE, false, false);
+        attempt(
+            &projects.link(),
+            &self.toast,
+            MOVE_REFUSED,
+            glib::clone!(
+                #[strong]
+                projects,
+                move || {
+                    let (projects, moved) = (projects.clone(), moved.clone());
+                    async move { projects.move_project(&moved, to).await }
                 }
-            }
-        ));
+            ),
+            |_| {},
+        );
         true
     }
 }
@@ -1078,7 +1095,7 @@ mod tests {
 
             // L'API a refusé : un toast le dit, et la liste relue retrouve
             // son ordre.
-            until(|| texts(imp.toast.widget()).contains(&FAILURE.to_owned())).await;
+            until(|| texts(imp.toast.widget()).contains(&MOVE_REFUSED.to_owned())).await;
             assert_eq!(
                 order(&projects),
                 [

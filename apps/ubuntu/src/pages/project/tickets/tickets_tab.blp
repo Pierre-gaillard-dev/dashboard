@@ -2,7 +2,8 @@ using Gtk 4.0;
 using Adw 1;
 
 template $OverkillTicketsTab: Adw.Bin {
-  child: Overlay {
+  // Le toast de l'onglet se pose par-dessus, en bas.
+  child: Overlay frame {
     child: Stack stack {
       StackPage {
         name: "loading";
@@ -789,30 +790,5 @@ template $OverkillTicketsTab: Adw.Bin {
     };
 
     // Confirme une action et propose de l'annuler.
-
-    [overlay]
-    Box toast {
-      visible: false;
-      halign: center;
-      valign: end;
-
-      styles [
-        "toast",
-      ]
-
-      Image toast_icon {}
-
-      Label toast_label {}
-
-      Button toast_undo {
-        label: "Annuler";
-        action-name: "tickets.undo";
-
-        styles [
-          "btn",
-          "btn-ghost",
-        ]
-      }
-    }
   };
 }

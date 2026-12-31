@@ -10,6 +10,7 @@ use gtk::{gio, glib};
 
 use super::auth::CallError;
 use super::board::{LoadState, arrange, heard};
+use super::link::Link;
 use super::runtime;
 use super::session::Session;
 use crate::api;
@@ -292,6 +293,12 @@ impl Projects {
             .expect("le service est créé avec la session")
     }
 
+    /// L'état du lien avec le serveur : une action refusée y lit si elle
+    /// peut être refaite.
+    pub fn link(&self) -> Link {
+        self.session().link().clone()
+    }
+
     /// Les projets, dans l'ordre choisi par le propriétaire.
     pub fn list(&self) -> &gio::ListStore {
         self.imp()
@@ -393,7 +400,7 @@ impl Projects {
         }
         let answer = self
             .session()
-            .call(|client| async move { client.list_projects().await })
+            .read(|client| async move { client.list_projects().await })
             .await;
         let Some(mut fetched) = heard(answer) else {
             self.set_state(LoadState::Failed);
@@ -402,7 +409,7 @@ impl Projects {
         // Sans réponse, la liste des supprimés reste celle d'avant.
         let deleted = self
             .session()
-            .call(|client| async move { client.list_deleted_projects().await })
+            .read(|client| async move { client.list_deleted_projects().await })
             .await;
         if let Some(deleted) = heard(deleted) {
             let deleted = deleted
@@ -420,7 +427,7 @@ impl Projects {
         // Le nom des technologies : la fenêtre des projets terminés les cite.
         let stacks = self
             .session()
-            .call(|client| async move { client.list_stacks().await })
+            .read(|client| async move { client.list_stacks().await })
             .await;
         let stacks = heard(stacks).unwrap_or_default();
 
@@ -474,7 +481,7 @@ impl Projects {
     async fn load_summaries(&self, projects: &[Project]) {
         let session = self.session();
         let statuses = session
-            .call(|client| async move { client.list_statuses().await })
+            .read(|client| async move { client.list_statuses().await })
             .await;
         let Some(statuses) = heard(statuses) else {
             return;
@@ -482,14 +489,14 @@ impl Projects {
         for project in projects {
             let id = project.id();
             let tickets = session
-                .call(move |client| {
+                .read(move |client| {
                     let id = id.clone();
                     async move { client.list_tickets(&id, None).await }
                 })
                 .await;
             let id = project.id();
             let labels = session
-                .call(move |client| {
+                .read(move |client| {
                     let id = id.clone();
                     async move { client.list_labels(&id).await }
                 })
@@ -554,13 +561,13 @@ impl Projects {
         let session = self.session();
         let id = id.to_owned();
         let detail = session
-            .call(move |client| {
+            .read(move |client| {
                 let id = id.clone();
                 async move { client.get_project(&id).await }
             })
             .await;
         let stacks = session
-            .call(|client| async move { client.list_stacks().await })
+            .read(|client| async move { client.list_stacks().await })
             .await;
         Some(info(heard(detail)?, &heard(stacks)?))
     }
@@ -832,7 +839,7 @@ impl Projects {
         let session = self.session();
         let project = id.to_owned();
         let tickets = session
-            .call({
+            .read({
                 let id = project.clone();
                 move |client| {
                     let id = id.clone();
@@ -842,7 +849,7 @@ impl Projects {
             })
             .await;
         let labels = session
-            .call({
+            .read({
                 let id = project.clone();
                 move |client| {
                     let id = id.clone();
@@ -851,7 +858,7 @@ impl Projects {
             })
             .await;
         let detail = session
-            .call(move |client| {
+            .read(move |client| {
                 let id = project.clone();
                 async move { client.get_project(&id).await }
             })
@@ -932,7 +939,7 @@ impl Projects {
     pub async fn catalog(&self) -> Option<Vec<Stack>> {
         let answer = self
             .session()
-            .call(|client| async move { client.list_stacks().await })
+            .read(|client| async move { client.list_stacks().await })
             .await;
         let mut catalog: Vec<Stack> = heard(answer)?.iter().map(stack).collect();
         catalog.sort_by_key(|stack| stack.title.to_lowercase());

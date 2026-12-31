@@ -7,8 +7,9 @@ use gtk::subclass::prelude::ObjectSubclassExt;
 use gtk::{gdk, glib};
 
 use super::super::bloc::BlocDialog;
-use super::imp::{FAILURE, InfosTab, Job, clear};
+use super::imp::{InfosTab, Job, clear};
 use crate::models::{BlocDraft, ProjectBloc, ProjectInfo};
+use crate::pages::attempt::refuse;
 
 /// L'icône et le nom d'un type de bloc.
 fn kind(kind: &str) -> (&'static str, &'static str) {
@@ -74,7 +75,17 @@ impl InfosTab {
                     return;
                 }
                 if !deleted {
-                    imp.toast.show(FAILURE, false, false);
+                    let again = glib::clone!(
+                        #[weak]
+                        imp,
+                        move || imp.delete_bloc(&bloc.id)
+                    );
+                    refuse(
+                        &projects.link(),
+                        &imp.toast,
+                        "Le bloc n'a pas été supprimé",
+                        again,
+                    );
                     imp.reload();
                     return;
                 }
@@ -82,7 +93,7 @@ impl InfosTab {
                 let undo = bloc.kind != "carousel";
                 imp.finish_undo.replace(None);
                 imp.removed.replace(undo.then_some((bloc, rank)));
-                imp.toast.show("Bloc supprimé", undo, true);
+                imp.toast.show("Bloc supprimé", undo);
             }
         ));
     }
@@ -103,7 +114,20 @@ impl InfosTab {
                     return;
                 }
                 if !restored {
-                    imp.toast.show("L'annulation n'a pas abouti", false, false);
+                    let again = glib::clone!(
+                        #[weak]
+                        imp,
+                        move || {
+                            imp.removed.replace(Some((bloc.clone(), rank)));
+                            imp.restore_bloc();
+                        }
+                    );
+                    refuse(
+                        &projects.link(),
+                        &imp.toast,
+                        "Le bloc n'a pas été remis",
+                        again,
+                    );
                 }
                 imp.reload();
             }

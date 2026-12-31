@@ -12,6 +12,7 @@ use gtk::subclass::prelude::*;
 use gtk::{gio, glib};
 
 use super::auth::CallError;
+use super::link::Link;
 use super::projects::{SaveError, refusal, slug};
 #[cfg(test)]
 use super::runtime;
@@ -228,12 +229,7 @@ mod imp {
     impl ObjectImpl for Board {
         fn signals() -> &'static [Signal] {
             static SIGNALS: OnceLock<Vec<Signal>> = OnceLock::new();
-            SIGNALS.get_or_init(|| {
-                vec![
-                    Signal::builder("changed").build(),
-                    Signal::builder("failed").build(),
-                ]
-            })
+            SIGNALS.get_or_init(|| vec![Signal::builder("changed").build()])
         }
     }
 }
@@ -269,6 +265,12 @@ impl Board {
             .expect("le tableau est créé avec ses listes")
     }
 
+    /// L'état du lien avec le serveur : une action refusée y lit si elle
+    /// peut être refaite.
+    pub fn link(&self) -> Link {
+        self.session().link().clone()
+    }
+
     pub fn doing(&self) -> &gio::ListStore {
         &self.lists()[0]
     }
@@ -297,15 +299,6 @@ impl Board {
     /// Les listes ont été refaites.
     pub fn connect_changed<F: Fn(&Self) + 'static>(&self, callback: F) -> glib::SignalHandlerId {
         self.connect_local("changed", false, move |values| {
-            let board = values[0].get::<Self>().expect("l'émetteur est le tableau");
-            callback(&board);
-            None
-        })
-    }
-
-    /// Une action n'a pas abouti : l'API n'a pas répondu, ou l'a refusée.
-    pub fn connect_failed<F: Fn(&Self) + 'static>(&self, callback: F) -> glib::SignalHandlerId {
-        self.connect_local("failed", false, move |values| {
             let board = values[0].get::<Self>().expect("l'émetteur est le tableau");
             callback(&board);
             None
@@ -352,11 +345,11 @@ impl Board {
 
         let session = self.session();
         let statuses = session
-            .call(|client| async move { client.list_statuses().await })
+            .read(|client| async move { client.list_statuses().await })
             .await;
         let id = project_id.to_owned();
         let labels = session
-            .call(move |client| {
+            .read(move |client| {
                 let id = id.clone();
                 async move { client.list_labels(&id).await }
             })
@@ -382,7 +375,7 @@ impl Board {
         let id = project_id.to_owned();
         let tickets = self
             .session()
-            .call(move |client| {
+            .read(move |client| {
                 let id = id.clone();
                 let archived = Some(api::ListTicketsIncludeArchived::TrueValue);
                 async move { client.list_tickets(&id, archived).await }
@@ -426,7 +419,8 @@ impl Board {
                 imp.tickets.replace(tickets);
                 self.rebuild();
             }
-            None => self.emit_by_name::<()>("failed", &[]),
+            // Les tickets affichés restent : c'est le lien qui dit la coupure.
+            None => self.link().reading_failed(),
         }
     }
 
@@ -450,7 +444,8 @@ impl Board {
     }
 
     /// Envoie une modification, puis relit les tickets. Renvoie `None` si
-    /// l'API ne l'a pas acceptée.
+    /// l'API ne l'a pas acceptée : la page le dit, et lit dans le lien si
+    /// l'action peut être refaite ([`Board::link`]).
     async fn change<T, E, F, Fut>(&self, request: F) -> Option<T>
     where
         T: Send + 'static,
@@ -463,10 +458,7 @@ impl Board {
                 self.reload().await;
                 Some(answer)
             }
-            None => {
-                self.emit_by_name::<()>("failed", &[]);
-                None
-            }
+            None => None,
         }
     }
 
@@ -805,7 +797,7 @@ impl Board {
         let id = project.clone();
         let labels = self
             .session()
-            .call(move |client| {
+            .read(move |client| {
                 let id = id.clone();
                 async move { client.list_labels(&id).await }
             })
@@ -820,7 +812,7 @@ impl Board {
                 imp.tickets.replace(tickets);
                 self.rebuild();
             }
-            _ => self.emit_by_name::<()>("failed", &[]),
+            _ => self.link().reading_failed(),
         }
     }
 
@@ -1773,15 +1765,11 @@ pub mod tests {
             session.restore().await;
             let board = Board::new(&session);
             board.open(PROJECT).await;
-            let failures = std::rc::Rc::new(Cell::new(0));
-            board.connect_failed({
-                let failures = failures.clone();
-                move |_| failures.set(failures.get() + 1)
-            });
 
-            // Le faux serveur ne connaît pas la route : il répond 404.
+            // Le faux serveur ne connaît pas la route : il répond 404. Le
+            // refaire n'y changerait rien.
             assert!(!board.set_archived(&id(1), true).await);
-            assert_eq!(failures.get(), 1);
+            assert!(!board.link().refused());
             assert!(!board.can_undo());
         });
     }

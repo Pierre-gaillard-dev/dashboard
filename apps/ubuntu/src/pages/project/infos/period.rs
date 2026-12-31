@@ -151,7 +151,7 @@ impl InfosTab {
             return;
         }
         self.removed.replace(None);
-        self.toast.show(&finished_text(tickets.len()), true, true);
+        self.toast.show(&finished_text(tickets.len()), true);
         self.finish_undo.replace(Some((before, tickets)));
     }
 

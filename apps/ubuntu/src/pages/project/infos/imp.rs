@@ -7,6 +7,7 @@ use gtk::{gdk, gio, glib};
 
 use super::super::finish::FinishProjectDialog;
 use crate::models::{BlocDraft, Change, Project, ProjectBloc, ProjectInfo, ProjectText};
+use crate::pages::attempt::refuse;
 use crate::services::board::Board;
 use crate::services::projects::{Projects, SaveError, valid_slug, web_address};
 use crate::ui;
@@ -20,6 +21,7 @@ const TAKEN_SLUG: &str = "Cette adresse est déjà prise";
 const STILL_PUBLIC: &str = "Visible en ligne, le projet garde une langue complète";
 
 /// Un enregistrement qui attend son tour.
+#[derive(Clone)]
 pub(super) enum Job {
     Change(Change),
     /// Pose un bloc à un rang de la page.
@@ -38,6 +40,23 @@ pub(super) enum Job {
         end: Option<chrono::NaiveDate>,
         tickets: Vec<String>,
     },
+}
+
+impl Job {
+    /// Ce que dit le toast quand l'API le refuse.
+    fn refusal(&self) -> &'static str {
+        match self {
+            Self::Change(Change::Public(_)) => "La visibilité n'a pas été enregistrée",
+            Self::Change(Change::Featured(_)) => "La mise en avant n'a pas été enregistrée",
+            Self::Change(Change::Cover(_)) => "L'image n'a pas été enregistrée",
+            Self::Change(Change::Links { .. }) => "Les liens n'ont pas été enregistrés",
+            Self::Change(Change::Stacks(_)) => "Les technologies n'ont pas été enregistrées",
+            Self::Change(Change::Period { .. }) => "La période n'a pas été enregistrée",
+            Self::MoveBloc { .. } => "Le bloc n'a pas été déplacé",
+            Self::Finish { .. } => "Le projet n'a pas été terminé",
+            Self::Reopen { .. } => "La fin du projet n'a pas été annulée",
+        }
+    }
 }
 
 #[derive(Default, gtk::CompositeTemplate)]
@@ -270,6 +289,11 @@ impl InfosTab {
             .set(projects.clone())
             .expect("l'onglet n'est configuré qu'une fois");
         self.frame.add_overlay(self.toast.widget());
+        // Une action refusée s'efface quand la suivante part.
+        let toast = self.toast.clone();
+        projects
+            .link()
+            .connect_called(move || toast.dismiss_refusal());
         self.toast.connect_undo(glib::clone!(
             #[weak(rename_to = imp)]
             self,
@@ -387,7 +411,7 @@ impl InfosTab {
                     let Some((id, job)) = next else {
                         break;
                     };
-                    let saved = match job {
+                    let saved = match job.clone() {
                         Job::Change(change) => projects.change(&id, change).await,
                         Job::MoveBloc { bloc, to } => projects.move_bloc(&bloc, to).await,
                         Job::Finish {
@@ -414,7 +438,16 @@ impl InfosTab {
                         // Ce qui suivait partait d'un état que l'API n'a pas.
                         imp.queue.borrow_mut().clear();
                         if imp.shows(&id) {
-                            imp.toast.show(FAILURE, false, false);
+                            // La fiche retrouve ce qui est enregistré, et
+                            // « Réessayer » refait le même choix.
+                            let again = glib::clone!(
+                                #[weak]
+                                imp,
+                                #[strong]
+                                job,
+                                move || imp.redo(job.clone())
+                            );
+                            refuse(&projects.link(), &imp.toast, job.refusal(), again);
                             imp.reload();
                         }
                     }
@@ -422,6 +455,19 @@ impl InfosTab {
                 imp.saving.set(false);
             }
         ));
+    }
+
+    /// Refait un enregistrement refusé, comme le geste qui l'avait lancé.
+    fn redo(&self, job: Job) {
+        match job {
+            Job::Change(change) => self.apply(change),
+            Job::MoveBloc { bloc, to } => self.move_bloc(&bloc, to),
+            Job::Finish { end, archive, .. } => self.finish(end, archive),
+            Job::Reopen { end, tickets } => {
+                self.finish_undo.replace(Some((end, tickets)));
+                self.undo_finish();
+            }
+        }
     }
 
     /// Relit la fiche du projet.

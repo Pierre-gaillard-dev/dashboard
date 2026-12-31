@@ -320,6 +320,18 @@ impl Session {
         self.call_as(request, false).await
     }
 
+    /// Le même, pour une lecture : rien ne change sur le serveur. Le lien ne
+    /// la compte pas comme une action.
+    pub async fn read<T, E, F, Fut>(&self, request: F) -> Result<T, CallError<E>>
+    where
+        T: Send + 'static,
+        E: std::fmt::Debug + Send + 'static,
+        F: Fn(HttpClient) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = Result<T, ApiOpError<E>>> + Send,
+    {
+        self.call_as(request, true).await
+    }
+
     async fn call_as<T, E, F, Fut>(&self, request: F, quiet: bool) -> Result<T, CallError<E>>
     where
         T: Send + 'static,
@@ -359,7 +371,7 @@ impl Session {
     /// Un appel sans effet, pour savoir si le serveur répond.
     async fn probe(&self) {
         let _ = self
-            .call_as(|client| async move { client.get_me().await }, true)
+            .read(|client| async move { client.get_me().await })
             .await;
     }
 
@@ -391,7 +403,7 @@ impl Session {
     async fn fetch_email(&self) {
         // Sans réponse, l'email reste vide : la session, elle, est valable.
         if let Ok(me) = self
-            .call(|client| async move { client.get_me().await })
+            .read(|client| async move { client.get_me().await })
             .await
         {
             self.set_email(Some(&me.email));

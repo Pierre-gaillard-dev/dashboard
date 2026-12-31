@@ -8,12 +8,15 @@ use gtk::{gdk, gio, glib, graphene};
 
 use crate::dates;
 use crate::models::{Category, Priority, Ticket, TicketData};
+use crate::pages::attempt::attempt;
 use crate::pages::project::ticket_row::{TicketRow, sub_ticket};
 use crate::services::board::{Board, LoadState};
 use crate::ui::{self, Split};
 
-/// Durée d'affichage d'une confirmation, le temps de l'annuler.
-const TOAST_SECONDS: u64 = 6;
+/// Ce que dit le toast quand l'API refuse une action.
+const MOVE_REFUSED: &str = "Le ticket n'a pas été déplacé";
+const PRIORITY_REFUSED: &str = "La priorité n'a pas été enregistrée";
+const FEATURE_REFUSED: &str = "La feature n'a pas été enregistrée";
 
 /// Le temps à tenir une carte immobile sur une autre pour qu'elle devienne
 /// son sous-ticket, et le jeu laissé au pointeur pendant ce temps.
@@ -148,13 +151,8 @@ pub struct TicketsTab {
     #[template_child]
     sub_entry: TemplateChild<gtk::Entry>,
     #[template_child]
-    toast: TemplateChild<gtk::Box>,
-    #[template_child]
-    toast_icon: TemplateChild<gtk::Image>,
-    #[template_child]
-    toast_label: TemplateChild<gtk::Label>,
-    #[template_child]
-    toast_undo: TemplateChild<gtk::Button>,
+    frame: TemplateChild<gtk::Overlay>,
+    toast: ui::Toast,
 
     board: OnceCell<Board>,
     /// Le ticket montré dans le détail.
@@ -178,7 +176,6 @@ pub struct TicketsTab {
     dwell: RefCell<Option<Dwell>>,
     /// Les tickets dont les sous-tickets sont dépliés.
     unfolded: RefCell<HashSet<String>>,
-    toast_timer: RefCell<Option<glib::SourceId>>,
 }
 
 #[glib::object_subclass]
@@ -277,11 +274,16 @@ impl TicketsTab {
             self,
             move |_| imp.show_state()
         ));
-        board.connect_failed(glib::clone!(
+        // Le toast : « Annuler » défait la dernière action, et une action
+        // refusée s'efface quand la suivante part.
+        self.frame.add_overlay(self.toast.widget());
+        self.toast.connect_undo(glib::clone!(
             #[weak(rename_to = imp)]
             self,
-            move |_| imp.show_toast("L'action n'a pas abouti", false, false)
+            move || imp.undo()
         ));
+        let toast = self.toast.clone();
+        board.link().connect_called(move || toast.dismiss_refusal());
         self.show_state();
         self.refresh();
     }
@@ -300,7 +302,7 @@ impl TicketsTab {
         self.dragged.replace(None);
         self.clear_landing();
         self.unfolded.borrow_mut().clear();
-        self.hide_toast();
+        self.toast.hide();
         for entry in [&*self.doing_entry, &*self.todo_entry, &*self.sub_entry] {
             entry.set_visible(false);
             entry.set_text("");
@@ -342,10 +344,7 @@ impl TicketsTab {
         on_ticket("select", |imp, id| imp.select(Some(id)));
         on_ticket("finish", |imp, id| imp.finish(id));
         on_ticket("unfold", |imp, id| imp.toggle_unfolded(&id));
-        on_ticket("toggle-sub", |imp, id| {
-            let board = imp.board().clone();
-            glib::spawn_future_local(async move { board.toggle_sub(&id).await });
-        });
+        on_ticket("toggle-sub", |imp, id| imp.toggle_sub(id));
         on_ticket("add", |imp, section| {
             imp.start_adding(section_named(&section))
         });
@@ -368,8 +367,7 @@ impl TicketsTab {
             if ticket.parent.is_none() && !ticket.is_done() {
                 imp.finish(ticket.id);
             } else {
-                let board = imp.board().clone();
-                glib::spawn_future_local(async move { board.toggle_sub(&ticket.id).await });
+                imp.toggle_sub(ticket.id);
             }
         });
         plain("archive-selected", Self::archive_selected);
@@ -392,16 +390,19 @@ impl TicketsTab {
                 .and_then(|index: usize| Priority::ALL.get(index));
             if let Some(priority) = priority.copied() {
                 imp.priority_button.popdown();
-                imp.change_selected(move |board, id| async move {
+                imp.change_selected(PRIORITY_REFUSED, move |board, id| async move {
                     board.set_priority(&id, priority).await
                 });
             }
         });
         on_ticket("set-feature", |imp, feature| {
             imp.feature_button.popdown();
-            imp.change_selected(move |board, id| async move {
-                let feature = Some(feature.as_str()).filter(|feature| !feature.is_empty());
-                board.set_feature(&id, feature).await
+            imp.change_selected(FEATURE_REFUSED, move |board, id| {
+                let feature = feature.clone();
+                async move {
+                    let feature = Some(feature.as_str()).filter(|feature| !feature.is_empty());
+                    board.set_feature(&id, feature).await
+                }
             });
         });
         // La fiche du projet gère les features : le menu ne fait que choisir.
@@ -417,11 +418,7 @@ impl TicketsTab {
             imp.sub_entry.set_visible(true);
             imp.sub_entry.grab_focus();
         });
-        plain("undo", |imp| {
-            imp.hide_toast();
-            let board = imp.board().clone();
-            glib::spawn_future_local(async move { board.undo().await });
-        });
+        plain("undo", Self::undo);
         plain("reload", |imp| {
             let board = imp.board().clone();
             glib::spawn_future_local(async move {
@@ -433,33 +430,85 @@ impl TicketsTab {
         self.obj().insert_action_group("tickets", Some(&group));
     }
 
-    fn finish(&self, id: String) {
+    /// Lance une action sur le tableau. Refusée, le toast la nomme et
+    /// propose de la refaire si elle peut aboutir. `then` reçoit ce qu'elle
+    /// a rendu.
+    fn attempt<Fut>(
+        &self,
+        refusal: &'static str,
+        action: impl Fn(Board) -> Fut + 'static,
+        then: impl Fn(&Self, bool) + 'static,
+    ) where
+        Fut: Future<Output = bool> + 'static,
+    {
         let board = self.board().clone();
-        glib::spawn_future_local(glib::clone!(
-            #[weak(rename_to = imp)]
-            self,
-            async move {
-                if board.finish(&id).await {
-                    imp.show_toast("Ticket terminé", true, true);
+        let tab = self.obj().downgrade();
+        attempt(
+            &board.link(),
+            &self.toast,
+            refusal,
+            move || action(board.clone()),
+            move |done| {
+                if let Some(tab) = tab.upgrade() {
+                    then(tab.imp(), done);
                 }
-            }
-        ));
+            },
+        );
+    }
+
+    fn finish(&self, id: String) {
+        self.attempt(
+            "Le ticket n'a pas été terminé",
+            move |board| {
+                let id = id.clone();
+                async move { board.finish(&id).await }
+            },
+            |imp, done| {
+                if done {
+                    imp.toast.show("Ticket terminé", true);
+                }
+            },
+        );
     }
 
     fn archive_selected(&self) {
         let Some(id) = self.selected.borrow().clone() else {
             return;
         };
-        let board = self.board().clone();
-        glib::spawn_future_local(glib::clone!(
-            #[weak(rename_to = imp)]
-            self,
-            async move {
-                if board.set_archived(&id, true).await {
-                    imp.show_toast("Ticket archivé", true, true);
+        self.attempt(
+            "Le ticket n'a pas été archivé",
+            move |board| {
+                let id = id.clone();
+                async move { board.set_archived(&id, true).await }
+            },
+            |imp, done| {
+                if done {
+                    imp.toast.show("Ticket archivé", true);
                 }
-            }
-        ));
+            },
+        );
+    }
+
+    /// Coche ou décoche un sous-ticket.
+    fn toggle_sub(&self, id: String) {
+        self.attempt(
+            "Le sous-ticket n'a pas été modifié",
+            move |board| {
+                let id = id.clone();
+                async move { board.toggle_sub(&id).await }
+            },
+            |_, _| {},
+        );
+    }
+
+    /// Défait la dernière action : « Annuler », dans le toast.
+    fn undo(&self) {
+        self.toast.hide();
+        self.attempt(
+            "L'action n'a pas été annulée",
+            |board| async move { board.undo().await },
+            |_, _| {},
+        );
     }
 
     /// Passe le ticket sélectionné de « À faire » à « En cours », ou l'inverse.
@@ -472,8 +521,14 @@ impl TicketsTab {
             Category::Todo => Category::InProgress,
             _ => Category::Todo,
         };
-        let board = self.board().clone();
-        glib::spawn_future_local(async move { board.set_category(&ticket.id, wanted).await });
+        self.attempt(
+            MOVE_REFUSED,
+            move |board| {
+                let id = ticket.id.clone();
+                async move { board.set_category(&id, wanted).await }
+            },
+            |_, _| {},
+        );
     }
 
     /// Demande confirmation avant de supprimer le ticket sélectionné : rien
@@ -499,19 +554,24 @@ impl TicketsTab {
     /// Supprime un ticket. S'il était ouvert dans le détail, le suivant de
     /// la liste prend sa place, ou le précédent s'il était le dernier.
     fn delete(&self, id: String) {
-        let board = self.board().clone();
-        self.successor.replace(self.next_after(&id));
-        glib::spawn_future_local(glib::clone!(
-            #[weak(rename_to = imp)]
-            self,
-            async move {
-                let deleted = board.delete(&id).await;
-                imp.successor.replace(None);
-                if deleted {
-                    imp.show_toast("Ticket supprimé", false, true);
+        let next = self.next_after(&id);
+        let tab = self.obj().downgrade();
+        self.attempt(
+            "Le ticket n'a pas été supprimé",
+            move |board| {
+                if let Some(tab) = tab.upgrade() {
+                    tab.imp().successor.replace(next.clone());
                 }
-            }
-        ));
+                let id = id.clone();
+                async move { board.delete(&id).await }
+            },
+            |imp, done| {
+                imp.successor.replace(None);
+                if done {
+                    imp.toast.show("Ticket supprimé", false);
+                }
+            },
+        );
     }
 
     /// Le ticket de premier niveau qui suit `id` dans la liste, ou celui qui
@@ -528,16 +588,15 @@ impl TicketsTab {
     /* ───────────── Modification sur place ───────────── */
 
     /// Lance une modification du ticket sélectionné.
-    fn change_selected<F, Fut>(&self, change: F)
+    fn change_selected<F, Fut>(&self, refusal: &'static str, change: F)
     where
-        F: FnOnce(Board, String) -> Fut + 'static,
+        F: Fn(Board, String) -> Fut + 'static,
         Fut: Future<Output = bool> + 'static,
     {
         let Some(id) = self.selected.borrow().clone() else {
             return;
         };
-        let board = self.board().clone();
-        glib::spawn_future_local(async move { change(board, id).await });
+        self.attempt(refusal, move |board| change(board, id.clone()), |_, _| {});
     }
 
     fn edit_title(&self) {
@@ -570,20 +629,21 @@ impl TicketsTab {
                 // Le champ ne se referme qu'une fois le titre accepté : un
                 // échec le laisse ouvert avec ce qui a été saisi.
                 entry.set_sensitive(false);
-                let board = imp.board().clone();
-                glib::spawn_future_local(glib::clone!(
-                    #[weak]
-                    imp,
-                    async move {
-                        let renamed = board.rename(&id, &name).await;
+                imp.attempt(
+                    "Le titre n'a pas été enregistré",
+                    move |board| {
+                        let (id, name) = (id.clone(), name.clone());
+                        async move { board.rename(&id, &name).await }
+                    },
+                    |imp, renamed| {
                         imp.title_entry.set_sensitive(true);
                         if renamed {
                             imp.title_stack.set_visible_child_name("read");
                         } else if imp.title_stack.visible_child_name().as_deref() == Some("edit") {
                             imp.title_entry.grab_focus();
                         }
-                    }
-                ));
+                    },
+                );
             }
         ));
 
@@ -644,20 +704,21 @@ impl TicketsTab {
             return;
         };
         self.body_edit.set_sensitive(false);
-        let board = self.board().clone();
-        glib::spawn_future_local(glib::clone!(
-            #[weak(rename_to = imp)]
-            self,
-            async move {
-                let saved = board.set_body(&id, &body).await;
+        self.attempt(
+            "La description n'a pas été enregistrée",
+            move |board| {
+                let (id, body) = (id.clone(), body.clone());
+                async move { board.set_body(&id, &body).await }
+            },
+            |imp, saved| {
                 imp.body_edit.set_sensitive(true);
                 if saved {
                     imp.body_stack.set_visible_child_name("read");
                 } else if imp.body_stack.visible_child_name().as_deref() == Some("edit") {
                     imp.body_view.grab_focus();
                 }
-            }
-        ));
+            },
+        );
     }
 
     /// Ctrl Entrée enregistre la description, Échap l'annule.
@@ -796,24 +857,35 @@ impl TicketsTab {
     }
 
     fn create(&self, name: String, section: Category) {
-        let board = self.board().clone();
-        glib::spawn_future_local(glib::clone!(
-            #[weak(rename_to = imp)]
-            self,
-            async move {
-                if let Some(id) = board.create(&name, section).await {
-                    imp.select(Some(id));
+        let tab = self.obj().downgrade();
+        self.attempt(
+            "Le ticket n'a pas été créé",
+            move |board| {
+                let (name, tab) = (name.clone(), tab.clone());
+                async move {
+                    let created = board.create(&name, section).await;
+                    if let (Some(id), Some(tab)) = (&created, tab.upgrade()) {
+                        tab.imp().select(Some(id.clone()));
+                    }
+                    created.is_some()
                 }
-            }
-        ));
+            },
+            |_, _| {},
+        );
     }
 
     fn create_sub(&self, name: String) {
         let Some(parent) = self.selected.borrow().clone() else {
             return;
         };
-        let board = self.board().clone();
-        glib::spawn_future_local(async move { board.create_sub(&parent, &name).await });
+        self.attempt(
+            "Le sous-ticket n'a pas été créé",
+            move |board| {
+                let (parent, name) = (parent.clone(), name.clone());
+                async move { board.create_sub(&parent, &name).await.is_some() }
+            },
+            |_, _| {},
+        );
     }
 
     /* ───────────── Liste ───────────── */
@@ -1251,24 +1323,28 @@ impl TicketsTab {
             (Some(from), None) => name(from).map(|parent| format!("Ticket sorti de « {parent} »")),
             _ => None,
         };
-        glib::spawn_future_local(glib::clone!(
-            #[weak(rename_to = imp)]
-            self,
-            async move {
-                let landed = match landing {
-                    Landing::Before { section, before } => {
-                        board.place(&id, section, before.as_deref()).await
+        self.attempt(
+            MOVE_REFUSED,
+            move |board| {
+                let (id, landing) = (id.clone(), landing.clone());
+                async move {
+                    match landing {
+                        Landing::Before { section, before } => {
+                            board.place(&id, section, before.as_deref()).await
+                        }
+                        Landing::Inside(parent) => board.nest(&id, &parent).await,
+                        Landing::Under { parent, before } => {
+                            board.place_under(&id, &parent, before.as_deref()).await
+                        }
                     }
-                    Landing::Inside(parent) => board.nest(&id, &parent).await,
-                    Landing::Under { parent, before } => {
-                        board.place_under(&id, &parent, before.as_deref()).await
-                    }
-                };
-                if let (true, Some(told)) = (landed, told) {
-                    imp.show_toast(&told, true, true);
                 }
-            }
-        ));
+            },
+            move |imp, landed| {
+                if let (true, Some(told)) = (landed, &told) {
+                    imp.toast.show(told, true);
+                }
+            },
+        );
     }
 
     /// Montre un dépôt sans geste, pour une capture d'écran.
@@ -1534,45 +1610,6 @@ impl TicketsTab {
     }
 
     /* ───────────── Confirmation ───────────── */
-
-    /// Affiche une confirmation quelques secondes. `undo` y ajoute « Annuler ».
-    fn show_toast(&self, text: &str, undo: bool, success: bool) {
-        self.toast_label.set_label(text);
-        self.toast_undo.set_visible(undo);
-        if success {
-            self.toast_icon
-                .set_icon_name(Some("ph-check-circle-symbolic"));
-            self.toast.remove_css_class("failure");
-        } else {
-            self.toast_icon.set_icon_name(Some("ph-info-symbolic"));
-            self.toast.add_css_class("failure");
-        }
-        self.toast.set_visible(true);
-        self.toast
-            .announce(text, gtk::AccessibleAnnouncementPriority::Medium);
-
-        let timer = glib::timeout_add_local_once(
-            Duration::from_secs(TOAST_SECONDS),
-            glib::clone!(
-                #[weak(rename_to = imp)]
-                self,
-                move || {
-                    imp.toast_timer.replace(None);
-                    imp.toast.set_visible(false);
-                }
-            ),
-        );
-        if let Some(previous) = self.toast_timer.replace(Some(timer)) {
-            previous.remove();
-        }
-    }
-
-    fn hide_toast(&self) {
-        if let Some(timer) = self.toast_timer.take() {
-            timer.remove();
-        }
-        self.toast.set_visible(false);
-    }
 }
 
 fn clear(container: &gtk::Box) {
@@ -1611,7 +1648,9 @@ mod tests {
 
     use super::*;
     use crate::services::board::tests::{PROJECT, id, mount_project, ticket, tickets};
-    use crate::services::session::tests::{MemoryStore, on_gtk_loop, prepare, server, session};
+    use crate::services::session::tests::{
+        MemoryStore, lone_server, on_gtk_loop, prepare, server, session, stop,
+    };
 
     const TODO: &str = "00000000-0000-4000-8000-000000000001";
     const DOING: &str = "00000000-0000-4000-8000-000000000002";
@@ -2056,13 +2095,13 @@ mod tests {
                 },
             );
             until(async || moves(&api).await.len() == 1).await;
-            assert!(!imp.toast.is_visible());
+            assert!(!imp.toast.is_shown());
 
             // Tenue sur « Version 1.0 », elle en devient un sous-ticket.
             imp.land(id(1), Landing::Inside(id(2)));
-            until(async || imp.toast.is_visible()).await;
-            assert_eq!(imp.toast_label.label(), "Ticket rangé dans « Version 1.0 »");
-            assert!(imp.toast_undo.is_visible());
+            until(async || imp.toast.is_shown()).await;
+            assert_eq!(imp.toast.text(), "Ticket rangé dans « Version 1.0 »");
+            assert!(imp.toast.offers_undo());
             assert!(imp.unfolded.borrow().contains(&id(2)));
 
             // Un sous-ticket déposé dans une section quitte son parent.
@@ -2073,7 +2112,7 @@ mod tests {
                     before: None,
                 },
             );
-            until(async || imp.toast_label.label() == "Ticket sorti de « Version 1.0 »").await;
+            until(async || imp.toast.text() == "Ticket sorti de « Version 1.0 »").await;
 
             assert_eq!(
                 moves(&api).await,
@@ -2102,7 +2141,7 @@ mod tests {
                 },
             );
             until(async || moves(&api).await.len() == 1).await;
-            assert!(!imp.toast.is_visible());
+            assert!(!imp.toast.is_shown());
 
             // « Pièces jointes » y entre, devant « Installation ».
             imp.land(
@@ -2112,9 +2151,9 @@ mod tests {
                     before: Some(id(4)),
                 },
             );
-            until(async || imp.toast.is_visible()).await;
-            assert_eq!(imp.toast_label.label(), "Ticket rangé dans « Version 1.0 »");
-            assert!(imp.toast_undo.is_visible());
+            until(async || imp.toast.is_shown()).await;
+            assert_eq!(imp.toast.text(), "Ticket rangé dans « Version 1.0 »");
+            assert!(imp.toast.offers_undo());
             assert!(imp.unfolded.borrow().contains(&id(2)));
             assert_eq!(
                 moves(&api).await,
@@ -2171,9 +2210,9 @@ mod tests {
             let imp = tab.imp();
 
             act(&tab, "tickets.delete", Some(&id(5)));
-            until(async || imp.toast.is_visible()).await;
-            assert_eq!(imp.toast_label.label(), "Ticket supprimé");
-            assert!(!imp.toast_undo.is_visible());
+            until(async || imp.toast.is_shown()).await;
+            assert_eq!(imp.toast.text(), "Ticket supprimé");
+            assert!(!imp.toast.offers_undo());
 
             let requests = api.received_requests().await.unwrap_or_default();
             let deleted: Vec<_> = requests
@@ -2182,6 +2221,43 @@ mod tests {
                 .map(|request| request.url.path().to_owned())
                 .collect();
             assert_eq!(deleted, [format!("/v1/tickets/{}", id(5))]);
+        });
+    }
+
+    #[gtk::test]
+    fn a_refused_action_is_named_and_can_be_tried_again_when_the_server_is_silent() {
+        let api = prepare(async {
+            let api = lone_server().await;
+            mount_project(&api).await;
+            api
+        });
+        on_gtk_loop(async {
+            let tab = tab(&api).await;
+            let imp = tab.imp();
+
+            // Le faux serveur ne connaît pas la route : un refus définitif.
+            act(&tab, "tickets.finish", Some(&id(1)));
+            until(async || imp.toast.is_shown()).await;
+            assert_eq!(imp.toast.text(), "Le ticket n'a pas été terminé");
+            assert!(imp.toast.refuses() && !imp.toast.offers_retry());
+            // Le ticket est resté à faire.
+            assert_eq!(imp.board().todo().n_items(), 2);
+            imp.toast.close();
+            assert!(!imp.toast.is_shown());
+
+            // Le serveur s'arrête : la même action peut être refaite.
+            stop(api);
+            act(&tab, "tickets.finish", Some(&id(1)));
+            until(async || imp.toast.is_shown()).await;
+            assert_eq!(imp.toast.text(), "Le ticket n'a pas été terminé");
+            assert!(imp.toast.offers_retry());
+            assert!(imp.board().link().offline());
+
+            // « Réessayer » efface le message, puis le serveur se tait encore.
+            imp.toast.retry();
+            assert!(!imp.toast.is_shown());
+            until(async || imp.toast.is_shown()).await;
+            assert!(imp.toast.offers_retry());
         });
     }
 
@@ -2243,7 +2319,7 @@ mod tests {
             imp.select(Some(id(1)));
             assert_eq!(imp.detail_title.label(), "Pièces jointes");
             act(&tab, "tickets.delete", Some(&id(1)));
-            until(async || imp.toast.is_visible()).await;
+            until(async || imp.toast.is_shown()).await;
             // Pas le premier de la liste, « Palette Ctrl K » : le suivant.
             assert_eq!(imp.detail_title.label(), "Version 1.0");
             assert!(imp.successor.borrow().is_none());

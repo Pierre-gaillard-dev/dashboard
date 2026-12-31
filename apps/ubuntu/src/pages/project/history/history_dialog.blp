@@ -10,117 +10,120 @@ template $OverkillHistoryDialog: Adw.Dialog {
     "history",
   ]
 
-  child: Box {
-    orientation: vertical;
+  // Le toast d'une action refusée se pose par-dessus, en bas.
+  child: Overlay frame {
+    child: Box {
+      orientation: vertical;
 
-    styles [
-      "history-body",
-    ]
-
-    Box {
       styles [
-        "history-head",
-      ]
-
-      Label {
-        label: "Terminés et archivés";
-        xalign: 0;
-        hexpand: true;
-
-        styles [
-          "history-title",
-        ]
-      }
-
-      Button {
-        icon-name: "ph-x-symbolic";
-        tooltip-text: "Fermer";
-        action-name: "history.close";
-
-        styles [
-          "btn-quiet",
-        ]
-      }
-    }
-
-    Box {
-      styles [
-        "history-tools",
+        "history-body",
       ]
 
       Box {
-        hexpand: true;
-        valign: center;
-
         styles [
-          "tabs",
+          "history-head",
         ]
 
-        ToggleButton {
-          action-name: "history.tab";
-          action-target: "'done'";
+        Label {
+          label: "Terminés et archivés";
+          xalign: 0;
+          hexpand: true;
 
           styles [
-            "tab",
+            "history-title",
           ]
-
-          child: Box {
-            Label {
-              label: "Terminés";
-            }
-
-            Label done_count {
-              styles [
-                "count",
-              ]
-            }
-          };
         }
 
-        ToggleButton {
-          action-name: "history.tab";
-          action-target: "'archived'";
+        Button {
+          icon-name: "ph-x-symbolic";
+          tooltip-text: "Fermer";
+          action-name: "history.close";
 
           styles [
-            "tab",
+            "btn-quiet",
           ]
-
-          child: Box {
-            Label {
-              label: "Archivés";
-            }
-
-            Label archived_count {
-              styles [
-                "count",
-              ]
-            }
-          };
         }
       }
 
-      Entry search {
-        placeholder-text: "Rechercher";
-        primary-icon-name: "ph-magnifying-glass-symbolic";
-        width-request: 240;
+      Box {
+        styles [
+          "history-tools",
+        ]
 
-        accessibility {
-          label: "Rechercher dans les tickets terminés et archivés";
+        Box {
+          hexpand: true;
+          valign: center;
+
+          styles [
+            "tabs",
+          ]
+
+          ToggleButton {
+            action-name: "history.tab";
+            action-target: "'done'";
+
+            styles [
+              "tab",
+            ]
+
+            child: Box {
+              Label {
+                label: "Terminés";
+              }
+
+              Label done_count {
+                styles [
+                  "count",
+                ]
+              }
+            };
+          }
+
+          ToggleButton {
+            action-name: "history.tab";
+            action-target: "'archived'";
+
+            styles [
+              "tab",
+            ]
+
+            child: Box {
+              Label {
+                label: "Archivés";
+              }
+
+              Label archived_count {
+                styles [
+                  "count",
+                ]
+              }
+            };
+          }
+        }
+
+        Entry search {
+          placeholder-text: "Rechercher";
+          primary-icon-name: "ph-magnifying-glass-symbolic";
+          width-request: 240;
+
+          accessibility {
+            label: "Rechercher dans les tickets terminés et archivés";
+          }
         }
       }
-    }
 
-    ScrolledWindow {
-      hscrollbar-policy: never;
-      vexpand: true;
+      ScrolledWindow {
+        hscrollbar-policy: never;
+        vexpand: true;
 
-      child: Box groups {
-        orientation: vertical;
+        child: Box groups {
+          orientation: vertical;
 
-        styles [
-          "groups",
-        ]
-      };
-    }
+          styles [
+            "groups",
+          ]
+        };
+      }
+    };
   };
 }

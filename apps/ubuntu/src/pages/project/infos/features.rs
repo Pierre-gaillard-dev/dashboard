@@ -7,6 +7,7 @@ use gtk::{gdk, glib};
 
 use super::imp::{FAILURE, InfosTab, clear, tell};
 use crate::models::Feature;
+use crate::pages::attempt::refuse;
 use crate::services::board::{Board, LoadState};
 use crate::services::projects::SaveError;
 use crate::ui;
@@ -492,7 +493,17 @@ impl InfosTab {
                 if deleted {
                     imp.list_features();
                 } else {
-                    imp.toast.show(FAILURE, false, false);
+                    let again = glib::clone!(
+                        #[weak]
+                        imp,
+                        move || imp.delete_feature()
+                    );
+                    refuse(
+                        &board.link(),
+                        &imp.toast,
+                        "La feature n'a pas été supprimée",
+                        again,
+                    );
                 }
             }
         ));

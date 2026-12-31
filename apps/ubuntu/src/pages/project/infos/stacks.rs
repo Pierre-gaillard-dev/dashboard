@@ -4,8 +4,9 @@
 use gtk::glib;
 use gtk::prelude::*;
 
-use super::imp::{FAILURE, InfosTab, clear};
+use super::imp::{InfosTab, clear};
 use crate::models::{Change, ProjectInfo};
+use crate::pages::attempt::refuse;
 use crate::services::projects::matching_stacks;
 use crate::ui;
 
@@ -93,7 +94,18 @@ impl InfosTab {
                     return;
                 }
                 let Some(stack) = created else {
-                    imp.toast.show(FAILURE, false, false);
+                    // Le nom reste dans le champ : « Réessayer » le reprend.
+                    let again = glib::clone!(
+                        #[weak]
+                        imp,
+                        move || imp.create_stack()
+                    );
+                    refuse(
+                        &projects.link(),
+                        &imp.toast,
+                        "La technologie n'a pas été créée",
+                        again,
+                    );
                     return;
                 };
                 {

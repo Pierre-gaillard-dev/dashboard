@@ -1,7 +1,11 @@
-//! Une confirmation flottante, qui s'efface seule et peut proposer
-//! « Annuler ». Elle se pose en bas d'un `GtkOverlay`.
+//! Un message flottant, posé en bas d'un `GtkOverlay`.
+//!
+//! - Une confirmation ([`Toast::show`]) s'efface seule et peut proposer
+//!   « Annuler ».
+//! - Une action refusée ([`Toast::refuse`]) reste jusqu'à « Réessayer », la
+//!   croix ou l'action suivante ([`Toast::dismiss_refusal`]).
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -11,13 +15,22 @@ use gtk::prelude::*;
 /// Le temps laissé pour lire une confirmation, ou l'annuler.
 pub const SECONDS: u64 = 6;
 
+/// Ce que refait « Réessayer ».
+pub type Again = Rc<dyn Fn()>;
+
 #[derive(Clone)]
 pub struct Toast {
     root: gtk::Box,
     icon: gtk::Image,
     label: gtk::Label,
     undo: gtk::Button,
+    retry: gtk::Button,
+    close: gtk::Button,
     timer: Rc<RefCell<Option<glib::SourceId>>>,
+    /// Ce que refait « Réessayer », tant qu'une action refusée est affichée.
+    again: Rc<RefCell<Option<Again>>>,
+    /// Le message affiché dit une action refusée.
+    refusal: Rc<Cell<bool>>,
 }
 
 impl Default for Toast {
@@ -39,16 +52,45 @@ impl Toast {
         let undo = gtk::Button::with_label("Annuler");
         undo.add_css_class("btn");
         undo.add_css_class("btn-ghost");
+        let retry = gtk::Button::with_label("Réessayer");
+        retry.add_css_class("btn");
+        retry.add_css_class("btn-ghost");
+        let close = gtk::Button::from_icon_name("ph-x-symbolic");
+        close.set_tooltip_text(Some("Fermer"));
+        close.update_property(&[gtk::accessible::Property::Label("Fermer")]);
+        close.add_css_class("btn-quiet");
+        close.add_css_class("close");
         root.append(&icon);
         root.append(&label);
         root.append(&undo);
-        Self {
+        root.append(&retry);
+        root.append(&close);
+        let toast = Self {
             root,
             icon,
             label,
             undo,
+            retry,
+            close,
             timer: Rc::default(),
-        }
+            again: Rc::default(),
+            refusal: Rc::default(),
+        };
+        toast.retry.connect_clicked({
+            let toast = toast.clone();
+            move |_| {
+                let again = toast.again.borrow().clone();
+                toast.hide();
+                if let Some(again) = again {
+                    again();
+                }
+            }
+        });
+        toast.close.connect_clicked({
+            let toast = toast.clone();
+            move |_| toast.hide()
+        });
+        toast
     }
 
     pub fn widget(&self) -> &gtk::Box {
@@ -65,34 +107,64 @@ impl Toast {
     }
 
     /// Affiche `text` quelques secondes. `undo` y ajoute « Annuler ».
-    pub fn show(&self, text: &str, undo: bool, success: bool) {
-        self.label.set_label(text);
+    pub fn show(&self, text: &str, undo: bool) {
+        self.fill(text, "ph-check-circle-symbolic", false);
         self.undo.set_visible(undo);
-        if success {
-            self.icon.set_icon_name(Some("ph-check-circle-symbolic"));
-            self.root.remove_css_class("failure");
-        } else {
-            self.icon.set_icon_name(Some("ph-info-symbolic"));
-            self.root.add_css_class("failure");
-        }
-        self.root.set_visible(true);
-        self.root
-            .announce(text, gtk::AccessibleAnnouncementPriority::Medium);
 
         let toast = self.clone();
         let timer = glib::timeout_add_local_once(Duration::from_secs(SECONDS), move || {
             toast.timer.replace(None);
             toast.root.set_visible(false);
         });
-        if let Some(previous) = self.timer.replace(Some(timer)) {
+        self.timer.replace(Some(timer));
+    }
+
+    /// Dit qu'une action a été refusée : `text` nomme ce qui n'a pas été
+    /// fait. `again` la refait, derrière « Réessayer » : à donner seulement
+    /// si elle peut aboutir. Le message reste jusqu'à « Réessayer », la croix
+    /// ou l'action suivante.
+    pub fn refuse(&self, text: &str, again: Option<Again>) {
+        self.fill(text, "ph-warning-circle-symbolic", true);
+        self.retry.set_visible(again.is_some());
+        self.close.set_visible(true);
+        self.again.replace(again);
+    }
+
+    /// Une autre action part : le message d'une action refusée s'efface. Une
+    /// confirmation, elle, reste le temps d'être lue.
+    pub fn dismiss_refusal(&self) {
+        if self.refusal.get() {
+            self.hide();
+        }
+    }
+
+    fn fill(&self, text: &str, icon: &str, refusal: bool) {
+        if let Some(previous) = self.timer.take() {
             previous.remove();
         }
+        self.again.replace(None);
+        self.refusal.set(refusal);
+        self.label.set_label(text);
+        self.icon.set_icon_name(Some(icon));
+        if refusal {
+            self.root.add_css_class("failure");
+        } else {
+            self.root.remove_css_class("failure");
+        }
+        self.undo.set_visible(false);
+        self.retry.set_visible(false);
+        self.close.set_visible(false);
+        self.root.set_visible(true);
+        self.root
+            .announce(text, gtk::AccessibleAnnouncementPriority::Medium);
     }
 
     pub fn hide(&self) {
         if let Some(timer) = self.timer.take() {
             timer.remove();
         }
+        self.again.replace(None);
+        self.refusal.set(false);
         self.root.set_visible(false);
     }
 }
@@ -116,5 +188,69 @@ impl Toast {
     /// Fait comme un clic sur « Annuler ».
     pub fn undo(&self) {
         self.undo.emit_clicked();
+    }
+
+    /// Le message dit une action refusée.
+    pub fn refuses(&self) -> bool {
+        self.root.is_visible() && self.refusal.get()
+    }
+
+    /// « Réessayer » est proposé.
+    pub fn offers_retry(&self) -> bool {
+        self.root.is_visible() && self.retry.is_visible()
+    }
+
+    /// Fait comme un clic sur « Réessayer ».
+    pub fn retry(&self) {
+        self.retry.emit_clicked();
+    }
+
+    /// Fait comme un clic sur la croix.
+    pub fn close(&self) {
+        self.close.emit_clicked();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[gtk::test]
+    fn a_refused_action_stays_until_retried_closed_or_followed() {
+        crate::testing::init_widgets();
+        let toast = Toast::new();
+        let tries = Rc::new(Cell::new(0));
+        let again: Rc<dyn Fn()> = Rc::new({
+            let tries = tries.clone();
+            move || tries.set(tries.get() + 1)
+        });
+
+        // Une confirmation ne propose ni « Réessayer » ni croix.
+        toast.show("Ticket terminé", true);
+        assert!(toast.offers_undo() && !toast.offers_retry() && !toast.refuses());
+        // L'action suivante ne l'efface pas.
+        toast.dismiss_refusal();
+        assert!(toast.is_shown());
+
+        // Une action refusée : « Réessayer » la refait et efface le message.
+        toast.refuse("Le ticket n'a pas été terminé", Some(again.clone()));
+        assert!(toast.refuses() && toast.offers_retry() && !toast.offers_undo());
+        assert_eq!(toast.text(), "Le ticket n'a pas été terminé");
+        toast.retry();
+        assert_eq!(tries.get(), 1);
+        assert!(!toast.is_shown());
+
+        // La croix la ferme sans rien refaire.
+        toast.refuse("Le ticket n'a pas été terminé", Some(again));
+        toast.close();
+        assert!(!toast.is_shown());
+        assert_eq!(tries.get(), 1);
+
+        // Un refus définitif ne propose pas « Réessayer », et part à
+        // l'action suivante.
+        toast.refuse("Le ticket n'a pas été terminé", None);
+        assert!(toast.refuses() && !toast.offers_retry());
+        toast.dismiss_refusal();
+        assert!(!toast.is_shown());
     }
 }

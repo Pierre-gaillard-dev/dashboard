@@ -110,8 +110,8 @@ impl Default for Link {
 }
 
 impl Link {
-    /// Un appel part. `quiet` : un essai de l'app pendant une coupure, que
-    /// personne n'a demandé.
+    /// Un appel part. `quiet` : une lecture, ou un essai de l'app pendant une
+    /// coupure. Rien n'y change sur le serveur : ce n'est pas une action.
     pub(super) fn begin(&self, quiet: bool) {
         let imp = self.imp();
         imp.running.set(imp.running.get() + 1);

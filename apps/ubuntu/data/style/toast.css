@@ -1,5 +1,5 @@
-/* Confirmation flottante, avec « Annuler » (`ui::Toast`, et celle de
-   l'onglet Tickets). */
+/* Message flottant (`ui::Toast`) : une confirmation avec « Annuler », ou
+   une action refusée avec « Réessayer » et une croix. */
 .toast {
   min-height: 46px;
   margin-bottom: var(--space-6);
@@ -26,4 +26,15 @@
   min-height: 32px;
   padding: 0 var(--space-12);
   border-radius: var(--radius-item);
+}
+
+.toast button.close {
+  min-width: 32px;
+  margin-left: calc(0px - var(--space-8));
+  padding: 0;
+}
+
+.toast button.close image {
+  color: var(--fg-muted);
+  -gtk-icon-size: 16px;
 }

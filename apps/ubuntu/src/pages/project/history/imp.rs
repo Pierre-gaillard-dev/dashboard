@@ -6,7 +6,9 @@ use gtk::{gio, glib};
 
 use crate::dates;
 use crate::models::{Category, Ticket, TicketData};
+use crate::pages::attempt::attempt;
 use crate::services::board::Board;
+use crate::ui;
 
 #[derive(Default, glib::Properties, gtk::CompositeTemplate)]
 #[properties(wrapper_type = super::HistoryDialog)]
@@ -24,6 +26,9 @@ pub struct HistoryDialog {
     search: TemplateChild<gtk::Entry>,
     #[template_child]
     groups: TemplateChild<gtk::Box>,
+    #[template_child]
+    frame: TemplateChild<gtk::Overlay>,
+    toast: ui::Toast,
 
     board: OnceCell<Board>,
     changed: RefCell<Option<glib::SignalHandlerId>>,
@@ -78,6 +83,10 @@ impl HistoryDialog {
             move |_| imp.refresh()
         ));
         self.changed.replace(Some(handler));
+        // Une action refusée se dit ici : la fenêtre cache l'onglet.
+        self.frame.add_overlay(self.toast.widget());
+        let toast = self.toast.clone();
+        board.link().connect_called(move || toast.dismiss_refusal());
         self.search.connect_changed(glib::clone!(
             #[weak(rename_to = imp)]
             self,
@@ -192,43 +201,56 @@ impl HistoryDialog {
             "ph-arrow-counter-clockwise-symbolic",
             reopen,
             &ticket.name,
+            if archived {
+                "Le ticket n'a pas été restauré"
+            } else {
+                "Le ticket n'a pas été remis en cours"
+            },
             {
                 let id = ticket.id.clone();
                 move |board| {
                     let id = id.clone();
-                    glib::spawn_future_local(async move {
+                    async move {
                         if archived {
                             board.set_archived(&id, false).await
                         } else {
                             board.set_category(&id, Category::InProgress).await
                         }
-                    });
+                    }
                 }
             },
         ));
         if !archived {
-            row.append(
-                &self.button("ph-archive-symbolic", "Archiver", &ticket.name, {
+            row.append(&self.button(
+                "ph-archive-symbolic",
+                "Archiver",
+                &ticket.name,
+                "Le ticket n'a pas été archivé",
+                {
                     let id = ticket.id.clone();
                     move |board| {
                         let id = id.clone();
-                        glib::spawn_future_local(
-                            async move { board.set_archived(&id, true).await },
-                        );
+                        async move { board.set_archived(&id, true).await }
                     }
-                }),
-            );
+                },
+            ));
         }
         row
     }
 
-    fn button(
+    /// Un bouton de ligne. Son action refusée se dit dans le toast de la
+    /// fenêtre, qui propose de la refaire.
+    fn button<Fut>(
         &self,
         icon: &str,
         label: &str,
         ticket: &str,
-        run: impl Fn(Board) + 'static,
-    ) -> gtk::Button {
+        refusal: &'static str,
+        run: impl Fn(Board) -> Fut + Clone + 'static,
+    ) -> gtk::Button
+    where
+        Fut: Future<Output = bool> + 'static,
+    {
         let button = gtk::Button::builder()
             .icon_name(icon)
             .tooltip_text(label)
@@ -239,9 +261,17 @@ impl HistoryDialog {
             "{label} {ticket}"
         ))]);
         let board = self.board.get().cloned();
+        let toast = self.toast.clone();
         button.connect_clicked(move |_| {
             if let Some(board) = board.clone() {
-                run(board);
+                let run = run.clone();
+                attempt(
+                    &board.link(),
+                    &toast,
+                    refusal,
+                    move || run(board.clone()),
+                    |_| {},
+                );
             }
         });
         button
