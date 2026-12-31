@@ -703,15 +703,8 @@ impl InfosTab {
         self.toast.hide();
         self.close_page();
         self.close_panels();
-        for color in ["blue", "copper", "teal"] {
-            self.cover.remove_css_class(&format!("cover-{color}"));
-            self.cover_planet
-                .remove_css_class(&format!("planet-{color}"));
-        }
-        self.cover
-            .add_css_class(&format!("cover-{}", project.color()));
-        self.cover_planet
-            .add_css_class(&format!("planet-{}", project.color()));
+        ui::tint(&*self.cover, "cover", &project.color());
+        ui::tint(&*self.cover_planet, "planet", &project.color());
         self.fill(&ProjectInfo::default());
         self.fill_features();
     }
@@ -866,6 +859,7 @@ mod tests {
     fn project(french: &str) -> Value {
         json!({
             "id": PROJECT,
+            "color": "blue",
             "coverUrl": null,
             "githubUrl": null,
             "prodUrl": null,

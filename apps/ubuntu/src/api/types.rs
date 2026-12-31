@@ -422,9 +422,59 @@ pub struct AuthSession {
     #[serde(rename = "sessionId")]
     pub session_id: uuid::Uuid,
 }
+#[derive(Debug, Clone, Deserialize, Serialize, Default)]
+pub struct ProjectUpdate {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub color: Option<ProjectColor>,
+    ///Constraint: maxLength=2048
+    #[serde(
+        rename = "coverUrl",
+        skip_serializing_if = "Option::is_none",
+        default,
+        deserialize_with = "tri_state_serde::deserialize"
+    )]
+    pub cover_url: Option<Option<url::Url>>,
+    #[serde(
+        rename = "endDate",
+        skip_serializing_if = "Option::is_none",
+        default,
+        deserialize_with = "tri_state_serde::deserialize"
+    )]
+    pub end_date: Option<Option<chrono::NaiveDate>>,
+    ///Constraint: maxLength=2048
+    #[serde(
+        rename = "githubUrl",
+        skip_serializing_if = "Option::is_none",
+        default,
+        deserialize_with = "tri_state_serde::deserialize"
+    )]
+    pub github_url: Option<Option<url::Url>>,
+    #[serde(rename = "isFeatured", skip_serializing_if = "Option::is_none")]
+    pub is_featured: Option<bool>,
+    #[serde(rename = "isPublic", skip_serializing_if = "Option::is_none")]
+    pub is_public: Option<bool>,
+    ///Constraint: maxLength=2048
+    #[serde(
+        rename = "prodUrl",
+        skip_serializing_if = "Option::is_none",
+        default,
+        deserialize_with = "tri_state_serde::deserialize"
+    )]
+    pub prod_url: Option<Option<url::Url>>,
+    #[serde(rename = "stackIds", skip_serializing_if = "Option::is_none")]
+    pub stack_ids: Option<Vec<String>>,
+    #[serde(
+        rename = "startDate",
+        skip_serializing_if = "Option::is_none",
+        default,
+        deserialize_with = "tri_state_serde::deserialize"
+    )]
+    pub start_date: Option<Option<chrono::NaiveDate>>,
+}
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct ProjectDetail {
     pub blocs: Vec<ProjectBloc>,
+    pub color: ProjectColor,
     ///Constraint: maxLength=2048
     #[serde(rename = "coverUrl")]
     pub cover_url: Option<url::Url>,
@@ -452,6 +502,203 @@ pub struct ProjectDetail {
     pub translations: Vec<ProjectTranslation>,
     #[serde(rename = "updatedAt")]
     pub updated_at: chrono::DateTime<chrono::Utc>,
+}
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct ProjectCreate {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub color: Option<ProjectColor>,
+    ///Constraint: maxLength=2048
+    #[serde(
+        rename = "coverUrl",
+        skip_serializing_if = "Option::is_none",
+        default,
+        deserialize_with = "tri_state_serde::deserialize"
+    )]
+    pub cover_url: Option<Option<url::Url>>,
+    #[serde(
+        rename = "endDate",
+        skip_serializing_if = "Option::is_none",
+        default,
+        deserialize_with = "tri_state_serde::deserialize"
+    )]
+    pub end_date: Option<Option<chrono::NaiveDate>>,
+    ///Constraint: maxLength=2048
+    #[serde(
+        rename = "githubUrl",
+        skip_serializing_if = "Option::is_none",
+        default,
+        deserialize_with = "tri_state_serde::deserialize"
+    )]
+    pub github_url: Option<Option<url::Url>>,
+    #[serde(rename = "isFeatured", skip_serializing_if = "Option::is_none")]
+    pub is_featured: Option<bool>,
+    ///Constraint: minLength=1, maxLength=200
+    pub name: String,
+    ///Constraint: maxLength=2048
+    #[serde(
+        rename = "prodUrl",
+        skip_serializing_if = "Option::is_none",
+        default,
+        deserialize_with = "tri_state_serde::deserialize"
+    )]
+    pub prod_url: Option<Option<url::Url>>,
+    #[serde(rename = "stackIds", skip_serializing_if = "Option::is_none")]
+    pub stack_ids: Option<Vec<String>>,
+    #[serde(
+        rename = "startDate",
+        skip_serializing_if = "Option::is_none",
+        default,
+        deserialize_with = "tri_state_serde::deserialize"
+    )]
+    pub start_date: Option<Option<chrono::NaiveDate>>,
+}
+impl ProjectCreate {
+    /// Construct this request with every required wire field.
+    pub fn new(name: String) -> Self {
+        Self {
+            name,
+            color: None,
+            cover_url: None,
+            end_date: None,
+            github_url: None,
+            is_featured: None,
+            prod_url: None,
+            stack_ids: None,
+            start_date: None,
+        }
+    }
+    /// Start a dependency-free builder with every required wire field.
+    pub fn builder(name: String) -> ProjectCreateBuilder {
+        ProjectCreateBuilder::new(name)
+    }
+}
+///Dependency-free builder for [`ProjectCreate`].
+#[derive(Debug, Clone)]
+#[must_use]
+pub struct ProjectCreateBuilder {
+    value: ProjectCreate,
+}
+impl ProjectCreateBuilder {
+    /// Start a builder with every required wire field.
+    pub fn new(name: String) -> Self {
+        Self {
+            value: ProjectCreate::new(name),
+        }
+    }
+    #[doc = concat!("Set the optional `", "color", "` request field.")]
+    pub fn color(mut self, color: ProjectColor) -> Self {
+        self.value.color = Some(color);
+        self
+    }
+    #[doc = concat!(
+        "Set the optional nullable `", "coverUrl", "` request field to a value."
+    )]
+    pub fn cover_url(mut self, cover_url: url::Url) -> Self {
+        self.value.cover_url = Some(Some(cover_url));
+        self
+    }
+    #[doc = concat!(
+        "Set the optional nullable `", "coverUrl", "` request field to JSON null."
+    )]
+    pub fn cover_url_null(mut self) -> Self {
+        self.value.cover_url = Some(None);
+        self
+    }
+    #[doc = concat!("Omit the optional nullable `", "coverUrl", "` request field.")]
+    pub fn cover_url_absent(mut self) -> Self {
+        self.value.cover_url = None;
+        self
+    }
+    #[doc = concat!(
+        "Set the optional nullable `", "endDate", "` request field to a value."
+    )]
+    pub fn end_date(mut self, end_date: chrono::NaiveDate) -> Self {
+        self.value.end_date = Some(Some(end_date));
+        self
+    }
+    #[doc = concat!(
+        "Set the optional nullable `", "endDate", "` request field to JSON null."
+    )]
+    pub fn end_date_null(mut self) -> Self {
+        self.value.end_date = Some(None);
+        self
+    }
+    #[doc = concat!("Omit the optional nullable `", "endDate", "` request field.")]
+    pub fn end_date_absent(mut self) -> Self {
+        self.value.end_date = None;
+        self
+    }
+    #[doc = concat!(
+        "Set the optional nullable `", "githubUrl", "` request field to a value."
+    )]
+    pub fn github_url(mut self, github_url: url::Url) -> Self {
+        self.value.github_url = Some(Some(github_url));
+        self
+    }
+    #[doc = concat!(
+        "Set the optional nullable `", "githubUrl", "` request field to JSON null."
+    )]
+    pub fn github_url_null(mut self) -> Self {
+        self.value.github_url = Some(None);
+        self
+    }
+    #[doc = concat!("Omit the optional nullable `", "githubUrl", "` request field.")]
+    pub fn github_url_absent(mut self) -> Self {
+        self.value.github_url = None;
+        self
+    }
+    #[doc = concat!("Set the optional `", "isFeatured", "` request field.")]
+    pub fn is_featured(mut self, is_featured: bool) -> Self {
+        self.value.is_featured = Some(is_featured);
+        self
+    }
+    #[doc = concat!(
+        "Set the optional nullable `", "prodUrl", "` request field to a value."
+    )]
+    pub fn prod_url(mut self, prod_url: url::Url) -> Self {
+        self.value.prod_url = Some(Some(prod_url));
+        self
+    }
+    #[doc = concat!(
+        "Set the optional nullable `", "prodUrl", "` request field to JSON null."
+    )]
+    pub fn prod_url_null(mut self) -> Self {
+        self.value.prod_url = Some(None);
+        self
+    }
+    #[doc = concat!("Omit the optional nullable `", "prodUrl", "` request field.")]
+    pub fn prod_url_absent(mut self) -> Self {
+        self.value.prod_url = None;
+        self
+    }
+    #[doc = concat!("Set the optional `", "stackIds", "` request field.")]
+    pub fn stack_ids(mut self, stack_ids: Vec<String>) -> Self {
+        self.value.stack_ids = Some(stack_ids);
+        self
+    }
+    #[doc = concat!(
+        "Set the optional nullable `", "startDate", "` request field to a value."
+    )]
+    pub fn start_date(mut self, start_date: chrono::NaiveDate) -> Self {
+        self.value.start_date = Some(Some(start_date));
+        self
+    }
+    #[doc = concat!(
+        "Set the optional nullable `", "startDate", "` request field to JSON null."
+    )]
+    pub fn start_date_null(mut self) -> Self {
+        self.value.start_date = Some(None);
+        self
+    }
+    #[doc = concat!("Omit the optional nullable `", "startDate", "` request field.")]
+    pub fn start_date_absent(mut self) -> Self {
+        self.value.start_date = None;
+        self
+    }
+    /// Finish building the request model.
+    pub fn build(self) -> ProjectCreate {
+        self.value
+    }
 }
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct ProjectBlocCreateVariant2 {
@@ -1011,6 +1258,7 @@ impl AsRef<str> for SessionPlatform {
 pub type ListProjectsResponse = Vec<Project>;
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct Project {
+    pub color: ProjectColor,
     ///Constraint: maxLength=2048
     #[serde(rename = "coverUrl")]
     pub cover_url: Option<url::Url>,
@@ -1054,6 +1302,47 @@ pub struct ProjectTranslation {
     pub slug: String,
     ///Constraint: minLength=1, maxLength=200
     pub title: String,
+}
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, Default)]
+pub enum ProjectColor {
+    #[default]
+    #[serde(rename = "blue")]
+    Blue,
+    #[serde(rename = "copper")]
+    Copper,
+    #[serde(rename = "teal")]
+    Teal,
+    #[serde(rename = "pink")]
+    Pink,
+    #[serde(rename = "purple")]
+    Purple,
+    #[serde(rename = "olive")]
+    Olive,
+    #[serde(rename = "grey")]
+    Grey,
+}
+impl ProjectColor {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Blue => "blue",
+            Self::Copper => "copper",
+            Self::Teal => "teal",
+            Self::Pink => "pink",
+            Self::Purple => "purple",
+            Self::Olive => "olive",
+            Self::Grey => "grey",
+        }
+    }
+}
+impl ::std::fmt::Display for ProjectColor {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+impl AsRef<str> for ProjectColor {
+    fn as_ref(&self) -> &str {
+        self.as_str()
+    }
 }
 pub type ListProjectBlocsResponse = Vec<ProjectBloc>;
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -1342,195 +1631,6 @@ pub struct ProjectBlocUpdate {
     pub integration_url: Option<url::Url>,
 }
 #[derive(Debug, Clone, Deserialize, Serialize)]
-pub struct ProjectCreate {
-    ///Constraint: maxLength=2048
-    #[serde(
-        rename = "coverUrl",
-        skip_serializing_if = "Option::is_none",
-        default,
-        deserialize_with = "tri_state_serde::deserialize"
-    )]
-    pub cover_url: Option<Option<url::Url>>,
-    #[serde(
-        rename = "endDate",
-        skip_serializing_if = "Option::is_none",
-        default,
-        deserialize_with = "tri_state_serde::deserialize"
-    )]
-    pub end_date: Option<Option<chrono::NaiveDate>>,
-    ///Constraint: maxLength=2048
-    #[serde(
-        rename = "githubUrl",
-        skip_serializing_if = "Option::is_none",
-        default,
-        deserialize_with = "tri_state_serde::deserialize"
-    )]
-    pub github_url: Option<Option<url::Url>>,
-    #[serde(rename = "isFeatured", skip_serializing_if = "Option::is_none")]
-    pub is_featured: Option<bool>,
-    ///Constraint: minLength=1, maxLength=200
-    pub name: String,
-    ///Constraint: maxLength=2048
-    #[serde(
-        rename = "prodUrl",
-        skip_serializing_if = "Option::is_none",
-        default,
-        deserialize_with = "tri_state_serde::deserialize"
-    )]
-    pub prod_url: Option<Option<url::Url>>,
-    #[serde(rename = "stackIds", skip_serializing_if = "Option::is_none")]
-    pub stack_ids: Option<Vec<String>>,
-    #[serde(
-        rename = "startDate",
-        skip_serializing_if = "Option::is_none",
-        default,
-        deserialize_with = "tri_state_serde::deserialize"
-    )]
-    pub start_date: Option<Option<chrono::NaiveDate>>,
-}
-impl ProjectCreate {
-    /// Construct this request with every required wire field.
-    pub fn new(name: String) -> Self {
-        Self {
-            name,
-            cover_url: None,
-            end_date: None,
-            github_url: None,
-            is_featured: None,
-            prod_url: None,
-            stack_ids: None,
-            start_date: None,
-        }
-    }
-    /// Start a dependency-free builder with every required wire field.
-    pub fn builder(name: String) -> ProjectCreateBuilder {
-        ProjectCreateBuilder::new(name)
-    }
-}
-///Dependency-free builder for [`ProjectCreate`].
-#[derive(Debug, Clone)]
-#[must_use]
-pub struct ProjectCreateBuilder {
-    value: ProjectCreate,
-}
-impl ProjectCreateBuilder {
-    /// Start a builder with every required wire field.
-    pub fn new(name: String) -> Self {
-        Self {
-            value: ProjectCreate::new(name),
-        }
-    }
-    #[doc = concat!(
-        "Set the optional nullable `", "coverUrl", "` request field to a value."
-    )]
-    pub fn cover_url(mut self, cover_url: url::Url) -> Self {
-        self.value.cover_url = Some(Some(cover_url));
-        self
-    }
-    #[doc = concat!(
-        "Set the optional nullable `", "coverUrl", "` request field to JSON null."
-    )]
-    pub fn cover_url_null(mut self) -> Self {
-        self.value.cover_url = Some(None);
-        self
-    }
-    #[doc = concat!("Omit the optional nullable `", "coverUrl", "` request field.")]
-    pub fn cover_url_absent(mut self) -> Self {
-        self.value.cover_url = None;
-        self
-    }
-    #[doc = concat!(
-        "Set the optional nullable `", "endDate", "` request field to a value."
-    )]
-    pub fn end_date(mut self, end_date: chrono::NaiveDate) -> Self {
-        self.value.end_date = Some(Some(end_date));
-        self
-    }
-    #[doc = concat!(
-        "Set the optional nullable `", "endDate", "` request field to JSON null."
-    )]
-    pub fn end_date_null(mut self) -> Self {
-        self.value.end_date = Some(None);
-        self
-    }
-    #[doc = concat!("Omit the optional nullable `", "endDate", "` request field.")]
-    pub fn end_date_absent(mut self) -> Self {
-        self.value.end_date = None;
-        self
-    }
-    #[doc = concat!(
-        "Set the optional nullable `", "githubUrl", "` request field to a value."
-    )]
-    pub fn github_url(mut self, github_url: url::Url) -> Self {
-        self.value.github_url = Some(Some(github_url));
-        self
-    }
-    #[doc = concat!(
-        "Set the optional nullable `", "githubUrl", "` request field to JSON null."
-    )]
-    pub fn github_url_null(mut self) -> Self {
-        self.value.github_url = Some(None);
-        self
-    }
-    #[doc = concat!("Omit the optional nullable `", "githubUrl", "` request field.")]
-    pub fn github_url_absent(mut self) -> Self {
-        self.value.github_url = None;
-        self
-    }
-    #[doc = concat!("Set the optional `", "isFeatured", "` request field.")]
-    pub fn is_featured(mut self, is_featured: bool) -> Self {
-        self.value.is_featured = Some(is_featured);
-        self
-    }
-    #[doc = concat!(
-        "Set the optional nullable `", "prodUrl", "` request field to a value."
-    )]
-    pub fn prod_url(mut self, prod_url: url::Url) -> Self {
-        self.value.prod_url = Some(Some(prod_url));
-        self
-    }
-    #[doc = concat!(
-        "Set the optional nullable `", "prodUrl", "` request field to JSON null."
-    )]
-    pub fn prod_url_null(mut self) -> Self {
-        self.value.prod_url = Some(None);
-        self
-    }
-    #[doc = concat!("Omit the optional nullable `", "prodUrl", "` request field.")]
-    pub fn prod_url_absent(mut self) -> Self {
-        self.value.prod_url = None;
-        self
-    }
-    #[doc = concat!("Set the optional `", "stackIds", "` request field.")]
-    pub fn stack_ids(mut self, stack_ids: Vec<String>) -> Self {
-        self.value.stack_ids = Some(stack_ids);
-        self
-    }
-    #[doc = concat!(
-        "Set the optional nullable `", "startDate", "` request field to a value."
-    )]
-    pub fn start_date(mut self, start_date: chrono::NaiveDate) -> Self {
-        self.value.start_date = Some(Some(start_date));
-        self
-    }
-    #[doc = concat!(
-        "Set the optional nullable `", "startDate", "` request field to JSON null."
-    )]
-    pub fn start_date_null(mut self) -> Self {
-        self.value.start_date = Some(None);
-        self
-    }
-    #[doc = concat!("Omit the optional nullable `", "startDate", "` request field.")]
-    pub fn start_date_absent(mut self) -> Self {
-        self.value.start_date = None;
-        self
-    }
-    /// Finish building the request model.
-    pub fn build(self) -> ProjectCreate {
-        self.value
-    }
-}
-#[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct ProjectTranslationUpsert {
     ///Constraint: minLength=1, maxLength=500
     #[serde(
@@ -1625,53 +1725,6 @@ impl ProjectTranslationUpsertBuilder {
     pub fn build(self) -> ProjectTranslationUpsert {
         self.value
     }
-}
-#[derive(Debug, Clone, Deserialize, Serialize, Default)]
-pub struct ProjectUpdate {
-    ///Constraint: maxLength=2048
-    #[serde(
-        rename = "coverUrl",
-        skip_serializing_if = "Option::is_none",
-        default,
-        deserialize_with = "tri_state_serde::deserialize"
-    )]
-    pub cover_url: Option<Option<url::Url>>,
-    #[serde(
-        rename = "endDate",
-        skip_serializing_if = "Option::is_none",
-        default,
-        deserialize_with = "tri_state_serde::deserialize"
-    )]
-    pub end_date: Option<Option<chrono::NaiveDate>>,
-    ///Constraint: maxLength=2048
-    #[serde(
-        rename = "githubUrl",
-        skip_serializing_if = "Option::is_none",
-        default,
-        deserialize_with = "tri_state_serde::deserialize"
-    )]
-    pub github_url: Option<Option<url::Url>>,
-    #[serde(rename = "isFeatured", skip_serializing_if = "Option::is_none")]
-    pub is_featured: Option<bool>,
-    #[serde(rename = "isPublic", skip_serializing_if = "Option::is_none")]
-    pub is_public: Option<bool>,
-    ///Constraint: maxLength=2048
-    #[serde(
-        rename = "prodUrl",
-        skip_serializing_if = "Option::is_none",
-        default,
-        deserialize_with = "tri_state_serde::deserialize"
-    )]
-    pub prod_url: Option<Option<url::Url>>,
-    #[serde(rename = "stackIds", skip_serializing_if = "Option::is_none")]
-    pub stack_ids: Option<Vec<String>>,
-    #[serde(
-        rename = "startDate",
-        skip_serializing_if = "Option::is_none",
-        default,
-        deserialize_with = "tri_state_serde::deserialize"
-    )]
-    pub start_date: Option<Option<chrono::NaiveDate>>,
 }
 #[derive(Debug, Clone, Deserialize, Serialize, Default)]
 pub struct RefreshRequest {

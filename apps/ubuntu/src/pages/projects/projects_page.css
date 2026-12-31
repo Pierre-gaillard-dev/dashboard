@@ -242,6 +242,22 @@ projects-page project-track .bar-teal {
   background-image: linear-gradient(90deg, rgb(92 194 160 / 12%), rgb(92 194 160 / 90%));
 }
 
+projects-page project-track .bar-pink {
+  background-image: linear-gradient(90deg, rgb(220 130 182 / 12%), rgb(220 130 182 / 90%));
+}
+
+projects-page project-track .bar-purple {
+  background-image: linear-gradient(90deg, rgb(168 126 232 / 12%), rgb(168 126 232 / 90%));
+}
+
+projects-page project-track .bar-olive {
+  background-image: linear-gradient(90deg, rgb(178 184 92 / 12%), rgb(178 184 92 / 90%));
+}
+
+projects-page project-track .bar-grey {
+  background-image: linear-gradient(90deg, rgb(160 167 192 / 12%), rgb(160 167 192 / 90%));
+}
+
 projects-page project-track .bar-blue.finished {
   background-image: linear-gradient(90deg, rgb(110 147 230 / 12%), rgb(110 147 230 / 50%));
 }
@@ -252,6 +268,22 @@ projects-page project-track .bar-copper.finished {
 
 projects-page project-track .bar-teal.finished {
   background-image: linear-gradient(90deg, rgb(92 194 160 / 12%), rgb(92 194 160 / 50%));
+}
+
+projects-page project-track .bar-pink.finished {
+  background-image: linear-gradient(90deg, rgb(220 130 182 / 12%), rgb(220 130 182 / 50%));
+}
+
+projects-page project-track .bar-purple.finished {
+  background-image: linear-gradient(90deg, rgb(168 126 232 / 12%), rgb(168 126 232 / 50%));
+}
+
+projects-page project-track .bar-olive.finished {
+  background-image: linear-gradient(90deg, rgb(178 184 92 / 12%), rgb(178 184 92 / 50%));
+}
+
+projects-page project-track .bar-grey.finished {
+  background-image: linear-gradient(90deg, rgb(160 167 192 / 12%), rgb(160 167 192 / 50%));
 }
 
 projects-page project-track .planet {

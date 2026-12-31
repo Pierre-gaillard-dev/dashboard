@@ -306,19 +306,15 @@ impl ProjectsPage {
         cover.add_overlay(&planet);
         cover.add_overlay(&picture);
         cover.add_css_class("project-cover");
-        // La couleur suit le rang du projet : elle change après un déplacement.
+        // La couleur du projet se change depuis sa page.
         let paint = glib::clone!(
             #[weak]
             cover,
             #[weak]
             planet,
             move |project: &Project| {
-                for color in ["blue", "copper", "teal"] {
-                    cover.remove_css_class(&format!("cover-{color}"));
-                    planet.remove_css_class(&format!("planet-{color}"));
-                }
-                cover.add_css_class(&format!("cover-{}", project.color()));
-                planet.add_css_class(&format!("planet-{}", project.color()));
+                ui::tint(&cover, "cover", &project.color());
+                ui::tint(&planet, "planet", &project.color());
             }
         );
         paint(project);
@@ -625,9 +621,12 @@ mod tests {
     const PORTFOLIO: &str = "00000000-0000-4000-8000-0000000000d1";
     const EDITOR: &str = "00000000-0000-4000-8000-0000000000d2";
 
+    /// Un projet, dont la couleur est celle de sa place au départ.
     fn project(id: &str, name: &str, position: u32) -> Value {
+        let color = ["blue", "copper", "teal"][position as usize % 3];
         json!({
             "id": id,
+            "color": color,
             "coverUrl": null,
             "githubUrl": null,
             "prodUrl": null,
@@ -990,9 +989,9 @@ mod tests {
             assert_eq!(
                 order(&projects),
                 [
-                    ("Éditeur".to_owned(), "blue".to_owned()),
-                    ("Overkill".to_owned(), "copper".to_owned()),
-                    ("Portfolio".to_owned(), "teal".to_owned()),
+                    ("Éditeur".to_owned(), "teal".to_owned()),
+                    ("Overkill".to_owned(), "blue".to_owned()),
+                    ("Portfolio".to_owned(), "copper".to_owned()),
                 ]
             );
             assert_eq!(card(&page, 0)[0], "Éditeur");

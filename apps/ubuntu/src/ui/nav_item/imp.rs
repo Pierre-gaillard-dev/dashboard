@@ -4,8 +4,6 @@ use gtk::glib;
 use gtk::prelude::*;
 use gtk::subclass::prelude::*;
 
-const PLANETS: [&str; 3] = ["blue", "copper", "teal"];
-
 #[derive(Default, glib::Properties, gtk::CompositeTemplate)]
 #[properties(wrapper_type = super::NavItem)]
 #[template(resource = "/dev/overkill/Dashboard/ui/nav_item.ui")]
@@ -13,7 +11,7 @@ pub struct NavItem {
     /// Nom de l'icône. Vide : pas d'icône.
     #[property(get, set)]
     icon: RefCell<String>,
-    /// Couleur de la planète d'un projet (`blue`, `copper`, `teal`). Vide : pas de planète.
+    /// Couleur de la planète d'un projet (`blue`, `copper`…). Vide : pas de planète.
     #[property(get, set)]
     planet: RefCell<String>,
     #[property(get, set)]
@@ -95,14 +93,7 @@ impl NavItem {
 
         let planet = self.planet.borrow();
         self.planet_box.set_visible(!planet.is_empty());
-        for name in PLANETS {
-            let class = format!("planet-{name}");
-            if *planet == name {
-                self.planet_box.add_css_class(&class);
-            } else {
-                self.planet_box.remove_css_class(&class);
-            }
-        }
+        crate::ui::tint(&*self.planet_box, "planet", &planet);
 
         let (align, tooltip) = if compact {
             (gtk::Align::Center, Some(self.title.borrow().clone()))

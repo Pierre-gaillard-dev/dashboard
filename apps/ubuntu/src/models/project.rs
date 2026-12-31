@@ -18,7 +18,8 @@ mod imp {
         id: RefCell<String>,
         #[property(get, set)]
         name: RefCell<String>,
-        /// Couleur de la planète du projet : `blue`, `copper` ou `teal`.
+        /// Couleur du projet, un des sept noms que l'API en garde : sa
+        /// planète, le fond de son image.
         #[property(get, set)]
         color: RefCell<String>,
         /// Résumé de ses tickets ouverts : « 6 à faire · 2 en cours ».
@@ -103,14 +104,6 @@ impl ProjectSpan {
     pub fn finished(&self, today: NaiveDate) -> bool {
         self.ended.is_some_and(|ended| ended <= today)
     }
-}
-
-/// Les planètes des projets, dans l'ordre où elles sont attribuées.
-const COLORS: [&str; 3] = ["blue", "copper", "teal"];
-
-/// La couleur d'un projet d'après son rang : l'API n'en garde pas.
-pub fn color_at(position: usize) -> &'static str {
-    COLORS[position % COLORS.len()]
 }
 
 /// Le texte d'un bloc dans une langue.

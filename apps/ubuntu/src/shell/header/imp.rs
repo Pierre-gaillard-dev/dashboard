@@ -95,7 +95,7 @@ impl Header {
         for project in projects.iter::<Project>().flatten() {
             let planet = gtk::Box::builder().valign(gtk::Align::Center).build();
             planet.add_css_class("planet");
-            planet.add_css_class(&format!("planet-{}", project.color()));
+            crate::ui::tint(&planet, "planet", &project.color());
             let name = gtk::Label::builder()
                 .label(project.name())
                 .xalign(0.0)

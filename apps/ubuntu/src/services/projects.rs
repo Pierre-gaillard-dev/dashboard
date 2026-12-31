@@ -16,7 +16,6 @@ use crate::api;
 use crate::dates;
 use crate::models::{
     BlocDraft, BlocText, Change, NewProject, Project, ProjectBloc, ProjectInfo, ProjectText, Stack,
-    color_at,
 };
 
 /// La langue dans laquelle l'app nomme un projet.
@@ -372,13 +371,14 @@ impl Projects {
 
         let fresh: Vec<Project> = fetched
             .iter()
-            .enumerate()
-            .map(|(rank, project)| {
+            .map(|project| {
                 let id = project.id.to_string();
                 let name = name(&project.translations);
                 let shown = self.find(&id).unwrap_or_else(|| Project::new(&id, "", ""));
                 shown.set_name(name);
-                shown.set_color(color_at(rank));
+                if shown.color() != project.color.as_str() {
+                    shown.set_color(project.color.as_str());
+                }
                 let cover = project.cover_url.as_ref().map(url::Url::to_string);
                 // La carte recharge l'image à chaque changement d'adresse.
                 if shown.cover() != cover.clone().unwrap_or_default() {
@@ -473,10 +473,6 @@ impl Projects {
         if let Some(project) = list.item(from as u32).and_downcast::<Project>() {
             list.remove(from as u32);
             list.insert(to as u32, &project);
-        }
-        // La couleur d'un projet suit son rang.
-        for (rank, project) in list.iter::<Project>().flatten().enumerate() {
-            project.set_color(color_at(rank));
         }
         self.settle();
 

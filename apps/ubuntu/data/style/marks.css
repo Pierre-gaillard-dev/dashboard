@@ -16,8 +16,9 @@
   background-color: var(--success);
 }
 
-/* Planètes de projet. Les extrémités des dégradés ne sont pas des tokens :
-   elles viennent de la description des tokens project-*. */
+/* Planètes de projet, une par couleur. Les valeurs des dégradés viennent du
+   design system (« Couleurs de projet ») : seuls le bleu et le cuivre ont un
+   token pour leur valeur du milieu. */
 .planet {
   min-width: 14px;
   min-height: 14px;
@@ -34,6 +35,22 @@
 
 .planet-teal {
   background-image: radial-gradient(circle at 35% 35%, #e6fff4, #5cc4a0 60%, #1d5a48);
+}
+
+.planet-pink {
+  background-image: radial-gradient(circle at 35% 35%, #ffe4f1, #d272ab 60%, #64234a);
+}
+
+.planet-purple {
+  background-image: radial-gradient(circle at 35% 35%, #f1e4ff, #9a66da 60%, #3f2272);
+}
+
+.planet-olive {
+  background-image: radial-gradient(circle at 35% 35%, #f8fad6, #a6ac4b 60%, #474a17);
+}
+
+.planet-grey {
+  background-image: radial-gradient(circle at 35% 35%, #f3f5fb, #8f95ad 60%, #3a3f56);
 }
 
 /* Indicateur d'attente : un anneau dont un quart tourne. */
@@ -83,7 +100,23 @@
 }
 
 .cover-teal {
-  background-image: linear-gradient(150deg, #dff4ec, #c4e8da);
+  background-image: linear-gradient(150deg, #dff4ec, #bfe5d7);
+}
+
+.cover-pink {
+  background-image: linear-gradient(150deg, #fbe7f1, #f2cce0);
+}
+
+.cover-purple {
+  background-image: linear-gradient(150deg, #f0e7fb, #ddccf5);
+}
+
+.cover-olive {
+  background-image: linear-gradient(150deg, #f3f5e0, #e1e5bc);
+}
+
+.cover-grey {
+  background-image: linear-gradient(150deg, #edeff5, #d5d9e5);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -97,5 +130,21 @@
 
   .cover-teal {
     background-image: linear-gradient(150deg, #12363a, #0b1a28);
+  }
+
+  .cover-pink {
+    background-image: linear-gradient(150deg, #3a1c34, #1a1024);
+  }
+
+  .cover-purple {
+    background-image: linear-gradient(150deg, #2c1b4e, #150f2e);
+  }
+
+  .cover-olive {
+    background-image: linear-gradient(150deg, #2f321c, #151a18);
+  }
+
+  .cover-grey {
+    background-image: linear-gradient(150deg, #262b3e, #111420);
   }
 }

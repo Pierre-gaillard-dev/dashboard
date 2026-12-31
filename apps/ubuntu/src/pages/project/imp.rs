@@ -341,11 +341,7 @@ impl ProjectPage {
             self.project.replace(Some(project.clone()));
         }
         obj.set_title(project.name());
-        for color in ["blue", "copper", "teal"] {
-            self.planet.remove_css_class(&format!("planet-{color}"));
-        }
-        self.planet
-            .add_css_class(&format!("planet-{}", project.color()));
+        ui::tint(&*self.planet, "planet", &project.color());
         obj.set_view(DEFAULT_VIEW);
         // Un projet terminé s'ouvre sur sa fiche : il n'a plus de ticket à
         // faire avancer.
@@ -396,6 +392,7 @@ mod tests {
     fn project() -> Value {
         json!({
             "id": PROJECT,
+            "color": "blue",
             "coverUrl": null,
             "githubUrl": null,
             "prodUrl": null,

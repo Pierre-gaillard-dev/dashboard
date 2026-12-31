@@ -470,6 +470,7 @@ mod tests {
         let api = server().await;
         let project = json!({
             "id": CREATED,
+            "color": "copper",
             "position": 0,
             "coverUrl": null,
             "githubUrl": null,

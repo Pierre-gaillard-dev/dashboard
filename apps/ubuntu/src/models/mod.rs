@@ -6,6 +6,6 @@ mod ticket;
 
 pub use project::{
     BlocDraft, BlocText, Change, NewProject, Project, ProjectBloc, ProjectInfo, ProjectSpan,
-    ProjectText, Stack, color_at,
+    ProjectText, Stack,
 };
 pub use ticket::{Category, Feature, Priority, Ticket, TicketData};
