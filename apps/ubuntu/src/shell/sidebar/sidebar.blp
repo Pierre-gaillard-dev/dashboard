@@ -96,90 +96,281 @@ template $OverkillSidebar: Box {
       action-target: "'appearance'";
     }
 
-    Box account {
-      styles [
-        "account",
-      ]
+    // Le bloc compte ouvre son menu. « Réessayer » est posé dessus, pas
+    // dedans : un bouton ne se met pas dans un bouton.
+    Overlay account {
+      child: MenuButton account_button {
+        direction: up;
 
-      Overlay {
-        valign: center;
+        styles [
+          "account",
+        ]
 
-        child: Label avatar {
-          accessible-role: presentation;
+        child: Box {
+          Overlay {
+            valign: center;
 
-          styles [
-            "avatar",
-          ]
+            child: Label avatar {
+              accessible-role: presentation;
+
+              styles [
+                "avatar",
+              ]
+            };
+
+            // Repliée, l'état du serveur se lit à la couleur de ce point.
+
+            [overlay]
+            Box avatar_pip {
+              halign: end;
+              valign: end;
+              visible: bind template.collapsed;
+              accessible-role: presentation;
+
+              styles [
+                "avatar-pip",
+              ]
+            }
+          }
+
+          Box {
+            orientation: vertical;
+            hexpand: true;
+            valign: center;
+            visible: bind template.collapsed inverted;
+
+            Label {
+              label: bind template.account-name;
+              xalign: 0;
+              ellipsize: end;
+              max-width-chars: 1;
+
+              styles [
+                "t-body-strong",
+              ]
+            }
+
+            Box {
+              styles [
+                "account-state",
+                "t-caption",
+              ]
+
+              Box pip {
+                valign: center;
+                accessible-role: presentation;
+
+                styles [
+                  "pip",
+                  "pip-ok",
+                ]
+              }
+
+              Image sync_icon {
+                icon-name: "ph-arrow-clockwise-symbolic";
+                visible: false;
+                accessible-role: presentation;
+
+                styles [
+                  "sync-icon",
+                  "turning",
+                ]
+              }
+
+              Label state_label {
+                label: "Synchronisé";
+              }
+            }
+          }
+
+          Image {
+            icon-name: "ph-caret-up-down-symbolic";
+            visible: bind template.collapsed inverted;
+            accessible-role: presentation;
+          }
         };
 
-        // Repliée, l'état du serveur se lit à la couleur de ce point.
-
-        [overlay]
-        Box avatar_pip {
-          halign: end;
-          valign: end;
-          visible: bind template.collapsed;
-          accessible-role: presentation;
+        popover: Popover account_menu {
+          has-arrow: false;
+          halign: start;
 
           styles [
-            "avatar-pip",
-          ]
-        }
-      }
-
-      Box {
-        orientation: vertical;
-        hexpand: true;
-        visible: bind template.collapsed inverted;
-
-        Label {
-          label: bind template.account-name;
-          xalign: 0;
-          ellipsize: end;
-          max-width-chars: 1;
-
-          styles [
-            "t-body-strong",
-          ]
-        }
-
-        Box {
-          styles [
-            "account-state",
-            "t-caption",
+            "menu",
+            "account-menu",
           ]
 
-          Box pip {
-            valign: center;
-            accessible-role: presentation;
+          child: Box {
+            orientation: vertical;
 
-            styles [
-              "pip",
-              "pip-ok",
-            ]
-          }
+            Box {
+              orientation: vertical;
 
-          Image sync_icon {
-            icon-name: "ph-arrow-clockwise-symbolic";
-            visible: false;
-            accessible-role: presentation;
+              styles [
+                "menu-account",
+              ]
 
-            styles [
-              "sync-icon",
-              "turning",
-            ]
-          }
+              Box {
+                Label menu_avatar {
+                  valign: center;
+                  accessible-role: presentation;
 
-          Label state_label {
-            label: "Synchronisé";
-          }
-        }
-      }
+                  styles [
+                    "avatar",
+                    "medium",
+                  ]
+                }
+
+                Box {
+                  orientation: vertical;
+                  hexpand: true;
+                  valign: center;
+
+                  Label {
+                    label: bind template.account-name;
+                    xalign: 0;
+                    ellipsize: end;
+
+                    styles [
+                      "t-body-strong",
+                    ]
+                  }
+
+                  Label {
+                    label: bind template.account-email;
+                    xalign: 0;
+                    ellipsize: end;
+                    max-width-chars: 1;
+
+                    styles [
+                      "muted",
+                      "t-caption",
+                    ]
+                  }
+                }
+              }
+
+              Box {
+                styles [
+                  "menu-sync",
+                  "muted",
+                  "t-caption",
+                ]
+
+                Box menu_pip {
+                  valign: center;
+                  accessible-role: presentation;
+
+                  styles [
+                    "pip",
+                    "pip-ok",
+                  ]
+                }
+
+                Label menu_sync {
+                  xalign: 0;
+                }
+              }
+            }
+
+            Box {
+              accessible-role: presentation;
+
+              styles [
+                "menu-rule",
+              ]
+            }
+
+            Button {
+              action-name: "win.open-settings";
+              action-target: "'devices'";
+
+              styles [
+                "menu-row",
+              ]
+
+              child: Box {
+                Image {
+                  icon-name: "ph-devices-symbolic";
+                  accessible-role: presentation;
+                }
+
+                Label {
+                  label: "Appareils connectés";
+                  xalign: 0;
+                  hexpand: true;
+                }
+
+                Label devices_count {
+                  styles [
+                    "muted",
+                    "t-caption",
+                  ]
+                }
+              };
+            }
+
+            Button {
+              action-name: "win.open-settings";
+              action-target: "'shortcuts'";
+
+              styles [
+                "menu-row",
+              ]
+
+              child: Box shortcuts_row {
+                Image {
+                  icon-name: "ph-keyboard-symbolic";
+                  accessible-role: presentation;
+                }
+
+                Label {
+                  label: "Raccourcis clavier";
+                  xalign: 0;
+                  hexpand: true;
+                }
+              };
+            }
+
+            Box {
+              accessible-role: presentation;
+
+              styles [
+                "menu-rule",
+              ]
+            }
+
+            Button {
+              action-name: "app.sign-out";
+
+              styles [
+                "menu-row",
+                "danger",
+              ]
+
+              child: Box {
+                Image {
+                  icon-name: "ph-sign-out-symbolic";
+                  accessible-role: presentation;
+                }
+
+                Label {
+                  label: "Se déconnecter";
+                  xalign: 0;
+                  hexpand: true;
+                }
+              };
+            }
+          };
+        };
+      };
 
       // Pendant une coupure : demander au serveur s'il répond de nouveau.
+
+      [overlay]
       Button retry_button {
         icon-name: "ph-arrow-clockwise-symbolic";
         tooltip-text: "Réessayer";
+        halign: end;
         valign: center;
         visible: false;
         action-name: "win.retry-link";
@@ -192,11 +383,6 @@ template $OverkillSidebar: Box {
           "btn-icon",
           "retry",
         ]
-      }
-
-      Image {
-        icon-name: "ph-caret-up-down-symbolic";
-        visible: bind template.collapsed inverted;
       }
     }
   }

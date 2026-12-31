@@ -31,8 +31,8 @@ app-sidebar.collapsed .sidebar-top {
   padding: 0 var(--space-10);
 }
 
-app-sidebar.collapsed .account {
-  padding: var(--space-8) 0;
+app-sidebar.collapsed menubutton.account > button {
+  padding: 0 3px;
 }
 
 app-sidebar .sidebar-bottom {
@@ -41,10 +41,30 @@ app-sidebar .sidebar-bottom {
   border-spacing: var(--space-2);
 }
 
-app-sidebar .account {
-  padding: var(--space-8) var(--space-10);
+/* Le bloc compte : un bouton qui ouvre le menu du compte. */
+app-sidebar menubutton.account > button {
+  min-height: 46px;
+  padding: 0 var(--space-10);
+  border: none;
   border-radius: var(--radius-item);
+  background: none;
+  box-shadow: none;
+  font-weight: 400;
+  transition: background-color var(--duration-hover) ease-out;
+}
+
+/* GTK enveloppe le contenu d'un bouton de menu : la boîte du gabarit est
+   sous `contents`. */
+app-sidebar menubutton.account > button contents > box {
   border-spacing: var(--space-10);
+}
+
+app-sidebar menubutton.account > button:hover {
+  background-color: var(--accent-hover-bg);
+}
+
+app-sidebar menubutton.account > button:checked {
+  background-color: var(--accent-selected);
 }
 
 app-sidebar .account-state {
@@ -52,7 +72,7 @@ app-sidebar .account-state {
   color: var(--fg-muted);
 }
 
-app-sidebar .account image {
+app-sidebar .account > button image {
   color: var(--fg-muted);
   -gtk-icon-size: var(--icon-ui);
 }
@@ -62,8 +82,10 @@ app-sidebar .account-state .sync-icon {
   -gtk-icon-size: 12px;
 }
 
-/* « Réessayer », pendant une coupure. */
-app-sidebar .account button.retry {
+/* « Réessayer », pendant une coupure : posé sur le bloc compte, avant sa
+   flèche. */
+app-sidebar button.retry {
+  margin-right: 34px;
   min-width: 32px;
   min-height: 32px;
   padding: 0;
@@ -74,11 +96,11 @@ app-sidebar .account button.retry {
   color: var(--warning);
 }
 
-app-sidebar .account button.retry:hover {
+app-sidebar button.retry:hover {
   background-color: var(--neutral-soft);
 }
 
-app-sidebar .account button.retry image {
+app-sidebar button.retry image {
   color: var(--warning);
   -gtk-icon-size: 16px;
 }
@@ -90,4 +112,43 @@ app-sidebar .avatar-pip {
   margin: 0 -3px -2px 0;
   border: 2px solid var(--ground);
   border-radius: 50%;
+}
+
+/* Le menu du compte : 284 px, au-dessus du bloc compte. */
+popover.account-menu > contents {
+  min-width: 266px;
+  padding: var(--space-8);
+}
+
+popover.account-menu .menu-account {
+  padding: var(--space-8) var(--space-12) var(--space-10);
+  border-spacing: var(--space-10);
+}
+
+popover.account-menu .menu-account > box {
+  border-spacing: var(--space-12);
+}
+
+popover.account-menu .menu-sync {
+  border-spacing: var(--space-8);
+}
+
+popover.account-menu .menu-rule {
+  min-height: 1px;
+  margin: var(--space-4) var(--space-12);
+  background-color: var(--line);
+}
+
+popover.account-menu button.menu-row image {
+  color: var(--fg-nav);
+}
+
+popover.account-menu button.menu-row.danger image {
+  color: var(--danger);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  app-sidebar menubutton.account > button {
+    transition: none;
+  }
 }

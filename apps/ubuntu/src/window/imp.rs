@@ -112,9 +112,22 @@ impl Window {
         let session = app.session();
         let projects = Projects::new(session);
         self.add_pages(&projects, &Board::new(session));
+        let devices = Devices::new(session);
+        self.sidebar.bind_account(session.link(), &devices);
         self.devices
-            .set(Devices::new(session))
+            .set(devices)
             .expect("la fenêtre n'est configurée qu'une fois");
+        // L'adresse du compte, dans son menu.
+        let follow_email = glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
+            move |session: &Session| {
+                imp.sidebar
+                    .set_account_email(session.email().unwrap_or_default());
+            }
+        );
+        follow_email(session);
+        session.connect_email_notify(follow_email);
         let open_settings = self.add_settings_action(session);
         self.follow_link(session);
         // Le fil d'Ariane ne propose que les projets en cours.
