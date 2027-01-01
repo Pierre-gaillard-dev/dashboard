@@ -128,14 +128,20 @@ jobs:
           # ghcr.io/<propriétaire>/<dépôt>-apt, en minuscules : l'image de compose.yml.
           image="ghcr.io/${GITHUB_REPOSITORY,,}-apt"
           docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<<"$GITHUB_TOKEN"
+          # Un constructeur à part construit l'image et la pousse lui-même, avec les
+          # seules couches qu'il a tirées. Le « docker push » de la machine de GitHub
+          # reprenait une couche d'une image déjà présente chez elle, et le registre
+          # a refusé l'étiquette.
+          docker buildx create --name apt --driver docker-container --use
           # Le label rattache l'image à ce dépôt GitHub, dont elle prend la visibilité.
-          docker build \
+          docker buildx build \
             --file apps/ubuntu/packaging/Dockerfile \
             --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" \
             --tag "$image:latest" \
+            --provenance=false \
+            --push \
             apt-repository
-          docker push "$image:latest"
 
       - name: Redéploiement par Dokploy
         env:
