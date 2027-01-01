@@ -21,7 +21,7 @@
 
 ## À définir
 
-- **Menu du compte** : la déconnexion existe en action (`app.sign-out`), sans bouton.
+- **Menu du compte** : dessiné ([parametres.md](parametres.md#menu-du-compte)), pas codé. La déconnexion existe en action (`app.sign-out`), sans bouton.
 - **Tickets chargés et synchronisation** : la session est décidée, pas encore le chargement et le rafraîchissement des données.
-- **Écran Diagrammes** : `apps/diagram` est une app web. L'embarquer dans une vue WebKitGTK ou ouvrir le navigateur.
+- **Écran Diagrammes** : l'app affiche les diagrammes elle-même et ouvre l'éditeur web dans le navigateur, sans vue web embarquée ([maquette](projets-et-tickets.md#onglet-diagrammes)). Reste à choisir comment les dessiner.
 - **Tests en CI** : la CI construit le paquet sans lancer les tests ([distribution.md](distribution.md#à-définir)).

@@ -16,7 +16,7 @@ apps/ubuntu/
 │   ├── dev.overkill.Dashboard.gschema.xml  # Schéma des préférences
 │   ├── style/                    # Styles partagés : base, verre, boutons, contrôles, badges, pastilles, pages, panneaux, toast
 │   ├── icons/                    # Phosphor regular, logo, logo de Google
-│   ├── illustrations/            # Le système solaire de la bienvenue, en clair et en nuit
+│   ├── illustrations/            # Le système solaire de la bienvenue et l'éclipse du serveur injoignable, en clair et en nuit
 │   └── fonts/                    # Montserrat et Inter, avec leur licence
 ├── src/
 │   ├── main.rs                   # Enregistre les ressources, démarre l'application
@@ -63,7 +63,7 @@ apps/ubuntu/
 
 - **Application, fenêtre, arbre de widgets.** L'app crée une fenêtre, qui contient un arbre de widgets : des objets natifs qui restent en mémoire, pas une vue recalculée.
 - **Un seul fil pour l'interface.** Tous les widgets vivent sur le fil de la boucle principale. Un appel réseau part ailleurs et son résultat revient sur ce fil.
-- **Actions.** Une commande (« nouveau ticket », « aller aux tickets ») est une action nommée, déclarée sur l'app ou la fenêtre, à laquelle on attache un raccourci. La palette Ctrl K en lance quelques-unes. Voir [Actions de la coque](#actions-de-la-coque).
+- **Actions.** Une commande (« nouveau ticket », « aller aux tickets ») est une action nommée, déclarée sur l'app ou la fenêtre, à laquelle on attache un raccourci. La [palette Ctrl K](recherche.md) en lance quelques-unes. Voir [Actions de la coque](#actions-de-la-coque).
 - **Ressources.** Gabarits, CSS, polices et icônes sont compilés dans le binaire, sous le chemin `/dev/overkill/Dashboard`. libadwaita charge de lui-même `style.css` et GTK le dossier `icons/` qui s'y trouvent.
 - **Modèles de liste.** Une liste GTK n'affiche que des objets GObject : d'où le dossier `models/`.
 - **Préférences.** GSettings garde des clés typées, décrites par un schéma. Une clé se lie à une propriété de widget ou s'expose en action, sans code intermédiaire.
@@ -100,6 +100,8 @@ Limites : le fondu ne joue pas sous « réduire les animations », ni quand c'es
 | `win.retry-link`                       | Réessaie de joindre le serveur, puis relit les pages   |                    |
 | `app.color-scheme('<thème>')`          | `clair`, `nuit` ou `systeme` (préférence)              |                    |
 | `app.quit`                             | Ferme les fenêtres, ce qui enregistre leur taille      | `Ctrl Q`           |
+
+La maquette remplace la page `settings` par une fenêtre, et retire la cloche et l'entrée Activité ([parametres.md](parametres.md)).
 
 Le bouton primaire de l'en-tête appelle `win.new-project` sur la liste des projets et `win.new-ticket` dans un projet. Il est masqué sur l'accueil. La pilule de recherche de l'en-tête appelle `win.open-palette`.
 
