@@ -20,6 +20,13 @@ Un gestionnaire de tâches de type Trello, au cœur du dashboard, utilisé au qu
   - date de fin au passage dans un statut `done` ;
   - la date de fin est remise à vide si le ticket revient en arrière.
 
+### Pièces jointes
+
+- Un ticket porte des fichiers de **tout type**, de **20 Mo au plus** chacun (`ATTACHMENT_MAX_BYTES`).
+- Un fichier **retiré** disparaît du ticket mais reste récupérable **24 heures** : c'est ce qui permet d'annuler un retrait. Passé ce délai, l'API l'efface.
+- Supprimer un ticket efface ses fichiers, sans délai pour les récupérer.
+- Détail des routes et du stockage : [database/tickets.md](../database/tickets.md#ticket_attachment).
+
 ### Cartes et sous-tickets (checklist)
 
 - **Seuls les tickets de premier niveau** (sans `parent_id`) sont des cartes du tableau.
@@ -51,6 +58,5 @@ Commentaires, historique des changements, temps estimé, statuts par projet, tic
 
 ## À définir
 
-- La taille maximale et les types autorisés pour les pièces jointes (stockage sur disque local).
 - L'affichage d'une version : barre de progression, liste des tickets rattachés…
 - Le fonctionnement hors ligne et la synchronisation sur les apps natives.
