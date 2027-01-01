@@ -1,0 +1,139 @@
+using Gtk 4.0;
+using Adw 1;
+// Une image jointe, en grand, au-dessus du ticket.
+template $OverkillAttachmentViewer: Adw.Dialog {
+  content-width: 920;
+  content-height: 640;
+
+  styles [
+    "viewer",
+  ]
+
+  child: Box {
+    orientation: vertical;
+
+    styles [
+      "viewer-body",
+    ]
+
+    Box {
+      styles [
+        "viewer-head",
+      ]
+
+      Label name {
+        xalign: 0;
+        ellipsize: middle;
+
+        styles [
+          "viewer-name",
+        ]
+      }
+
+      Label weight {
+        hexpand: true;
+        xalign: 0;
+
+        styles [
+          "viewer-weight",
+        ]
+      }
+
+      // Dit un enregistrement qui n'a pas abouti.
+      Label unsaved {
+        visible: false;
+        label: "L'image n'a pas été enregistrée";
+
+        styles [
+          "error",
+        ]
+      }
+
+      Button save {
+        icon-name: "ph-download-simple-symbolic";
+        tooltip-text: "Enregistrer sous";
+
+        styles [
+          "btn-quiet",
+        ]
+      }
+
+      Button close {
+        icon-name: "ph-x-symbolic";
+        tooltip-text: "Fermer";
+
+        styles [
+          "btn-quiet",
+        ]
+      }
+    }
+
+    Overlay {
+      vexpand: true;
+
+      child: Stack stage {
+        overflow: hidden;
+
+        styles [
+          "viewer-stage",
+        ]
+
+        StackPage {
+          name: "loading";
+
+          child: Box {
+            halign: center;
+            valign: center;
+
+            styles [
+              "spinner",
+            ]
+          };
+        }
+
+        StackPage {
+          name: "image";
+
+          child: Picture picture {
+            content-fit: contain;
+            can-shrink: true;
+          };
+        }
+
+        StackPage {
+          name: "failed";
+
+          child: Label {
+            label: "Image illisible";
+          };
+        }
+      };
+
+      [overlay]
+      Button previous {
+        icon-name: "ph-caret-left-symbolic";
+        halign: start;
+        valign: center;
+        tooltip-text: "Image précédente";
+
+        styles [
+          "btn-round",
+          "viewer-step",
+        ]
+      }
+
+      [overlay]
+      Button next {
+        icon-name: "ph-caret-right-symbolic";
+        halign: end;
+        valign: center;
+        tooltip-text: "Image suivante";
+
+        styles [
+          "btn-round",
+          "viewer-step",
+        ]
+      }
+    }
+  };
+}

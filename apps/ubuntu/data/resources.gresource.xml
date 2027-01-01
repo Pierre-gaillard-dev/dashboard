@@ -24,6 +24,8 @@
     <file alias="ui/infos_tab.ui">ui/pages/project/infos/infos_tab.ui</file>
     <file alias="ui/timeline.ui">ui/pages/project/timeline/timeline.ui</file>
     <file alias="ui/timeline_panel.ui">ui/pages/project/timeline/timeline_panel.ui</file>
+    <file alias="ui/attachments_section.ui">ui/pages/project/attachments/attachments_section.ui</file>
+    <file alias="ui/attachment_viewer.ui">ui/pages/project/attachments/attachment_viewer.ui</file>
     <file>fonts/Inter-Variable.ttf</file>
     <file>fonts/Montserrat-Variable.ttf</file>
     <file>icons/overkill-mark.svg</file>
@@ -87,5 +89,10 @@
     <file>icons/scalable/actions/ph-user-symbolic.svg</file>
     <file>icons/scalable/actions/ph-warning-circle-symbolic.svg</file>
     <file>icons/scalable/actions/ph-x-symbolic.svg</file>
+    <file>icons/scalable/actions/ph-caret-left-symbolic.svg</file>
+    <file>icons/scalable/actions/ph-download-simple-symbolic.svg</file>
+    <file>icons/scalable/actions/ph-file-symbolic.svg</file>
+    <file>icons/scalable/actions/ph-file-text-symbolic.svg</file>
+    <file>icons/scalable/actions/ph-file-pdf-symbolic.svg</file>
   </gresource>
 </gresources>

@@ -1,0 +1,200 @@
+/* Les pièces jointes d'un ticket : des vignettes sous ses sous-tickets. */
+attachments .attachments-head {
+  min-height: 32px;
+  padding-bottom: var(--space-6);
+  border-spacing: var(--space-8);
+}
+
+attachments .attachments-title {
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+attachments .attachments-count {
+  color: var(--fg-muted);
+  font-size: 13px;
+}
+
+attachments .attachments-unread {
+  min-height: 34px;
+  border-spacing: var(--space-8);
+  color: var(--fg-muted);
+}
+
+/* La vignette entière ouvre le fichier. */
+attachments .attachment button.attachment-open {
+  min-height: 0;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-inner);
+  background: none;
+  box-shadow: none;
+  font-weight: 400;
+}
+
+attachments .attachment-thumb {
+  min-height: 74px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-inner);
+  background-color: var(--control-bg);
+  color: var(--fg-muted);
+}
+
+attachments .attachment-thumb image {
+  -gtk-icon-size: 28px;
+}
+
+attachments .attachment button.attachment-open:hover .attachment-thumb {
+  border-color: var(--control-border);
+}
+
+attachments .attachment-name {
+  margin-top: var(--space-6);
+  color: var(--fg);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+attachments .attachment-note {
+  color: var(--fg-muted);
+  font-size: 12px;
+}
+
+/* Un fichier qui part : sa vignette est estompée, une barre dit où il en est. */
+attachments .attachment.sending .attachment-thumb > image,
+attachments .attachment.sending .attachment-thumb > picture {
+  opacity: 0.4;
+}
+
+/* Son nom et son état restent lisibles. */
+attachments .attachment button.attachment-open:disabled {
+  opacity: 1;
+  filter: none;
+}
+
+attachments .attachment-thumb progressbar {
+  margin: 0 var(--space-8) var(--space-8);
+}
+
+attachments .attachment-thumb progressbar trough {
+  min-height: 4px;
+  border: none;
+  border-radius: 2px;
+  background-color: var(--accent-press-bg);
+}
+
+attachments .attachment-thumb progressbar progress {
+  min-height: 4px;
+  border: none;
+  border-radius: 2px;
+  background-color: var(--accent);
+}
+
+attachments .attachment.refused .attachment-thumb {
+  border-color: var(--danger);
+}
+
+attachments .attachment.refused .attachment-note {
+  color: var(--danger);
+}
+
+/* Retirer : au survol ou au focus de la vignette. */
+attachments button.attachment-remove {
+  min-width: 22px;
+  min-height: 22px;
+  margin: var(--space-4);
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background-color: var(--tooltip-bg);
+  box-shadow: none;
+  color: var(--tooltip-fg);
+  opacity: 0;
+  transition: opacity var(--duration-hover);
+  -gtk-icon-size: 12px;
+}
+
+attachments .attachment:hover button.attachment-remove,
+attachments .attachment:focus-within button.attachment-remove,
+attachments .attachment.refused button.attachment-remove {
+  opacity: 1;
+}
+
+/* L'image ouverte en grand. */
+dialog.viewer sheet {
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-panel);
+  background-color: transparent;
+  background-image: linear-gradient(160deg, var(--glass-form-top), var(--glass-form-bottom));
+  backdrop-filter: var(--blur-form);
+  box-shadow: var(--shadow-dialog);
+  color: var(--fg);
+}
+
+@media (prefers-color-scheme: dark) {
+  dialog.viewer sheet {
+    backdrop-filter: var(--blur-form-nuit);
+  }
+}
+
+dialog.viewer .viewer-body {
+  padding: var(--space-16) var(--space-20) var(--space-20);
+  border-spacing: var(--space-12);
+}
+
+dialog.viewer .viewer-head {
+  border-spacing: var(--space-10);
+}
+
+dialog.viewer .viewer-name {
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+dialog.viewer .viewer-weight {
+  color: var(--fg-muted);
+  font-size: 13px;
+}
+
+dialog.viewer label.error {
+  color: var(--danger);
+  font-size: 12px;
+}
+
+/* La scène reste sombre dans les deux thèmes : l'image s'y détache. */
+dialog.viewer .viewer-stage {
+  border-radius: var(--radius-inner);
+  background-color: #0e1020;
+  color: #c9cde0;
+}
+
+dialog.viewer button.viewer-step {
+  min-width: 36px;
+  min-height: 36px;
+  margin: 0 var(--space-12);
+  box-shadow: var(--shadow-control);
+}
+
+/* Pendant le glisser d'un fichier, ce cadre couvre le détail du ticket. */
+tickets-tab .file-drop {
+  margin: var(--space-6);
+  border: 2px dashed var(--focus-ring);
+  border-radius: var(--radius-panel);
+  background-image: linear-gradient(160deg, var(--glass-menu-top), var(--glass-menu-bottom));
+  backdrop-filter: var(--blur-float);
+  border-spacing: var(--space-10);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+@media (prefers-color-scheme: dark) {
+  tickets-tab .file-drop {
+    backdrop-filter: var(--blur-float-nuit);
+  }
+}
+
+tickets-tab .file-drop image {
+  -gtk-icon-size: 22px;
+}

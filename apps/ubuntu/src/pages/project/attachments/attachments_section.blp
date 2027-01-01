@@ -1,0 +1,90 @@
+using Gtk 4.0;
+// Les fichiers joints au ticket ouvert, sous ses sous-tickets.
+template $OverkillAttachmentsSection: Box {
+  orientation: vertical;
+  visible: false;
+
+  Box head {
+    styles [
+      "attachments-head",
+    ]
+
+    Label {
+      label: "Pièces jointes";
+      xalign: 0;
+
+      styles [
+        "attachments-title",
+      ]
+    }
+
+    Label count {
+      hexpand: true;
+      xalign: 0;
+
+      styles [
+        "attachments-count",
+      ]
+    }
+
+    Button add {
+      icon-name: "ph-plus-symbolic";
+      tooltip-text: "Ajouter un fichier";
+
+      styles [
+        "btn-quiet",
+      ]
+    }
+  }
+
+  // Quatre vignettes par ligne.
+  Grid grid {
+    column-homogeneous: true;
+    column-spacing: 12;
+    row-spacing: 14;
+
+    styles [
+      "attachments-grid",
+    ]
+  }
+
+  // Sans fichier, la section n'a que cette ligne.
+  Button add_first {
+    halign: start;
+
+    styles [
+      "add-sub",
+    ]
+
+    child: Box {
+      Image {
+        icon-name: "ph-plus-symbolic";
+      }
+
+      Label {
+        label: "Ajouter un fichier";
+      }
+    };
+  }
+
+  // Les fichiers du ticket n'ont pas pu être lus.
+  Box unread {
+    styles [
+      "attachments-unread",
+    ]
+
+    Label {
+      label: "Pièces jointes illisibles pour l'instant";
+      xalign: 0;
+    }
+
+    Button retry {
+      label: "Réessayer";
+
+      styles [
+        "btn-quiet",
+        "text",
+      ]
+    }
+  }
+}

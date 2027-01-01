@@ -209,524 +209,48 @@ template $OverkillTicketsTab: Adw.Bin {
           }
 
           // Le détail du ticket sélectionné.
-          ScrolledWindow {
-            hscrollbar-policy: never;
-
-            child: Stack detail_stack {
-              StackPage {
-                name: "empty";
-                // Rien à faire ni en cours : de quoi créer le premier ticket.
-                child: Box {
-                  orientation: vertical;
-                  halign: center;
-                  valign: start;
-
-                  styles [
-                    "no-ticket",
-                  ]
-
-                  Label {
-                    label: "Aucun ticket";
-
-                    styles [
-                      "no-ticket-title",
-                    ]
-                  }
-
-                  Label {
-                    label: "Les tickets à faire et en cours s'affichent ici.";
-                    wrap: true;
-                    justify: center;
-
-                    styles [
-                      "muted",
-                    ]
-                  }
-
-                  Button {
-                    halign: center;
-                    action-name: "win.new-ticket";
-
-                    styles [
-                      "btn",
-                      "btn-ghost",
-                    ]
-
-                    child: Box {
-                      Image {
-                        icon-name: "ph-plus-symbolic";
-                      }
-
-                      Label {
-                        label: "Créer un ticket";
-                      }
-                    };
-                  }
-                };
-              }
-
-              StackPage {
-                name: "ticket";
-
-                child: Box {
-                  orientation: vertical;
-
-                  styles [
-                    "glass-card",
-                    "detail",
-                  ]
-
-                  // Un sous-ticket rappelle son parent, qui s'ouvre d'un clic.
-                  Button parent_button {
-                    visible: false;
-                    halign: start;
-                    tooltip-text: "Ouvrir le ticket parent";
-                    action-name: "tickets.select";
-                    // Remplacée par l'identifiant du parent.
-                    action-target: "''";
-
-                    styles [
-                      "parent-crumb",
-                    ]
-
-                    child: Box {
-                      Label parent_label {
-                        ellipsize: end;
-                      }
-
-                      Image {
-                        icon-name: "ph-caret-right-symbolic";
-                      }
-                    };
-                  }
-
-                  Box {
-                    styles [
-                      "detail-head",
-                    ]
-
-                    // Le rond de la liste, devant le titre : il termine le ticket.
-                    Button detail_check {
-                      icon-name: "ph-circle-symbolic";
-                      valign: start;
-                      action-name: "tickets.check-selected";
-
-                      styles [
-                        "detail-check",
-                      ]
-                    }
-
-                    // Le titre se modifie sur place : un clic le remplace par un champ.
-                    Stack title_stack {
-                      hexpand: true;
-                      vhomogeneous: false;
-
-                      StackPage {
-                        name: "read";
-
-                        child: Button {
-                          tooltip-text: "Modifier le titre";
-                          action-name: "tickets.edit-title";
-
-                          styles [
-                            "in-place",
-                          ]
-
-                          child: Label detail_title {
-                            xalign: 0;
-                            wrap: true;
-                            wrap-mode: word_char;
-
-                            styles [
-                              "detail-title",
-                            ]
-                          };
-                        };
-                      }
-
-                      StackPage {
-                        name: "edit";
-
-                        child: Entry title_entry {
-                          valign: start;
-                          max-length: 300;
-
-                          accessibility {
-                            label: "Titre du ticket";
-                          }
-
-                          styles [
-                            "detail-title",
-                          ]
-                        };
-                      }
-                    }
-
-                    // Les deux boutons discrets se touchent : le titre garde sa place.
-                    Box {
-                      valign: start;
-
-                      Button {
-                        icon-name: "ph-archive-symbolic";
-                        tooltip-text: "Archiver";
-                        valign: start;
-                        action-name: "tickets.archive-selected";
-
-                        styles [
-                          "btn-quiet",
-                        ]
-                      }
-
-                      MenuButton more_button {
-                        icon-name: "ph-dots-three-outline-symbolic";
-                        tooltip-text: "Autres actions";
-                        valign: start;
-
-                        styles [
-                          "btn-quiet",
-                        ]
-
-                        popover: Popover {
-                          has-arrow: false;
-                          halign: end;
-
-                          styles [
-                            "menu",
-                            "compact",
-                          ]
-
-                          child: Box {
-                            orientation: vertical;
-
-                            Button {
-                              action-name: "tickets.delete-selected";
-
-                              styles [
-                                "menu-row",
-                                "danger",
-                              ]
-
-                              child: Label {
-                                label: "Supprimer le ticket";
-                                xalign: 0;
-                              };
-                            }
-                          };
-                        };
-                      }
-                    }
-                  }
-
-                  Adw.WrapBox {
-                    child-spacing: 28;
-                    line-spacing: 8;
-
-                    styles [
-                      "meta",
-                    ]
-
-                    Box {
-                      orientation: vertical;
-
-                      Label {
-                        label: "Statut";
-                        xalign: 0;
-
-                        styles [
-                          "t-caption",
-                          "muted",
-                        ]
-                      }
-
-                      Button status_button {
-                        halign: start;
-                        action-name: "tickets.swap-selected";
-
-                        styles [
-                          "meta-button",
-                        ]
-
-                        child: Box {
-                          Label status_label {}
-
-                          Image {
-                            icon-name: "ph-caret-up-down-symbolic";
-                          }
-                        };
-                      }
-                    }
-
-                    Box {
-                      orientation: vertical;
-
-                      Label {
-                        label: "Priorité";
-                        xalign: 0;
-
-                        styles [
-                          "t-caption",
-                          "muted",
-                        ]
-                      }
-
-                      MenuButton priority_button {
-                        halign: start;
-                        tooltip-text: "Changer la priorité";
-
-                        styles [
-                          "meta-button",
-                        ]
-
-                        child: Box {
-                          Label priority_label {}
-
-                          Image {
-                            icon-name: "ph-caret-down-symbolic";
-                          }
-                        };
-
-                        popover: Popover {
-                          has-arrow: false;
-                          halign: start;
-
-                          styles [
-                            "menu",
-                            "compact",
-                          ]
-
-                          child: Box priority_list {
-                            orientation: vertical;
-                          };
-                        };
-                      }
-                    }
-
-                    Box {
-                      orientation: vertical;
-
-                      Label {
-                        label: "Feature";
-                        xalign: 0;
-
-                        styles [
-                          "t-caption",
-                          "muted",
-                        ]
-                      }
-
-                      MenuButton feature_button {
-                        halign: start;
-                        tooltip-text: "Changer la feature";
-
-                        styles [
-                          "meta-button",
-                        ]
-
-                        child: Box {
-                          Box feature_box {
-                            styles [
-                              "feature",
-                            ]
-                          }
-
-                          Image {
-                            icon-name: "ph-caret-down-symbolic";
-                          }
-                        };
-
-                        popover: Popover {
-                          has-arrow: false;
-                          halign: start;
-
-                          styles [
-                            "menu",
-                            "compact",
-                          ]
-
-                          child: Box {
-                            orientation: vertical;
-
-                            Box feature_list {
-                              orientation: vertical;
-                            }
-
-                            Separator {}
-
-                            Button {
-                              action-name: "tickets.manage-features";
-
-                              styles [
-                                "menu-row",
-                                "manage",
-                              ]
-
-                              child: Box {
-                                Image {
-                                  icon-name: "ph-pencil-simple-symbolic";
-                                }
-
-                                Label {
-                                  label: "Gérer les features";
-                                }
-                              };
-                            }
-                          };
-                        };
-                      }
-                    }
-
-                    Box {
-                      orientation: vertical;
-
-                      Label {
-                        label: "Commencé";
-                        xalign: 0;
-
-                        styles [
-                          "t-caption",
-                          "muted",
-                        ]
-                      }
-
-                      Label started_label {
-                        xalign: 0;
-
-                        styles [
-                          "value",
-                        ]
-                      }
-                    }
-                  }
-
-                  Separator {}
-
-                  // La description se modifie sur place, comme le titre.
-                  Stack body_stack {
-                    vhomogeneous: false;
-
-                    StackPage {
-                      name: "read";
-
-                      child: Button {
-                        tooltip-text: "Modifier la description";
-                        action-name: "tickets.edit-body";
-
-                        styles [
-                          "in-place",
-                        ]
-
-                        child: Box {
-                          // Le texte mis en forme, sans ses signes.
-                          $OverkillMarkdown body_text {}
-
-                          Label body_none {
-                            label: "Ajouter une description";
-                            xalign: 0;
-
-                            styles [
-                              "muted",
-                            ]
-                          }
-                        };
-                      };
-                    }
-
-                    StackPage {
-                      name: "edit";
-
-                      child: Box body_edit {
-                        orientation: vertical;
-
-                        styles [
-                          "in-place-edit",
-                        ]
-
-                        // Le champ grandit avec son texte : c'est le détail qui défile.
-                        Box {
-                          styles [
-                            "in-place-field",
-                            "body-field",
-                          ]
-
-                          TextView body_view {
-                            wrap-mode: word_char;
-                            accepts-tab: false;
-                            hexpand: true;
-
-                            accessibility {
-                              label: "Description du ticket, en Markdown";
-                            }
-                          }
-                        }
-
-                        Box {
-                          styles [
-                            "in-place-actions",
-                          ]
-
-                          Button {
-                            label: "Enregistrer";
-                            action-name: "tickets.save-body";
-
-                            styles [
-                              "btn",
-                              "btn-primary",
-                              "small",
-                            ]
-                          }
-
-                          Button {
-                            label: "Annuler";
-                            action-name: "tickets.cancel-body";
-
-                            styles [
-                              "btn-quiet",
-                              "text",
-                            ]
-                          }
-
-                          Label {
-                            label: "Ctrl Entrée enregistre, Échap annule";
-                            xalign: 1;
-                            hexpand: true;
-                            ellipsize: end;
-
-                            styles [
-                              "t-caption",
-                              "muted",
-                            ]
-                          }
-                        }
-                      };
-                    }
-                  }
-
-                  Box {
+          Overlay detail_frame {
+            child: ScrolledWindow {
+              hscrollbar-policy: never;
+
+              child: Stack detail_stack {
+                StackPage {
+                  name: "empty";
+                  // Rien à faire ni en cours : de quoi créer le premier ticket.
+                  child: Box {
                     orientation: vertical;
+                    halign: center;
+                    valign: start;
 
                     styles [
-                      "detail-subs",
+                      "no-ticket",
                     ]
 
                     Label {
-                      label: "Sous-tickets";
-                      xalign: 0;
+                      label: "Aucun ticket";
 
                       styles [
-                        "subs-title",
+                        "no-ticket-title",
                       ]
                     }
 
-                    Box subs_box {
-                      orientation: vertical;
-                    }
-
-                    Button add_sub {
-                      halign: start;
-                      action-name: "tickets.add-sub";
+                    Label {
+                      label: "Les tickets à faire et en cours s'affichent ici.";
+                      wrap: true;
+                      justify: center;
 
                       styles [
-                        "add-sub",
+                        "muted",
+                      ]
+                    }
+
+                    Button {
+                      halign: center;
+                      action-name: "win.new-ticket";
+
+                      styles [
+                        "btn",
+                        "btn-ghost",
                       ]
 
                       child: Box {
@@ -735,23 +259,529 @@ template $OverkillTicketsTab: Adw.Bin {
                         }
 
                         Label {
-                          label: "Ajouter un sous-ticket";
+                          label: "Créer un ticket";
+                        }
+                      };
+                    }
+                  };
+                }
+
+                StackPage {
+                  name: "ticket";
+
+                  child: Box {
+                    orientation: vertical;
+
+                    styles [
+                      "glass-card",
+                      "detail",
+                    ]
+
+                    // Un sous-ticket rappelle son parent, qui s'ouvre d'un clic.
+                    Button parent_button {
+                      visible: false;
+                      halign: start;
+                      tooltip-text: "Ouvrir le ticket parent";
+                      action-name: "tickets.select";
+                      // Remplacée par l'identifiant du parent.
+                      action-target: "''";
+
+                      styles [
+                        "parent-crumb",
+                      ]
+
+                      child: Box {
+                        Label parent_label {
+                          ellipsize: end;
+                        }
+
+                        Image {
+                          icon-name: "ph-caret-right-symbolic";
                         }
                       };
                     }
 
-                    Entry sub_entry {
-                      visible: false;
-                      placeholder-text: "Titre du sous-ticket";
+                    Box {
+                      styles [
+                        "detail-head",
+                      ]
+
+                      // Le rond de la liste, devant le titre : il termine le ticket.
+                      Button detail_check {
+                        icon-name: "ph-circle-symbolic";
+                        valign: start;
+                        action-name: "tickets.check-selected";
+
+                        styles [
+                          "detail-check",
+                        ]
+                      }
+
+                      // Le titre se modifie sur place : un clic le remplace par un champ.
+                      Stack title_stack {
+                        hexpand: true;
+                        vhomogeneous: false;
+
+                        StackPage {
+                          name: "read";
+
+                          child: Button {
+                            tooltip-text: "Modifier le titre";
+                            action-name: "tickets.edit-title";
+
+                            styles [
+                              "in-place",
+                            ]
+
+                            child: Label detail_title {
+                              xalign: 0;
+                              wrap: true;
+                              wrap-mode: word_char;
+
+                              styles [
+                                "detail-title",
+                              ]
+                            };
+                          };
+                        }
+
+                        StackPage {
+                          name: "edit";
+
+                          child: Entry title_entry {
+                            valign: start;
+                            max-length: 300;
+
+                            accessibility {
+                              label: "Titre du ticket";
+                            }
+
+                            styles [
+                              "detail-title",
+                            ]
+                          };
+                        }
+                      }
+
+                      // Les deux boutons discrets se touchent : le titre garde sa place.
+                      Box {
+                        valign: start;
+
+                        Button {
+                          icon-name: "ph-archive-symbolic";
+                          tooltip-text: "Archiver";
+                          valign: start;
+                          action-name: "tickets.archive-selected";
+
+                          styles [
+                            "btn-quiet",
+                          ]
+                        }
+
+                        MenuButton more_button {
+                          icon-name: "ph-dots-three-outline-symbolic";
+                          tooltip-text: "Autres actions";
+                          valign: start;
+
+                          styles [
+                            "btn-quiet",
+                          ]
+
+                          popover: Popover {
+                            has-arrow: false;
+                            halign: end;
+
+                            styles [
+                              "menu",
+                              "compact",
+                            ]
+
+                            child: Box {
+                              orientation: vertical;
+
+                              Button {
+                                action-name: "tickets.delete-selected";
+
+                                styles [
+                                  "menu-row",
+                                  "danger",
+                                ]
+
+                                child: Label {
+                                  label: "Supprimer le ticket";
+                                  xalign: 0;
+                                };
+                              }
+                            };
+                          };
+                        }
+                      }
+                    }
+
+                    Adw.WrapBox {
+                      child-spacing: 28;
+                      line-spacing: 8;
 
                       styles [
-                        "new-ticket",
+                        "meta",
                       ]
+
+                      Box {
+                        orientation: vertical;
+
+                        Label {
+                          label: "Statut";
+                          xalign: 0;
+
+                          styles [
+                            "t-caption",
+                            "muted",
+                          ]
+                        }
+
+                        Button status_button {
+                          halign: start;
+                          action-name: "tickets.swap-selected";
+
+                          styles [
+                            "meta-button",
+                          ]
+
+                          child: Box {
+                            Label status_label {}
+
+                            Image {
+                              icon-name: "ph-caret-up-down-symbolic";
+                            }
+                          };
+                        }
+                      }
+
+                      Box {
+                        orientation: vertical;
+
+                        Label {
+                          label: "Priorité";
+                          xalign: 0;
+
+                          styles [
+                            "t-caption",
+                            "muted",
+                          ]
+                        }
+
+                        MenuButton priority_button {
+                          halign: start;
+                          tooltip-text: "Changer la priorité";
+
+                          styles [
+                            "meta-button",
+                          ]
+
+                          child: Box {
+                            Label priority_label {}
+
+                            Image {
+                              icon-name: "ph-caret-down-symbolic";
+                            }
+                          };
+
+                          popover: Popover {
+                            has-arrow: false;
+                            halign: start;
+
+                            styles [
+                              "menu",
+                              "compact",
+                            ]
+
+                            child: Box priority_list {
+                              orientation: vertical;
+                            };
+                          };
+                        }
+                      }
+
+                      Box {
+                        orientation: vertical;
+
+                        Label {
+                          label: "Feature";
+                          xalign: 0;
+
+                          styles [
+                            "t-caption",
+                            "muted",
+                          ]
+                        }
+
+                        MenuButton feature_button {
+                          halign: start;
+                          tooltip-text: "Changer la feature";
+
+                          styles [
+                            "meta-button",
+                          ]
+
+                          child: Box {
+                            Box feature_box {
+                              styles [
+                                "feature",
+                              ]
+                            }
+
+                            Image {
+                              icon-name: "ph-caret-down-symbolic";
+                            }
+                          };
+
+                          popover: Popover {
+                            has-arrow: false;
+                            halign: start;
+
+                            styles [
+                              "menu",
+                              "compact",
+                            ]
+
+                            child: Box {
+                              orientation: vertical;
+
+                              Box feature_list {
+                                orientation: vertical;
+                              }
+
+                              Separator {}
+
+                              Button {
+                                action-name: "tickets.manage-features";
+
+                                styles [
+                                  "menu-row",
+                                  "manage",
+                                ]
+
+                                child: Box {
+                                  Image {
+                                    icon-name: "ph-pencil-simple-symbolic";
+                                  }
+
+                                  Label {
+                                    label: "Gérer les features";
+                                  }
+                                };
+                              }
+                            };
+                          };
+                        }
+                      }
+
+                      Box {
+                        orientation: vertical;
+
+                        Label {
+                          label: "Commencé";
+                          xalign: 0;
+
+                          styles [
+                            "t-caption",
+                            "muted",
+                          ]
+                        }
+
+                        Label started_label {
+                          xalign: 0;
+
+                          styles [
+                            "value",
+                          ]
+                        }
+                      }
                     }
-                  }
-                };
-              }
+
+                    Separator {}
+
+                    // La description se modifie sur place, comme le titre.
+                    Stack body_stack {
+                      vhomogeneous: false;
+
+                      StackPage {
+                        name: "read";
+
+                        child: Button {
+                          tooltip-text: "Modifier la description";
+                          action-name: "tickets.edit-body";
+
+                          styles [
+                            "in-place",
+                          ]
+
+                          child: Box {
+                            // Le texte mis en forme, sans ses signes.
+                            $OverkillMarkdown body_text {}
+
+                            Label body_none {
+                              label: "Ajouter une description";
+                              xalign: 0;
+
+                              styles [
+                                "muted",
+                              ]
+                            }
+                          };
+                        };
+                      }
+
+                      StackPage {
+                        name: "edit";
+
+                        child: Box body_edit {
+                          orientation: vertical;
+
+                          styles [
+                            "in-place-edit",
+                          ]
+
+                          // Le champ grandit avec son texte : c'est le détail qui défile.
+                          Box {
+                            styles [
+                              "in-place-field",
+                              "body-field",
+                            ]
+
+                            TextView body_view {
+                              wrap-mode: word_char;
+                              accepts-tab: false;
+                              hexpand: true;
+
+                              accessibility {
+                                label: "Description du ticket, en Markdown";
+                              }
+                            }
+                          }
+
+                          Box {
+                            styles [
+                              "in-place-actions",
+                            ]
+
+                            Button {
+                              label: "Enregistrer";
+                              action-name: "tickets.save-body";
+
+                              styles [
+                                "btn",
+                                "btn-primary",
+                                "small",
+                              ]
+                            }
+
+                            Button {
+                              label: "Annuler";
+                              action-name: "tickets.cancel-body";
+
+                              styles [
+                                "btn-quiet",
+                                "text",
+                              ]
+                            }
+
+                            Label {
+                              label: "Ctrl Entrée enregistre, Échap annule";
+                              xalign: 1;
+                              hexpand: true;
+                              ellipsize: end;
+
+                              styles [
+                                "t-caption",
+                                "muted",
+                              ]
+                            }
+                          }
+                        };
+                      }
+                    }
+
+                    Box {
+                      orientation: vertical;
+
+                      styles [
+                        "detail-subs",
+                      ]
+
+                      Label {
+                        label: "Sous-tickets";
+                        xalign: 0;
+
+                        styles [
+                          "subs-title",
+                        ]
+                      }
+
+                      Box subs_box {
+                        orientation: vertical;
+                      }
+
+                      Button add_sub {
+                        halign: start;
+                        action-name: "tickets.add-sub";
+
+                        styles [
+                          "add-sub",
+                        ]
+
+                        child: Box {
+                          Image {
+                            icon-name: "ph-plus-symbolic";
+                          }
+
+                          Label {
+                            label: "Ajouter un sous-ticket";
+                          }
+                        };
+                      }
+
+                      Entry sub_entry {
+                        visible: false;
+                        placeholder-text: "Titre du sous-ticket";
+
+                        styles [
+                          "new-ticket",
+                        ]
+                      }
+                    }
+
+                    $OverkillAttachmentsSection files {}
+                  };
+                }
+              };
             };
+
+            // Pendant le glisser d'un fichier, ce cadre couvre le détail.
+
+            [overlay]
+            Box file_drop {
+              visible: false;
+              can-target: false;
+              halign: fill;
+              valign: fill;
+
+              styles [
+                "file-drop",
+              ]
+
+              Image {
+                hexpand: true;
+                halign: end;
+                icon-name: "ph-plus-symbolic";
+              }
+
+              Label {
+                hexpand: true;
+                halign: start;
+                label: "Déposer pour joindre au ticket";
+              }
+            }
           }
         };
       }

@@ -7,6 +7,9 @@
 //!   d'un écran s'écrit avec son préfixe : `tickets.finish::<id>`.
 //!   `win.search::diag` ouvre la recherche Ctrl K sur ce texte, et
 //!   `palette.move::2` y descend de deux résultats.
+//!   `tickets.attach-path::/chemin/fichier` joint ce fichier au ticket
+//!   montré, `tickets.open-file::0` ouvre sa première pièce jointe et
+//!   `tickets.show-file-drop` montre le cadre du dépôt d'un fichier.
 //!   `menu::Changer de projet` ouvre le menu du bouton qui porte cette
 //!   infobulle, ou ce libellé s'il n'en a pas ; la capture l'écrit à part,
 //!   dans `capture-menu.png`.

@@ -9,6 +9,7 @@ use gtk::{gdk, gio, glib, graphene};
 use crate::dates;
 use crate::models::{Category, Priority, Ticket, TicketData};
 use crate::pages::attempt::attempt;
+use crate::pages::project::attachments::AttachmentsSection;
 use crate::pages::project::ticket_row::{TicketRow, sub_ticket};
 use crate::services::board::{Board, LoadState};
 use crate::ui::{self, Split};
@@ -156,6 +157,13 @@ pub struct TicketsTab {
     #[template_child]
     sub_entry: TemplateChild<gtk::Entry>,
     #[template_child]
+    files: TemplateChild<AttachmentsSection>,
+    /// Le détail, et le cadre qui le couvre pendant le glisser d'un fichier.
+    #[template_child]
+    detail_frame: TemplateChild<gtk::Overlay>,
+    #[template_child]
+    file_drop: TemplateChild<gtk::Box>,
+    #[template_child]
     frame: TemplateChild<gtk::Overlay>,
     #[template_child]
     eclipse: TemplateChild<ui::Eclipse>,
@@ -197,6 +205,7 @@ impl ObjectSubclass for TicketsTab {
 
     fn class_init(klass: &mut Self::Class) {
         Split::ensure_type();
+        AttachmentsSection::ensure_type();
         ui::Eclipse::ensure_type();
         ui::Markdown::ensure_type();
         ui::Skeleton::ensure_type();
@@ -276,6 +285,8 @@ impl TicketsTab {
         self.setup_title_entry();
         self.setup_body_view();
         self.accept_finish_drop();
+        self.files.setup(board, &self.toast);
+        self.accept_files();
         self.install_actions();
 
         board.connect_changed(glib::clone!(
@@ -325,6 +336,8 @@ impl TicketsTab {
         self.dragged.replace(None);
         self.clear_landing();
         self.unfolded.borrow_mut().clear();
+        self.files.show(None);
+        self.file_drop.set_visible(false);
         self.toast.hide();
         for entry in [&*self.doing_entry, &*self.todo_entry, &*self.sub_entry] {
             entry.set_visible(false);
@@ -400,6 +413,18 @@ impl TicketsTab {
         // `before:<id>`, `end:doing`, `inside:<id>` ou `under:<id>`.
         #[cfg(debug_assertions)]
         on_ticket("show-landing", |imp, target| imp.preview_landing(&target));
+        // Pour une capture d'écran : joint le fichier de ce chemin au ticket
+        // montré, ouvre sa pièce jointe de ce rang, montre le cadre du dépôt.
+        #[cfg(debug_assertions)]
+        on_ticket("attach-path", |imp, path| {
+            imp.files.attach(vec![gio::File::for_path(path)]);
+        });
+        #[cfg(debug_assertions)]
+        on_ticket("open-file", |imp, index| {
+            imp.files.open_at(index.parse().unwrap_or_default());
+        });
+        #[cfg(debug_assertions)]
+        plain("show-file-drop", |imp| imp.file_drop.set_visible(true));
         plain("edit-title", Self::edit_title);
         plain("edit-body", Self::edit_body);
         plain("save-body", Self::save_body);
@@ -1449,6 +1474,106 @@ impl TicketsTab {
         }
     }
 
+    /// Un fichier déposé sur le détail, ou collé, se joint au ticket montré.
+    fn accept_files(&self) {
+        let target = gtk::DropTarget::new(gdk::FileList::static_type(), gdk::DragAction::COPY);
+        target.connect_enter(glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
+            #[upgrade_or]
+            gdk::DragAction::empty(),
+            move |_, _, _| {
+                if imp.files.ticket().is_none() {
+                    return gdk::DragAction::empty();
+                }
+                imp.file_drop.set_visible(true);
+                gdk::DragAction::COPY
+            }
+        ));
+        target.connect_leave(glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
+            move |_| imp.file_drop.set_visible(false)
+        ));
+        target.connect_drop(glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
+            #[upgrade_or]
+            false,
+            move |_, value, _, _| {
+                imp.file_drop.set_visible(false);
+                let Ok(dropped) = value.get::<gdk::FileList>() else {
+                    return false;
+                };
+                imp.files.attach(dropped.files());
+                true
+            }
+        ));
+        self.detail_frame.add_controller(target);
+
+        // Ctrl V, avant le champ qui a le focus : il garde un texte collé.
+        let keys = gtk::EventControllerKey::new();
+        keys.set_propagation_phase(gtk::PropagationPhase::Capture);
+        keys.connect_key_pressed(glib::clone!(
+            #[weak(rename_to = imp)]
+            self,
+            #[upgrade_or]
+            glib::Propagation::Proceed,
+            move |_, key, _, state| {
+                let pastes = state.contains(gdk::ModifierType::CONTROL_MASK)
+                    && matches!(key, gdk::Key::v | gdk::Key::V);
+                if pastes && imp.paste_files() {
+                    glib::Propagation::Stop
+                } else {
+                    glib::Propagation::Proceed
+                }
+            }
+        ));
+        self.obj().add_controller(keys);
+    }
+
+    /// Joint au ticket montré les fichiers ou l'image du presse-papiers.
+    /// Renvoie faux s'il n'y en a pas, ou si un champ de saisie attend le
+    /// texte qui les accompagne.
+    fn paste_files(&self) -> bool {
+        if self.files.ticket().is_none() {
+            return false;
+        }
+        let clipboard = self.obj().clipboard();
+        let formats = clipboard.formats();
+        let has_files = formats.contains_type(gdk::FileList::static_type());
+        let has_image = formats.contains_type(gdk::Texture::static_type());
+        if !has_files && !has_image {
+            return false;
+        }
+        let typing = self
+            .obj()
+            .root()
+            .and_then(|root| root.focus())
+            .is_some_and(|focus| focus.is::<gtk::Text>() || focus.is::<gtk::TextView>());
+        if typing && formats.contains_type(glib::Type::STRING) {
+            return false;
+        }
+        let files = self.files.clone();
+        glib::spawn_future_local(async move {
+            if has_files {
+                let read = clipboard
+                    .read_value_future(gdk::FileList::static_type(), glib::Priority::DEFAULT)
+                    .await;
+                if let Ok(list) = read.and_then(|value| {
+                    value.get::<gdk::FileList>().map_err(|error| {
+                        glib::Error::new(gio::IOErrorEnum::Failed, &error.to_string())
+                    })
+                }) {
+                    files.attach(list.files());
+                }
+            } else if let Ok(Some(texture)) = clipboard.read_texture_future().await {
+                files.attach_texture(texture);
+            }
+        });
+        true
+    }
+
     fn accept_finish_drop(&self) {
         let target = gtk::DropTarget::new(glib::Type::STRING, gdk::DragAction::MOVE);
         target.connect_drop(glib::clone!(
@@ -1560,9 +1685,13 @@ impl TicketsTab {
         match ticket {
             Some(ticket) => {
                 self.show_detail(&ticket);
+                self.files.show(Some(&ticket.id));
                 self.detail_stack.set_visible_child_name("ticket");
             }
-            None => self.detail_stack.set_visible_child_name("empty"),
+            None => {
+                self.files.show(None);
+                self.detail_stack.set_visible_child_name("empty");
+            }
         }
     }
 
