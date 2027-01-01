@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Overkill
+GenericName=Tableau de bord
+Comment=Projets, tickets et diagrammes
+Exec=overkill
+Icon=dev.overkill.Dashboard
+Terminal=false
+Categories=Office;ProjectManagement;GTK;
+Keywords=projets;tickets;kanban;dashboard;
+StartupNotify=true
