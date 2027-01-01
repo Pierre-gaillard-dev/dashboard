@@ -35,13 +35,17 @@ En local, `pnpm dev` lit `.env.dev` à la racine.
 
 Mise en place côté Google : [docs/development/google-oauth.md](../../../docs/development/google-oauth.md).
 
+## Pièces jointes
+
+| Variable               | Défaut                | Rôle                                                                                                                          |
+| ---------------------- | --------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `ATTACHMENTS_DIR`      | `storage/attachments` | Dossier des fichiers joints aux tickets. Un chemin relatif part du dossier de lancement. En production : un volume persistant |
+| `ATTACHMENT_MAX_BYTES` | `20971520` (20 Mo)    | Poids maximal d'un fichier joint. Au-delà : `413 ATTACHMENT_TOO_LARGE`                                                        |
+
+Règles des pièces jointes : [docs/database/tickets.md](../../../docs/database/tickets.md#ticket_attachment).
+
 ## Prévues (pas encore utilisées)
 
 | Variable                                  | Rôle                                                            |
 | ----------------------------------------- | --------------------------------------------------------------- |
 | `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY` | GitHub App (pressentie) : lecture des diagrammes, commits et PR |
-| `ATTACHMENTS_DIR`                         | Dossier local des pièces jointes (volume persistant)            |
-
-## À définir
-
-Taille maximale des pièces jointes.

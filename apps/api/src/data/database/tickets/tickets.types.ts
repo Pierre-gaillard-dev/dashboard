@@ -1,4 +1,4 @@
-import type { label, status, ticket } from './tickets.tables.ts';
+import type { label, status, ticket, ticketAttachment } from './tickets.tables.ts';
 
 /* ───────────── Statuts ───────────── */
 
@@ -39,3 +39,11 @@ export interface TicketContainer {
   parentId: string | null;
   statusId: string;
 }
+
+/* ───────────── Pièces jointes ───────────── */
+
+export type AttachmentRow = typeof ticketAttachment.$inferSelect;
+export type AttachmentValues = Pick<
+  AttachmentRow,
+  'id' | 'ticketId' | 'fileName' | 'mimeType' | 'sizeBytes' | 'storageKey'
+>;

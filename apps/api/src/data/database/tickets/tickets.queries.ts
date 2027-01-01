@@ -1,8 +1,8 @@
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { Executor } from '../client.ts';
 import { withLabels } from './tickets.helpers.ts';
-import { label, status, ticket } from './tickets.tables.ts';
-import type { LabelRow, StatusRow, TicketRecord } from './tickets.types.ts';
+import { label, status, ticket, ticketAttachment } from './tickets.tables.ts';
+import type { AttachmentRow, LabelRow, StatusRow, TicketRecord } from './tickets.types.ts';
 
 /* ───────────── Statuts ───────────── */
 
@@ -77,6 +77,11 @@ export const findTicket = async (db: Executor, id: string): Promise<TicketRecord
   return record;
 };
 
+export const ticketExists = async (db: Executor, id: string): Promise<boolean> => {
+  const rows = await db.select({ id: ticket.id }).from(ticket).where(eq(ticket.id, id)).limit(1);
+  return rows.length > 0;
+};
+
 /** Vrai si `candidateId` est `ticketId` lui-même ou l'un de ses descendants. */
 export const isSelfOrDescendant = async (
   db: Executor,
@@ -94,3 +99,28 @@ export const isSelfOrDescendant = async (
   `);
   return rows[0]?.found === true;
 };
+
+/* ───────────── Pièces jointes ───────────── */
+
+/** Les pièces jointes d'un ticket, sans celles qui sont retirées, de la plus ancienne à la plus récente. */
+export const listAttachments = (db: Executor, ticketId: string): Promise<AttachmentRow[]> =>
+  db
+    .select()
+    .from(ticketAttachment)
+    .where(and(eq(ticketAttachment.ticketId, ticketId), isNull(ticketAttachment.removedAt)))
+    .orderBy(asc(ticketAttachment.createdAt), asc(ticketAttachment.id));
+
+/** Une pièce jointe encore sur son ticket. */
+export const findAttachment = async (db: Executor, id: string): Promise<AttachmentRow | undefined> => {
+  const [row] = await db
+    .select()
+    .from(ticketAttachment)
+    .where(and(eq(ticketAttachment.id, id), isNull(ticketAttachment.removedAt)));
+  return row;
+};
+
+/** Les clés de stockage de toutes les pièces jointes, retirées comprises : leurs fichiers sont à garder. */
+export const listAttachmentStorageKeys = async (db: Executor): Promise<string[]> =>
+  (await db.select({ storageKey: ticketAttachment.storageKey }).from(ticketAttachment)).map(
+    (row) => row.storageKey,
+  );

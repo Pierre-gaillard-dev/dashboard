@@ -35,7 +35,7 @@ Ce domaine gère les projets (utilisés par le Kanban et le portfolio) et leur c
 - **Restaurer** (`POST /v1/projects/{id}/restore`) vide `deleted_at`. Le projet revient à son rang d'avant (borné), avec ses tickets et sa visibilité.
 - **Adresses** : ses `slug` restent réservés pendant le délai. Un projet créé avec le même nom reçoit un suffixe (`-2`).
 - **Effacement** : au bout de **30 jours** (`PROJECT_RETENTION_DAYS`), l'API efface le projet, ses tickets et ses labels. Elle le fait au démarrage, puis toutes les six heures. Les diagrammes du projet restent, sans projet (`project_id` vidé).
-- À faire avec les pièces jointes : effacer aussi leurs fichiers sur le disque, quand elles auront leurs routes.
+- Les fichiers joints à ses tickets sont effacés du disque par le ménage des pièces jointes qui suit ([tickets.md](tickets.md#ticket_attachment)).
 
 ### Fin d'un projet
 

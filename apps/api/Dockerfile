@@ -17,6 +17,9 @@ RUN pnpm --filter @dashboard/api build \
 
 FROM node:26-slim AS runtime
 ENV NODE_ENV=production
+# Fichiers joints aux tickets : un volume se monte ici, et garde le propriétaire du dossier.
+ENV ATTACHMENTS_DIR=/data/attachments
+RUN mkdir -p /data/attachments && chown node:node /data/attachments
 WORKDIR /app
 COPY --from=build --chown=node:node /prod/api/package.json ./
 COPY --from=build --chown=node:node /prod/api/node_modules ./node_modules

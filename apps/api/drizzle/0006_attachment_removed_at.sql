@@ -1,0 +1,1 @@
+ALTER TABLE "ticket_attachment" ADD COLUMN "removed_at" timestamp with time zone;

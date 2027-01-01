@@ -4,6 +4,7 @@ import { loadConfig } from './config.ts';
 import { createDatabase, runMigrations } from './data/database/client.ts';
 import { purgeDeletedProjects } from './data/database/projects/projects.mutations.ts';
 import { purgeLimit } from './features/projects/projects.dto.ts';
+import { purgeAttachments } from './features/tickets/tickets.helpers.ts';
 import { createGoogleAuth } from './lib/auth/google.ts';
 import { createLogger } from './lib/logger.ts';
 
@@ -17,7 +18,10 @@ const { db, close } = createDatabase(config.databaseUrl);
 await runMigrations(db, MIGRATIONS_FOLDER);
 logger.info('migrations appliquées');
 
-/** Efface les projets supprimés depuis plus de 30 jours : au démarrage, puis toutes les six heures. */
+/**
+ * Ménage, au démarrage puis toutes les six heures : les projets supprimés depuis plus de 30 jours,
+ * puis les pièces jointes retirées depuis plus d'un jour et les fichiers qui n'ont plus de ticket.
+ */
 const PURGE_EVERY_MS = 6 * 60 * 60 * 1000;
 const purge = async () => {
   try {
@@ -25,6 +29,12 @@ const purge = async () => {
     if (count > 0) logger.info(`${String(count)} projet(s) supprimé(s) effacé(s) pour de bon`);
   } catch (error) {
     logger.error({ err: error }, 'effacement des projets supprimés impossible');
+  }
+  try {
+    const count = await purgeAttachments(db, config.attachments, new Date());
+    if (count > 0) logger.info(`${String(count)} fichier(s) joint(s) effacé(s) pour de bon`);
+  } catch (error) {
+    logger.error({ err: error }, 'ménage des pièces jointes impossible');
   }
 };
 await purge();

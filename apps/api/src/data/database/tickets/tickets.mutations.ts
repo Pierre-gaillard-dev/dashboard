@@ -1,4 +1,4 @@
-import { eq, max } from 'drizzle-orm';
+import { and, eq, gt, isNotNull, isNull, lt, max } from 'drizzle-orm';
 import { conflict, isForeignKeyViolation } from '../../../lib/errors.ts';
 import type { Executor } from '../client.ts';
 import { definedOnly, one, type Patch } from '../helpers.ts';
@@ -13,8 +13,10 @@ import {
   writePositions,
 } from './tickets.helpers.ts';
 import { findLabel, findStatus, findTicket } from './tickets.queries.ts';
-import { label, status, ticket } from './tickets.tables.ts';
+import { label, status, ticket, ticketAttachment } from './tickets.tables.ts';
 import type {
+  AttachmentRow,
+  AttachmentValues,
   LabelRow,
   LabelValues,
   StatusRow,
@@ -216,3 +218,47 @@ export const moveTicket = async (
   });
   return findTicket(db, current.id);
 };
+
+/* ───────────── Pièces jointes ───────────── */
+
+export const createAttachment = async (db: Executor, values: AttachmentValues): Promise<AttachmentRow> =>
+  one(await db.insert(ticketAttachment).values(values).returning());
+
+/** Retire une pièce jointe de son ticket, sans l'effacer. Renvoie false si elle n'y est pas. */
+export const removeAttachment = async (db: Executor, id: string, now = new Date()): Promise<boolean> => {
+  const rows = await db
+    .update(ticketAttachment)
+    .set({ removedAt: now })
+    .where(and(eq(ticketAttachment.id, id), isNull(ticketAttachment.removedAt)))
+    .returning({ id: ticketAttachment.id });
+  return rows.length > 0;
+};
+
+/** Remet une pièce jointe retirée après `after`. Renvoie undefined si elle n'est pas retirée, ou trop tôt. */
+export const restoreAttachment = async (
+  db: Executor,
+  id: string,
+  after: Date,
+): Promise<AttachmentRow | undefined> => {
+  const [row] = await db
+    .update(ticketAttachment)
+    .set({ removedAt: null })
+    .where(
+      and(
+        eq(ticketAttachment.id, id),
+        isNotNull(ticketAttachment.removedAt),
+        gt(ticketAttachment.removedAt, after),
+      ),
+    )
+    .returning();
+  return row;
+};
+
+/** Efface les pièces jointes retirées avant `before`. Renvoie les clés de stockage de leurs fichiers. */
+export const purgeRemovedAttachments = async (db: Executor, before: Date): Promise<string[]> =>
+  (
+    await db
+      .delete(ticketAttachment)
+      .where(and(isNotNull(ticketAttachment.removedAt), lt(ticketAttachment.removedAt, before)))
+      .returning({ storageKey: ticketAttachment.storageKey })
+  ).map((row) => row.storageKey);

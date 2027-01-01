@@ -740,6 +740,49 @@ components:
       required:
         - slug
         - title
+    Attachment:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        ticketId:
+          type: string
+          format: uuid
+        fileName:
+          type: string
+          minLength: 1
+          maxLength: 255
+          example: maquette.png
+        mimeType:
+          type: string
+          minLength: 1
+          maxLength: 255
+          example: image/png
+        sizeBytes:
+          type: integer
+          minimum: 1
+          description: Poids du fichier, en octets
+        createdAt:
+          type: string
+          format: date-time
+          example: 2026-12-15T10:00:00.000Z
+      required:
+        - id
+        - ticketId
+        - fileName
+        - mimeType
+        - sizeBytes
+        - createdAt
+    AttachmentUpload:
+      type: object
+      properties:
+        file:
+          type: string
+          format: binary
+          description: Le fichier à joindre
+      required:
+        - file
     Label:
       type: object
       properties:
@@ -2198,6 +2241,91 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /v1/tickets/{id}/attachments:
+    post:
+      operationId: createAttachment
+      tags:
+        - tickets
+      summary: Joindre un fichier à un ticket
+      description: "Un fichier par requête, de tout type. Trop lourd (`ATTACHMENT_MAX_BYTES`, 20 Mo par défaut) : 413 `ATTACHMENT_TOO_LARGE`. Vide : 422 `EMPTY_ATTACHMENT`. Autre corps que `multipart/form-data` : 415."
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/AttachmentUpload"
+      responses:
+        "201":
+          description: Pièce jointe créée
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Attachment"
+        "400":
+          description: Requête invalide
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Ressource introuvable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "413":
+          description: Corps de la requête trop lourd
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "415":
+          description: Type de corps non pris en charge
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Règle métier non respectée
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    get:
+      operationId: listAttachments
+      tags:
+        - tickets
+      summary: Lister les pièces jointes d’un ticket, de la plus ancienne à la plus récente
+      description: Sans les pièces jointes retirées.
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      responses:
+        "200":
+          description: Pièces jointes
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Attachment"
+        "404":
+          description: Ressource introuvable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /v1/projects/{projectId}/labels:
     post:
       operationId: createLabel
@@ -2389,6 +2517,29 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/Ticket"
+        "404":
+          description: Ressource introuvable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/attachments/{id}:
+    delete:
+      operationId: deleteAttachment
+      tags:
+        - tickets
+      summary: Retirer une pièce jointe
+      description: Elle disparaît du ticket mais reste récupérable 24 heures (`/restore`). Passé ce délai, l’API efface son fichier.
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      responses:
+        "204":
+          description: Succès, sans contenu
         "404":
           description: Ressource introuvable
           content:
@@ -2622,6 +2773,34 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /v1/attachments/{id}/content:
+    get:
+      operationId: getAttachmentContent
+      tags:
+        - tickets
+      summary: Lire le fichier d’une pièce jointe
+      description: Le corps est le fichier, avec son type dans `Content-Type` et son nom dans `Content-Disposition`. Il est toujours servi comme un téléchargement (`attachment`, `nosniff`).
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      responses:
+        "200":
+          description: Le fichier
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        "404":
+          description: Ressource introuvable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /v1/tickets/{id}/move:
     post:
       operationId: moveTicket
@@ -2663,6 +2842,33 @@ paths:
                 $ref: "#/components/schemas/Error"
         "422":
           description: Règle métier non respectée
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/attachments/{id}/restore:
+    post:
+      operationId: restoreAttachment
+      tags:
+        - tickets
+      summary: Remettre une pièce jointe retirée
+      description: 404 si elle n’est pas retirée, ou si son délai est passé.
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      responses:
+        "200":
+          description: Pièce jointe remise
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Attachment"
+        "404":
+          description: Ressource introuvable
           content:
             application/json:
               schema:

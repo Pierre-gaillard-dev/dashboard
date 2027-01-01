@@ -106,4 +106,6 @@ export const ticketAttachment = pgTable('ticket_attachment', {
   sizeBytes: integer().notNull(),
   storageKey: varchar({ length: 1024 }).notNull().unique(),
   createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  /** Retirée du ticket à cette date : récupérable un temps, puis effacée avec son fichier. */
+  removedAt: timestamp({ withTimezone: true }),
 });

@@ -206,6 +206,7 @@ table ticket_attachment {
   size_bytes integer [not null]
   storage_key varchar(1024) [not null, unique]
   created_at "timestamp with time zone" [not null, default: `now()`]
+  removed_at "timestamp with time zone"
 }
 
 table ticket_label {

@@ -25,6 +25,10 @@ services:
       GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:?GOOGLE_REDIRECT_URI manquant}
       GOOGLE_NATIVE_CLIENT_IDS: ${GOOGLE_NATIVE_CLIENT_IDS:-}
       PORTFOLIO_API_KEY: ${PORTFOLIO_API_KEY:-}
+      ATTACHMENT_MAX_BYTES: ${ATTACHMENT_MAX_BYTES:-20971520}
+    # Fichiers joints aux tickets (ATTACHMENTS_DIR de l'image) : à sauvegarder avec la base.
+    volumes:
+      - attachments-data:/data/attachments
     # Pas de port publié sur l'hôte : le proxy de Dokploy (Traefik) joint l'API
     # par le réseau Docker. Publier le 3000 entrerait en conflit avec Dokploy.
     expose:
@@ -51,3 +55,4 @@ services:
 
 volumes:
   postgres-data:
+  attachments-data:

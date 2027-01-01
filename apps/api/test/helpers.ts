@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeEach, inject } from 'vitest';
 import { createApp } from '../src/app.ts';
@@ -69,6 +72,8 @@ export const setupTestApp = () => {
       googleAudiences: ['test-client-id'],
     },
     external: { portfolioApiKey: PORTFOLIO_API_KEY },
+    // Un dossier à part pour chaque fichier de tests, et une limite basse pour la dépasser sans peine.
+    attachments: { dir: mkdtempSync(join(tmpdir(), 'dashboard-pieces-jointes-')), maxBytes: 4096 },
   };
   const { db, close } = createDatabase(config.databaseUrl);
   const { fake, google } = createFakeGoogle();
@@ -97,6 +102,7 @@ export const setupTestApp = () => {
 
   afterAll(async () => {
     await close();
+    rmSync(config.attachments.dir, { recursive: true, force: true });
   });
 
   /** Requête JSON sur l'app ; renvoie le statut, le corps décodé et la réponse brute. */

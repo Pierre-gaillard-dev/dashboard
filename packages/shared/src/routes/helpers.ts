@@ -17,6 +17,8 @@ export const errors = {
   400: error('Requête invalide'),
   404: error('Ressource introuvable'),
   409: error('Conflit avec l’état actuel (doublon, ressource utilisée…)'),
+  413: error('Corps de la requête trop lourd'),
+  415: error('Type de corps non pris en charge'),
   422: error('Règle métier non respectée'),
 } as const;
 

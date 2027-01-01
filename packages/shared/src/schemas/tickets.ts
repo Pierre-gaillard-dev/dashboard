@@ -125,8 +125,35 @@ export const TicketListQuerySchema = z.object({
     }),
 });
 
+/* ───────────── Pièces jointes ───────────── */
+
+/** Une pièce jointe retirée reste récupérable ce nombre d'heures, puis l'API efface son fichier. */
+export const ATTACHMENT_RETENTION_HOURS = 24;
+
+/** Le fichier lui-même se lit sur `/attachments/{id}/content`. */
+export const AttachmentSchema = z
+  .object({
+    id: UuidSchema,
+    ticketId: UuidSchema,
+    fileName: z.string().min(1).max(255).openapi({ example: 'maquette.png' }),
+    mimeType: z.string().min(1).max(255).openapi({ example: 'image/png' }),
+    sizeBytes: z.int().min(1).openapi({ description: 'Poids du fichier, en octets' }),
+    createdAt: DateTimeSchema,
+  })
+  .openapi('Attachment');
+
+/** Envoi d'un fichier (`multipart/form-data`) : une seule partie, `file`, avec son nom et son type. */
+export const AttachmentUploadSchema = z
+  .object({
+    file: z
+      .custom<File>((value) => value instanceof File, 'fichier attendu')
+      .openapi({ type: 'string', format: 'binary', description: 'Le fichier à joindre' }),
+  })
+  .openapi('AttachmentUpload');
+
 export type TicketPriority = z.infer<typeof TicketPrioritySchema>;
 export type Ticket = z.infer<typeof TicketSchema>;
 export type TicketCreate = z.infer<typeof TicketCreateSchema>;
 export type TicketUpdate = z.infer<typeof TicketUpdateSchema>;
 export type TicketMove = z.infer<typeof TicketMoveSchema>;
+export type Attachment = z.infer<typeof AttachmentSchema>;

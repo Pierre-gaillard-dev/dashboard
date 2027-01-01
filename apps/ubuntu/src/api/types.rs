@@ -8,6 +8,79 @@
 #![allow(clippy::let_unit_value)]
 #![allow(unreachable_patterns)]
 use serde::{Deserialize, Serialize};
+/// A multipart file part: its content, with the filename and
+/// content type to send it under. Each defaults to none, and a
+/// content type declared by the document's `encoding` applies when
+/// this one is unset.
+///
+/// It converts from its content, so `MultipartFile::from(content)`
+/// or `content.into()` sends a part without either. In a JSON
+/// document it's the content alone.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct MultipartFile {
+    pub content: bytes::Bytes,
+    pub file_name: Option<String>,
+    pub content_type: Option<String>,
+}
+impl MultipartFile {
+    /// A part with this content, and no filename or content type.
+    pub fn new(content: impl Into<bytes::Bytes>) -> Self {
+        Self {
+            content: content.into(),
+            file_name: None,
+            content_type: None,
+        }
+    }
+    /// Send the part under this filename.
+    #[must_use]
+    pub fn with_file_name(mut self, file_name: impl Into<String>) -> Self {
+        self.file_name = Some(file_name.into());
+        self
+    }
+    /// Send the part with this `Content-Type`.
+    #[must_use]
+    pub fn with_content_type(mut self, content_type: impl Into<String>) -> Self {
+        self.content_type = Some(content_type.into());
+        self
+    }
+}
+impl From<bytes::Bytes> for MultipartFile {
+    fn from(content: bytes::Bytes) -> Self {
+        Self::new(content)
+    }
+}
+impl From<Vec<u8>> for MultipartFile {
+    fn from(content: Vec<u8>) -> Self {
+        Self::new(content)
+    }
+}
+impl From<&'static [u8]> for MultipartFile {
+    fn from(content: &'static [u8]) -> Self {
+        Self::new(content)
+    }
+}
+impl From<String> for MultipartFile {
+    fn from(content: String) -> Self {
+        Self::new(content)
+    }
+}
+impl From<&'static str> for MultipartFile {
+    fn from(content: &'static str) -> Self {
+        Self::new(content)
+    }
+}
+impl Serialize for MultipartFile {
+    fn serialize<S: serde::Serializer>(&self, ser: S) -> Result<S::Ok, S::Error> {
+        let content = std::str::from_utf8(self.content.as_ref())
+            .map_err(serde::ser::Error::custom)?;
+        ser.serialize_str(content)
+    }
+}
+impl<'de> Deserialize<'de> for MultipartFile {
+    fn deserialize<D: serde::Deserializer<'de>>(de: D) -> Result<Self, D::Error> {
+        String::deserialize(de).map(Self::new)
+    }
+}
 /// Serde normally maps both a missing `Option<T>` field and an
 /// explicit JSON null to `None`. Wrapping the decoded value in
 /// `Some` retains the field-presence bit for `Option<Option<T>>`.
@@ -1384,6 +1457,25 @@ pub struct Label {
     pub slug: String,
 }
 pub type ListDeletedProjectsResponse = Vec<DeletedProject>;
+pub type ListAttachmentsResponse = Vec<Attachment>;
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct Attachment {
+    #[serde(rename = "createdAt")]
+    pub created_at: chrono::DateTime<chrono::Utc>,
+    ///Constraint: minLength=1, maxLength=255
+    #[serde(rename = "fileName")]
+    pub file_name: String,
+    pub id: uuid::Uuid,
+    ///Constraint: minLength=1, maxLength=255
+    #[serde(rename = "mimeType")]
+    pub mime_type: String,
+    ///Poids du fichier, en octets
+    ///Constraint: minimum=1
+    #[serde(rename = "sizeBytes")]
+    pub size_bytes: i64,
+    #[serde(rename = "ticketId")]
+    pub ticket_id: uuid::Uuid,
+}
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct Health {
     pub status: HealthStatus,
@@ -1628,6 +1720,11 @@ impl AsRef<str> for ProjectColor {
     fn as_ref(&self) -> &str {
         self.as_str()
     }
+}
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct AttachmentUpload {
+    ///Le fichier à joindre
+    pub file: MultipartFile,
 }
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct LabelCreate {

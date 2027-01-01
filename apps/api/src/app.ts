@@ -1,4 +1,5 @@
 import { Scalar } from '@scalar/hono-api-reference';
+import { HTTPException } from 'hono/http-exception';
 import { openApiDocument, PORTFOLIO_PREFIX, registerSecuritySchemes, type ApiError } from '@dashboard/shared';
 import { requireAuth } from './features/auth/auth.middleware.ts';
 import { authRoutes } from './features/auth/auth.routes.ts';
@@ -52,6 +53,13 @@ export const createApp = (deps: Deps) => {
   app.onError((error, c) => {
     if (error instanceof AppError) {
       return c.json<ApiError>({ error: { code: error.code, message: error.message } }, error.status);
+    }
+    // Levée par le routeur du contrat, avant le handler : un corps d'un type que la route ne déclare pas.
+    if (error instanceof HTTPException && error.status === 415) {
+      return c.json<ApiError>(
+        { error: { code: 'UNSUPPORTED_MEDIA_TYPE', message: 'Type de corps non pris en charge' } },
+        415,
+      );
     }
     deps.logger.error({ err: error, method: c.req.method, path: c.req.path }, 'unhandled error');
     return c.json<ApiError>({ error: { code: 'INTERNAL_ERROR', message: 'Erreur interne' } }, 500);

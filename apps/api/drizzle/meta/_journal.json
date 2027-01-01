@@ -43,6 +43,13 @@
       "when": 1798802480448,
       "tag": "0005_session_account_name",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798803173954,
+      "tag": "0006_attachment_removed_at",
+      "breakpoints": true
     }
   ]
 }

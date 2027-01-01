@@ -1,4 +1,4 @@
-export type ErrorStatus = 400 | 401 | 403 | 404 | 409 | 422 | 503;
+export type ErrorStatus = 400 | 401 | 403 | 404 | 409 | 413 | 422 | 503;
 
 /**
  * Erreur métier ou de requête, convertie en réponse JSON par le gestionnaire d'erreurs de l'app.

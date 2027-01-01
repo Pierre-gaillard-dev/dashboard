@@ -12,11 +12,12 @@ pango = { version = "0.22.9", features = ["v1_56"] }
 pangocairo = "0.22"
 
 # Dépendances du client généré dans src/api : reprises de src/api/REQUIRED_DEPS.toml.
+bytes = { version = "1", features = ["serde"] }
 chrono = { version = "0.4", features = ["serde"] }
 futures-util = "0.3"
 # `form` et `json` en plus : l'échange du code auprès de Google (src/services/google.rs).
-reqwest = { version = "0.13", default-features = false, features = ["form", "json", "query", "rustls", "stream"] }
-reqwest-middleware = { version = "0.5", features = ["query"] }
+reqwest = { version = "0.13", default-features = false, features = ["form", "json", "multipart", "query", "rustls", "stream"] }
+reqwest-middleware = { version = "0.5", features = ["multipart", "query"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"

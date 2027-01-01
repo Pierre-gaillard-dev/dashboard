@@ -58,9 +58,26 @@ Propre à un projet (`project_id`), avec un `slug` unique par projet et une `col
 
 Métadonnées du fichier (`file_name`, `mime_type`, `size_bytes`) et `storage_key`. Le binaire n'est pas en base : il est stocké **sur le disque local** du serveur, dans un dossier configuré (`ATTACHMENTS_DIR`), et `storage_key` est son chemin relatif dans ce dossier. En déploiement conteneurisé, ce dossier doit être un **volume persistant** inclus dans les sauvegardes.
 
+| Champ         | Rôle                                                                            |
+| ------------- | ------------------------------------------------------------------------------- |
+| `file_name`   | Nom donné par le client, sans dossier ni caractère de contrôle (255 caractères) |
+| `mime_type`   | Type annoncé par le client, ou `application/octet-stream`                       |
+| `size_bytes`  | Poids du fichier                                                                |
+| `storage_key` | `<2 premiers caractères de l'id>/<id>` : jamais le nom du fichier               |
+| `removed_at`  | Date du retrait. Vide : le fichier est sur son ticket                           |
+
+### Règles
+
+- **Envoi** (`POST /v1/tickets/{id}/attachments`, `multipart/form-data`, partie `file`) : un fichier par requête, de **tout type**. Au-delà de `ATTACHMENT_MAX_BYTES` (**20 Mo** par défaut) : `413 ATTACHMENT_TOO_LARGE`. Vide : `422 EMPTY_ATTACHMENT`. Le fichier est écrit sur le disque avant sa ligne.
+- **Lecture** (`GET /v1/attachments/{id}/content`) : le fichier est toujours servi comme un **téléchargement** (`Content-Disposition: attachment`, `nosniff`), jamais comme une page. Un fichier HTML ou SVG joint ne s'exécute donc pas sur le domaine de l'API.
+- **Retrait** (`DELETE /v1/attachments/{id}`) : `removed_at` reçoit la date. Le fichier sort des listes et ne se lit plus, mais il reste sur le disque.
+- **Restauration** (`POST /v1/attachments/{id}/restore`) : possible pendant **24 heures** (`ATTACHMENT_RETENTION_HOURS`, dans le contrat). C'est ce qui permet aux apps d'annuler un retrait.
+- **Ménage** : au démarrage, puis toutes les six heures, l'API efface les pièces jointes retirées depuis plus de 24 heures, puis les fichiers du disque qu'aucune ligne ne désigne plus (ticket supprimé, projet effacé, envoi interrompu). Un fichier de moins d'une heure est laissé : son envoi est peut-être en cours.
+- Supprimer un ticket efface les lignes de ses pièces jointes (cascade). Il n'y a pas de délai pour les récupérer.
+
 ## À définir
 
-- La taille maximale et les types de fichiers autorisés pour les pièces jointes.
+- Des vignettes calculées par l'API pour les images jointes : les apps lisent aujourd'hui le fichier entier.
 - La stratégie de réordonnancement de `position` : renumérotation, ou écarts entre valeurs.
 
 Voir la feature [kanban.md](../features/kanban.md).

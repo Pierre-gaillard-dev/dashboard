@@ -327,6 +327,15 @@ impl AsRef<str> for ListTicketsIncludeArchived {
         self.as_str()
     }
 }
+///Typed error responses for `createAttachment`. One variant per declared non-2xx response.
+#[derive(Debug, Clone)]
+pub enum CreateAttachmentApiError {
+    Status400(Error),
+    Status404(Error),
+    Status413(Error),
+    Status415(Error),
+    Status422(Error),
+}
 ///Typed error responses for `createLabel`. One variant per declared non-2xx response.
 #[derive(Debug, Clone)]
 pub enum CreateLabelApiError {
@@ -366,6 +375,11 @@ pub enum CreateTicketApiError {
     Status400(Error),
     Status404(Error),
     Status422(Error),
+}
+///Typed error responses for `deleteAttachment`. One variant per declared non-2xx response.
+#[derive(Debug, Clone)]
+pub enum DeleteAttachmentApiError {
+    Status404(Error),
 }
 ///Typed error responses for `deleteLabel`. One variant per declared non-2xx response.
 #[derive(Debug, Clone)]
@@ -416,6 +430,11 @@ pub enum FinishProjectApiError {
     Status400(Error),
     Status404(Error),
 }
+///Typed error responses for `getAttachmentContent`. One variant per declared non-2xx response.
+#[derive(Debug, Clone)]
+pub enum GetAttachmentContentApiError {
+    Status404(Error),
+}
 ///Typed error responses for `getMe`. One variant per declared non-2xx response.
 #[derive(Debug, Clone)]
 pub enum GetMeApiError {
@@ -451,6 +470,11 @@ pub enum GoogleTokenApiError {
     Status400(Error),
     Status401(Error),
     Status403(Error),
+}
+///Typed error responses for `listAttachments`. One variant per declared non-2xx response.
+#[derive(Debug, Clone)]
+pub enum ListAttachmentsApiError {
+    Status404(Error),
 }
 ///Typed error responses for `listLabels`. One variant per declared non-2xx response.
 #[derive(Debug, Clone)]
@@ -513,6 +537,11 @@ pub enum RefreshApiError {
 #[derive(Debug, Clone)]
 pub enum ReopenProjectApiError {
     Status400(Error),
+    Status404(Error),
+}
+///Typed error responses for `restoreAttachment`. One variant per declared non-2xx response.
+#[derive(Debug, Clone)]
+pub enum RestoreAttachmentApiError {
     Status404(Error),
 }
 ///Typed error responses for `restoreProject`. One variant per declared non-2xx response.
@@ -583,6 +612,177 @@ pub enum UpsertProjectTranslationApiError {
     Status422(Error),
 }
 impl HttpClient {
+    /// Joindre un fichier à un ticket
+    ///
+    /// Un fichier par requête, de tout type. Trop lourd (`ATTACHMENT_MAX_BYTES`, 20 Mo par défaut) : 413 `ATTACHMENT_TOO_LARGE`. Vide : 422 `EMPTY_ATTACHMENT`. Autre corps que `multipart/form-data` : 415.
+    ///
+    /// `POST /v1/tickets/{id}/attachments`
+    pub async fn create_attachment(
+        &self,
+        id: impl AsRef<str>,
+        request: AttachmentUpload,
+    ) -> Result<Attachment, ApiOpError<CreateAttachmentApiError>> {
+        let request_url = format!(
+            "{}{}", self.base_url, format!("/v1/tickets/{}/attachments",
+            __pct_encode_path_segment(id.as_ref()))
+        );
+        let mut req = self.http_client.post(request_url);
+        let mut form = reqwest::multipart::Form::new();
+        let value = &request.file;
+        let mut part = reqwest::multipart::Part::bytes(value.content.to_vec());
+        if let Some(file_name) = &value.file_name {
+            part = part.file_name(file_name.clone());
+        }
+        if let Some(content_type) = value.content_type.as_deref() {
+            part = part
+                .mime_str(content_type)
+                .map_err(|error| {
+                    HttpError::Config(
+                        format!(
+                            "{} `{}`: {}",
+                            "multipart field `file` has an invalid content type",
+                            content_type, error
+                        ),
+                    )
+                })?;
+        }
+        form = form.part("file", part);
+        req = req.multipart(form);
+        if let Some(api_key) = &self.api_key {
+            req = req.bearer_auth(api_key);
+        }
+        for (name, value) in &self.custom_headers {
+            if !name.eq_ignore_ascii_case("accept") {
+                req = req.header(name, value);
+            }
+        }
+        req = req.header(reqwest::header::ACCEPT, "application/json");
+        let response = req.send().await?;
+        let status = response.status();
+        let status_code = status.as_u16();
+        let headers = response.headers().clone();
+        let body_bytes = __read_bounded_response_body(
+                response,
+                self.max_response_body_bytes,
+            )
+            .await?;
+        let raw_body = body_bytes;
+        let body_text = String::from_utf8_lossy(&raw_body).into_owned();
+        if false || status_code == 201u16 {
+            match serde_json::from_str(&body_text) {
+                Ok(body) => Ok(body),
+                Err(e) => {
+                    Err(
+                        ApiOpError::Api(ApiError {
+                            status: status_code,
+                            headers: headers,
+                            body: body_text,
+                            raw_body,
+                            typed: None,
+                            parse_error: Some(
+                                format!("failed to deserialize 2xx response body: {}", e),
+                            ),
+                        }),
+                    )
+                }
+            }
+        } else if status.is_success() {
+            Err(
+                ApiOpError::Api(ApiError {
+                    status: status_code,
+                    headers,
+                    body: body_text,
+                    raw_body,
+                    typed: None,
+                    parse_error: Some(
+                        format!(
+                            "unexpected successful status {}; generated return type selects `{}`",
+                            status_code, "201",
+                        ),
+                    ),
+                }),
+            )
+        } else {
+            let typed: Option<CreateAttachmentApiError>;
+            let parse_error: Option<String>;
+            match status_code {
+                400u16 => {
+                    match serde_json::from_str::<Error>(&body_text) {
+                        Ok(v) => {
+                            typed = Some(CreateAttachmentApiError::Status400(v));
+                            parse_error = None;
+                        }
+                        Err(e) => {
+                            typed = None;
+                            parse_error = Some(e.to_string());
+                        }
+                    }
+                }
+                404u16 => {
+                    match serde_json::from_str::<Error>(&body_text) {
+                        Ok(v) => {
+                            typed = Some(CreateAttachmentApiError::Status404(v));
+                            parse_error = None;
+                        }
+                        Err(e) => {
+                            typed = None;
+                            parse_error = Some(e.to_string());
+                        }
+                    }
+                }
+                413u16 => {
+                    match serde_json::from_str::<Error>(&body_text) {
+                        Ok(v) => {
+                            typed = Some(CreateAttachmentApiError::Status413(v));
+                            parse_error = None;
+                        }
+                        Err(e) => {
+                            typed = None;
+                            parse_error = Some(e.to_string());
+                        }
+                    }
+                }
+                415u16 => {
+                    match serde_json::from_str::<Error>(&body_text) {
+                        Ok(v) => {
+                            typed = Some(CreateAttachmentApiError::Status415(v));
+                            parse_error = None;
+                        }
+                        Err(e) => {
+                            typed = None;
+                            parse_error = Some(e.to_string());
+                        }
+                    }
+                }
+                422u16 => {
+                    match serde_json::from_str::<Error>(&body_text) {
+                        Ok(v) => {
+                            typed = Some(CreateAttachmentApiError::Status422(v));
+                            parse_error = None;
+                        }
+                        Err(e) => {
+                            typed = None;
+                            parse_error = Some(e.to_string());
+                        }
+                    }
+                }
+                _ => {
+                    typed = None;
+                    parse_error = None;
+                }
+            }
+            Err(
+                ApiOpError::Api(ApiError {
+                    status: status_code,
+                    headers,
+                    body: body_text,
+                    raw_body,
+                    typed,
+                    parse_error,
+                }),
+            )
+        }
+    }
     /// Créer un label dans un projet
     ///
     /// `POST /v1/projects/{projectId}/labels`
@@ -1288,6 +1488,91 @@ impl HttpClient {
                     match serde_json::from_str::<Error>(&body_text) {
                         Ok(v) => {
                             typed = Some(CreateTicketApiError::Status422(v));
+                            parse_error = None;
+                        }
+                        Err(e) => {
+                            typed = None;
+                            parse_error = Some(e.to_string());
+                        }
+                    }
+                }
+                _ => {
+                    typed = None;
+                    parse_error = None;
+                }
+            }
+            Err(
+                ApiOpError::Api(ApiError {
+                    status: status_code,
+                    headers,
+                    body: body_text,
+                    raw_body,
+                    typed,
+                    parse_error,
+                }),
+            )
+        }
+    }
+    /// Retirer une pièce jointe
+    ///
+    /// Elle disparaît du ticket mais reste récupérable 24 heures (`/restore`). Passé ce délai, l’API efface son fichier.
+    ///
+    /// `DELETE /v1/attachments/{id}`
+    pub async fn delete_attachment(
+        &self,
+        id: impl AsRef<str>,
+    ) -> Result<(), ApiOpError<DeleteAttachmentApiError>> {
+        let request_url = format!(
+            "{}{}", self.base_url, format!("/v1/attachments/{}",
+            __pct_encode_path_segment(id.as_ref()))
+        );
+        let mut req = self.http_client.delete(request_url);
+        if let Some(api_key) = &self.api_key {
+            req = req.bearer_auth(api_key);
+        }
+        for (name, value) in &self.custom_headers {
+            req = req.header(name, value);
+        }
+        let response = req.send().await?;
+        let status = response.status();
+        let status_code = status.as_u16();
+        let headers = response.headers().clone();
+        let body_bytes = __read_bounded_response_body(
+                response,
+                self.max_response_body_bytes,
+            )
+            .await?;
+        let raw_body = body_bytes;
+        let body_text = String::from_utf8_lossy(&raw_body).into_owned();
+        if false || status_code == 204u16 {
+            let _ = body_text;
+            let _ = raw_body;
+            let _ = headers;
+            Ok(())
+        } else if status.is_success() {
+            Err(
+                ApiOpError::Api(ApiError {
+                    status: status_code,
+                    headers,
+                    body: body_text,
+                    raw_body,
+                    typed: None,
+                    parse_error: Some(
+                        format!(
+                            "unexpected successful status {}; generated return type selects `{}`",
+                            status_code, "204",
+                        ),
+                    ),
+                }),
+            )
+        } else {
+            let typed: Option<DeleteAttachmentApiError>;
+            let parse_error: Option<String>;
+            match status_code {
+                404u16 => {
+                    match serde_json::from_str::<Error>(&body_text) {
+                        Ok(v) => {
+                            typed = Some(DeleteAttachmentApiError::Status404(v));
                             parse_error = None;
                         }
                         Err(e) => {
@@ -2178,6 +2463,338 @@ impl HttpClient {
             )
         }
     }
+    /// Lire le fichier d’une pièce jointe
+    ///
+    /// Le corps est le fichier, avec son type dans `Content-Type` et son nom dans `Content-Disposition`. Il est toujours servi comme un téléchargement (`attachment`, `nosniff`).
+    ///
+    /// `GET /v1/attachments/{id}/content`
+    pub async fn get_attachment_content(
+        &self,
+        id: impl AsRef<str>,
+    ) -> Result<bytes::Bytes, ApiOpError<GetAttachmentContentApiError>> {
+        let request_url = format!(
+            "{}{}", self.base_url, format!("/v1/attachments/{}/content",
+            __pct_encode_path_segment(id.as_ref()))
+        );
+        let mut req = self.http_client.get(request_url);
+        if let Some(api_key) = &self.api_key {
+            req = req.bearer_auth(api_key);
+        }
+        for (name, value) in &self.custom_headers {
+            if !name.eq_ignore_ascii_case("accept") {
+                req = req.header(name, value);
+            }
+        }
+        req = req.header(reqwest::header::ACCEPT, "application/octet-stream");
+        let response = req.send().await?;
+        let status = response.status();
+        let status_code = status.as_u16();
+        let headers = response.headers().clone();
+        let body_bytes = __read_bounded_response_body(
+                response,
+                self.max_response_body_bytes,
+            )
+            .await?;
+        if false || status_code == 200u16 {
+            Ok(bytes::Bytes::from(body_bytes))
+        } else {
+            let raw_body = body_bytes;
+            let body_text = String::from_utf8_lossy(&raw_body).into_owned();
+            if status.is_success() {
+                return Err(
+                    ApiOpError::Api(ApiError {
+                        status: status_code,
+                        headers,
+                        body: body_text,
+                        raw_body,
+                        typed: None,
+                        parse_error: Some(
+                            format!(
+                                "unexpected successful status {}; generated return type selects `{}`",
+                                status_code, "200",
+                            ),
+                        ),
+                    }),
+                );
+            }
+            let typed: Option<GetAttachmentContentApiError>;
+            let parse_error: Option<String>;
+            match status_code {
+                404u16 => {
+                    match serde_json::from_str::<Error>(&body_text) {
+                        Ok(v) => {
+                            typed = Some(GetAttachmentContentApiError::Status404(v));
+                            parse_error = None;
+                        }
+                        Err(e) => {
+                            typed = None;
+                            parse_error = Some(e.to_string());
+                        }
+                    }
+                }
+                _ => {
+                    typed = None;
+                    parse_error = None;
+                }
+            }
+            Err(
+                ApiOpError::Api(ApiError {
+                    status: status_code,
+                    headers,
+                    body: body_text,
+                    raw_body,
+                    typed,
+                    parse_error,
+                }),
+            )
+        }
+    }
+    /// Lire le fichier d’une pièce jointe
+    ///
+    /// Le corps est le fichier, avec son type dans `Content-Type` et son nom dans `Content-Disposition`. Il est toujours servi comme un téléchargement (`attachment`, `nosniff`).
+    ///
+    /// `GET /v1/attachments/{id}/content`
+    ///Select `application/octet-stream` as binary_stream; accepts response statuses 200. Other successful statuses and mismatched Content-Type values are returned as inspectable API errors.
+    ///Success chunks are returned live without a total body-size limit. Error responses use the configured buffered body-size limit.
+    pub async fn get_attachment_content_binary_stream<__Param0: AsRef<str>>(
+        &self,
+        id: __Param0,
+    ) -> Result<
+        impl futures_util::Stream<
+            Item = Result<bytes::Bytes, reqwest::Error>,
+        > + 'static + use<__Param0>,
+        ApiOpError<GetAttachmentContentApiError>,
+    > {
+        let request_url = format!(
+            "{}{}", self.base_url, format!("/v1/attachments/{}/content",
+            __pct_encode_path_segment(id.as_ref()))
+        );
+        let mut req = self.http_client.get(request_url);
+        if let Some(api_key) = &self.api_key {
+            req = req.bearer_auth(api_key);
+        }
+        for (name, value) in &self.custom_headers {
+            if !name.eq_ignore_ascii_case("accept") {
+                req = req.header(name, value);
+            }
+        }
+        req = req.header(reqwest::header::ACCEPT, "application/octet-stream");
+        let response = req.send().await?;
+        let status = response.status();
+        let status_code = status.as_u16();
+        if false || status_code == 200u16 {
+            let actual = response
+                .headers()
+                .get(reqwest::header::CONTENT_TYPE)
+                .and_then(|value| value.to_str().ok())
+                .unwrap_or("")
+                .to_string();
+            let expected = "application/octet-stream";
+            let parse_media = |value: &str| {
+                let mut parts = Vec::new();
+                let mut start = 0;
+                let mut quoted = false;
+                let mut escaped = false;
+                for (index, character) in value.char_indices() {
+                    if escaped {
+                        escaped = false;
+                        continue;
+                    }
+                    if character == '\\' && quoted {
+                        escaped = true;
+                        continue;
+                    }
+                    if character == '"' {
+                        quoted = !quoted;
+                    }
+                    if character == ';' && !quoted {
+                        parts.push(&value[start..index]);
+                        start = index + 1;
+                    }
+                }
+                if quoted || escaped {
+                    return None;
+                }
+                parts.push(&value[start..]);
+                let essence = parts
+                    .first()
+                    .copied()
+                    .unwrap_or("")
+                    .trim()
+                    .to_ascii_lowercase();
+                let mut parameters = std::collections::BTreeMap::new();
+                for part in parts.into_iter().skip(1) {
+                    let (name, value) = part.split_once('=')?;
+                    let name = name.trim().to_ascii_lowercase();
+                    if name.is_empty() {
+                        return None;
+                    }
+                    let value = value.trim();
+                    let value = if let Some(quoted) = value.strip_prefix('"') {
+                        let inner = quoted.strip_suffix('"')?;
+                        let mut decoded = String::new();
+                        let mut escaped = false;
+                        for character in inner.chars() {
+                            if escaped {
+                                decoded.push(character);
+                                escaped = false;
+                            } else if character == '\\' {
+                                escaped = true;
+                            } else if character == '"' {
+                                return None
+                            } else {
+                                decoded.push(character);
+                            }
+                        }
+                        if escaped {
+                            return None;
+                        }
+                        decoded
+                    } else {
+                        if value.contains('"') {
+                            return None;
+                        }
+                        value.to_string()
+                    };
+                    if parameters.insert(name, value).is_some() {
+                        return None;
+                    }
+                }
+                Some((essence, parameters))
+            };
+            let matches = match (parse_media(&actual), parse_media(expected)) {
+                (
+                    Some((actual_essence, actual_parameters)),
+                    Some((expected_essence, expected_parameters)),
+                ) => {
+                    let essence_matches = if expected_essence == "*/*" {
+                        actual_essence.contains('/')
+                    } else if let Some(prefix) = expected_essence.strip_suffix("/*") {
+                        actual_essence.split('/').next() == Some(prefix)
+                    } else {
+                        actual_essence == expected_essence
+                    };
+                    essence_matches
+                        && expected_parameters
+                            .iter()
+                            .all(|(name, value)| {
+                                actual_parameters
+                                    .get(name)
+                                    .is_some_and(|actual| {
+                                        if name == "charset" {
+                                            actual.eq_ignore_ascii_case(value)
+                                        } else {
+                                            actual == value
+                                        }
+                                    })
+                            })
+                }
+                _ => false,
+            };
+            if !matches {
+                let headers = response.headers().clone();
+                let raw_body = Vec::new();
+                let body_text = String::from_utf8_lossy(&raw_body).into_owned();
+                let typed: Option<GetAttachmentContentApiError>;
+                let parse_error: Option<String>;
+                match status_code {
+                    404u16 => {
+                        match serde_json::from_str::<Error>(&body_text) {
+                            Ok(v) => {
+                                typed = Some(GetAttachmentContentApiError::Status404(v));
+                                parse_error = None;
+                            }
+                            Err(e) => {
+                                typed = None;
+                                parse_error = Some(e.to_string());
+                            }
+                        }
+                    }
+                    _ => {
+                        typed = None;
+                        parse_error = None;
+                    }
+                }
+                let _ = parse_error;
+                return Err(
+                    ApiOpError::Api(ApiError {
+                        status: status_code,
+                        headers,
+                        body: body_text,
+                        raw_body,
+                        typed,
+                        parse_error: Some(
+                            format!(
+                                "unexpected response Content-Type `{}`; expected `{}`",
+                                actual, expected
+                            ),
+                        ),
+                    }),
+                );
+            }
+        }
+        let status = response.status();
+        let status_code = status.as_u16();
+        let headers = response.headers().clone();
+        if false || status_code == 200u16 {
+            Ok(response.bytes_stream())
+        } else {
+            if status.is_success() {
+                return Err(
+                    ApiOpError::Api(ApiError {
+                        status: status_code,
+                        headers,
+                        body: String::new(),
+                        raw_body: Vec::new(),
+                        typed: None,
+                        parse_error: Some(
+                            format!(
+                                "unexpected successful status {}; generated return type selects `{}`; live response body was not buffered",
+                                status_code, "200",
+                            ),
+                        ),
+                    }),
+                );
+            }
+            let body_bytes = __read_bounded_response_body(
+                    response,
+                    self.max_response_body_bytes,
+                )
+                .await?;
+            let raw_body = body_bytes;
+            let body_text = String::from_utf8_lossy(&raw_body).into_owned();
+            let typed: Option<GetAttachmentContentApiError>;
+            let parse_error: Option<String>;
+            match status_code {
+                404u16 => {
+                    match serde_json::from_str::<Error>(&body_text) {
+                        Ok(v) => {
+                            typed = Some(GetAttachmentContentApiError::Status404(v));
+                            parse_error = None;
+                        }
+                        Err(e) => {
+                            typed = None;
+                            parse_error = Some(e.to_string());
+                        }
+                    }
+                }
+                _ => {
+                    typed = None;
+                    parse_error = None;
+                }
+            }
+            Err(
+                ApiOpError::Api(ApiError {
+                    status: status_code,
+                    headers,
+                    body: body_text,
+                    raw_body,
+                    typed,
+                    parse_error,
+                }),
+            )
+        }
+    }
     /// État de l’API
     ///
     /// `GET /health`
@@ -2949,6 +3566,107 @@ impl HttpClient {
                     match serde_json::from_str::<Error>(&body_text) {
                         Ok(v) => {
                             typed = Some(GoogleTokenApiError::Status403(v));
+                            parse_error = None;
+                        }
+                        Err(e) => {
+                            typed = None;
+                            parse_error = Some(e.to_string());
+                        }
+                    }
+                }
+                _ => {
+                    typed = None;
+                    parse_error = None;
+                }
+            }
+            Err(
+                ApiOpError::Api(ApiError {
+                    status: status_code,
+                    headers,
+                    body: body_text,
+                    raw_body,
+                    typed,
+                    parse_error,
+                }),
+            )
+        }
+    }
+    /// Lister les pièces jointes d’un ticket, de la plus ancienne à la plus récente
+    ///
+    /// Sans les pièces jointes retirées.
+    ///
+    /// `GET /v1/tickets/{id}/attachments`
+    pub async fn list_attachments(
+        &self,
+        id: impl AsRef<str>,
+    ) -> Result<ListAttachmentsResponse, ApiOpError<ListAttachmentsApiError>> {
+        let request_url = format!(
+            "{}{}", self.base_url, format!("/v1/tickets/{}/attachments",
+            __pct_encode_path_segment(id.as_ref()))
+        );
+        let mut req = self.http_client.get(request_url);
+        if let Some(api_key) = &self.api_key {
+            req = req.bearer_auth(api_key);
+        }
+        for (name, value) in &self.custom_headers {
+            if !name.eq_ignore_ascii_case("accept") {
+                req = req.header(name, value);
+            }
+        }
+        req = req.header(reqwest::header::ACCEPT, "application/json");
+        let response = req.send().await?;
+        let status = response.status();
+        let status_code = status.as_u16();
+        let headers = response.headers().clone();
+        let body_bytes = __read_bounded_response_body(
+                response,
+                self.max_response_body_bytes,
+            )
+            .await?;
+        let raw_body = body_bytes;
+        let body_text = String::from_utf8_lossy(&raw_body).into_owned();
+        if false || status_code == 200u16 {
+            match serde_json::from_str(&body_text) {
+                Ok(body) => Ok(body),
+                Err(e) => {
+                    Err(
+                        ApiOpError::Api(ApiError {
+                            status: status_code,
+                            headers: headers,
+                            body: body_text,
+                            raw_body,
+                            typed: None,
+                            parse_error: Some(
+                                format!("failed to deserialize 2xx response body: {}", e),
+                            ),
+                        }),
+                    )
+                }
+            }
+        } else if status.is_success() {
+            Err(
+                ApiOpError::Api(ApiError {
+                    status: status_code,
+                    headers,
+                    body: body_text,
+                    raw_body,
+                    typed: None,
+                    parse_error: Some(
+                        format!(
+                            "unexpected successful status {}; generated return type selects `{}`",
+                            status_code, "200",
+                        ),
+                    ),
+                }),
+            )
+        } else {
+            let typed: Option<ListAttachmentsApiError>;
+            let parse_error: Option<String>;
+            match status_code {
+                404u16 => {
+                    match serde_json::from_str::<Error>(&body_text) {
+                        Ok(v) => {
+                            typed = Some(ListAttachmentsApiError::Status404(v));
                             parse_error = None;
                         }
                         Err(e) => {
@@ -4621,6 +5339,108 @@ impl HttpClient {
                     match serde_json::from_str::<Error>(&body_text) {
                         Ok(v) => {
                             typed = Some(ReopenProjectApiError::Status404(v));
+                            parse_error = None;
+                        }
+                        Err(e) => {
+                            typed = None;
+                            parse_error = Some(e.to_string());
+                        }
+                    }
+                }
+                _ => {
+                    typed = None;
+                    parse_error = None;
+                }
+            }
+            Err(
+                ApiOpError::Api(ApiError {
+                    status: status_code,
+                    headers,
+                    body: body_text,
+                    raw_body,
+                    typed,
+                    parse_error,
+                }),
+            )
+        }
+    }
+    /// Remettre une pièce jointe retirée
+    ///
+    /// 404 si elle n’est pas retirée, ou si son délai est passé.
+    ///
+    /// `POST /v1/attachments/{id}/restore`
+    pub async fn restore_attachment(
+        &self,
+        id: impl AsRef<str>,
+    ) -> Result<Attachment, ApiOpError<RestoreAttachmentApiError>> {
+        let request_url = format!(
+            "{}{}", self.base_url, format!("/v1/attachments/{}/restore",
+            __pct_encode_path_segment(id.as_ref()))
+        );
+        let mut req = self.http_client.post(request_url);
+        req = req.header(reqwest::header::CONTENT_LENGTH, "0");
+        if let Some(api_key) = &self.api_key {
+            req = req.bearer_auth(api_key);
+        }
+        for (name, value) in &self.custom_headers {
+            if !name.eq_ignore_ascii_case("accept") {
+                req = req.header(name, value);
+            }
+        }
+        req = req.header(reqwest::header::ACCEPT, "application/json");
+        let response = req.send().await?;
+        let status = response.status();
+        let status_code = status.as_u16();
+        let headers = response.headers().clone();
+        let body_bytes = __read_bounded_response_body(
+                response,
+                self.max_response_body_bytes,
+            )
+            .await?;
+        let raw_body = body_bytes;
+        let body_text = String::from_utf8_lossy(&raw_body).into_owned();
+        if false || status_code == 200u16 {
+            match serde_json::from_str(&body_text) {
+                Ok(body) => Ok(body),
+                Err(e) => {
+                    Err(
+                        ApiOpError::Api(ApiError {
+                            status: status_code,
+                            headers: headers,
+                            body: body_text,
+                            raw_body,
+                            typed: None,
+                            parse_error: Some(
+                                format!("failed to deserialize 2xx response body: {}", e),
+                            ),
+                        }),
+                    )
+                }
+            }
+        } else if status.is_success() {
+            Err(
+                ApiOpError::Api(ApiError {
+                    status: status_code,
+                    headers,
+                    body: body_text,
+                    raw_body,
+                    typed: None,
+                    parse_error: Some(
+                        format!(
+                            "unexpected successful status {}; generated return type selects `{}`",
+                            status_code, "200",
+                        ),
+                    ),
+                }),
+            )
+        } else {
+            let typed: Option<RestoreAttachmentApiError>;
+            let parse_error: Option<String>;
+            match status_code {
+                404u16 => {
+                    match serde_json::from_str::<Error>(&body_text) {
+                        Ok(v) => {
+                            typed = Some(RestoreAttachmentApiError::Status404(v));
                             parse_error = None;
                         }
                         Err(e) => {

@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import { z } from 'zod';
 
 const commaList = z
@@ -32,6 +33,14 @@ const EnvSchema = z
 
     // Projets externes
     PORTFOLIO_API_KEY: z.string().min(32, 'PORTFOLIO_API_KEY doit faire au moins 32 caractères').optional(),
+
+    // Pièces jointes
+    ATTACHMENTS_DIR: z.string().min(1).default('storage/attachments'),
+    ATTACHMENT_MAX_BYTES: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .default(20 * 1024 * 1024),
   })
   .superRefine((env, ctx) => {
     // Le client web est activé dès que l'ID ou le secret est renseigné : il faut alors les trois.
@@ -72,6 +81,13 @@ export interface AuthConfig {
   googleAudiences: string[];
 }
 
+export interface AttachmentsConfig {
+  /** Dossier des fichiers joints, en chemin absolu. */
+  dir: string;
+  /** Poids maximal d'un fichier joint, en octets. */
+  maxBytes: number;
+}
+
 export interface Config {
   env: 'development' | 'production' | 'test';
   port: number;
@@ -83,6 +99,7 @@ export interface Config {
   auth: AuthConfig;
   /** Clés des projets externes (`X-API-Key`) : null = accès désactivé (503). */
   external: { portfolioApiKey: string | null };
+  attachments: AttachmentsConfig;
 }
 
 /** Lit et valide la configuration. Lève une erreur lisible si une variable est invalide. */
@@ -123,5 +140,6 @@ export const loadConfig = (env: NodeJS.ProcessEnv = process.env): Config => {
       ],
     },
     external: { portfolioApiKey: e.PORTFOLIO_API_KEY ?? null },
+    attachments: { dir: resolve(e.ATTACHMENTS_DIR), maxBytes: e.ATTACHMENT_MAX_BYTES },
   };
 };

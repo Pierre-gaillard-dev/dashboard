@@ -17,7 +17,7 @@ apps/api/
 │   │   │   ├── projects/         # project, tx_project, stack, project_stack
 │   │   │   ├── tickets/          # status, label, ticket, ticket_label
 │   │   │   └── diagrams/         # diagram (tables seulement pour l'instant)
-│   │   └── files/                # (plus tard) pièces jointes sur disque local
+│   │   └── files/                # Fichiers sur le disque : pièces jointes (attachments.files.ts)
 │   ├── features/                 # Implémentation des routes du contrat (packages/shared)
 │   │   ├── auth/                 # /v1/auth/* + middleware requireAuth
 │   │   ├── core/                 # /health, /v1/languages
@@ -61,10 +61,10 @@ Un fichier absent quand le domaine n'en a pas besoin (`diagrams/` n'a que ses ta
 | `auth.cookies.ts`         | Propre à `auth` : pose, lecture et effacement des cookies                 |
 | `<domaine>.middleware.ts` | Middleware propre au domaine (`requireAuth`, `requirePortfolioKey`)       |
 
-| Couche      | Rôle                                                                                                                                                                                                          | Peut importer                      |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
-| `data/`     | **Seule** couche qui lit ou écrit des données. Elle ne connaît ni HTTP ni Hono. `data/database/` : client, schéma Drizzle, requêtes par domaine. `data/files/` (plus tard) : fichiers dans `ATTACHMENTS_DIR`. | `drizzle`, `node:fs`, `lib/`       |
-| `features/` | Implémente les routes de `packages/shared` : lit la requête validée, applique les règles métier, appelle `data/`, renvoie la réponse du contrat.                                                              | `data/`, `lib/`, `packages/shared` |
+| Couche      | Rôle                                                                                                                                                                                              | Peut importer                      |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| `data/`     | **Seule** couche qui lit ou écrit des données. Elle ne connaît ni HTTP ni Hono. `data/database/` : client, schéma Drizzle, requêtes par domaine. `data/files/` : fichiers dans `ATTACHMENTS_DIR`. | `drizzle`, `node:fs`, `lib/`       |
+| `features/` | Implémente les routes de `packages/shared` : lit la requête validée, applique les règles métier, appelle `data/`, renvoie la réponse du contrat.                                                  | `data/`, `lib/`, `packages/shared` |
 
 Règles, **vérifiées par ESLint** (`no-restricted-imports` sur `src/features/**`) :
 

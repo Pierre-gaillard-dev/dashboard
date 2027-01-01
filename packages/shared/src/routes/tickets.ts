@@ -1,6 +1,9 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import { API_PREFIX, IdParamsSchema, ProjectIdParamsSchema } from '../schemas/common.ts';
 import {
+  ATTACHMENT_RETENTION_HOURS,
+  AttachmentSchema,
+  AttachmentUploadSchema,
   LabelCreateSchema,
   LabelSchema,
   LabelUpdateSchema,
@@ -192,4 +195,83 @@ export const moveTicketRoute = createRoute({
     404: errors[404],
     422: errors[422],
   },
+});
+
+/* ───────────── Pièces jointes ───────────── */
+
+export const listAttachmentsRoute = createRoute({
+  operationId: 'listAttachments',
+  method: 'get',
+  path: `${API_PREFIX}/tickets/{id}/attachments`,
+  tags: ['tickets'],
+  summary: 'Lister les pièces jointes d’un ticket, de la plus ancienne à la plus récente',
+  description: 'Sans les pièces jointes retirées.',
+  request: { params: IdParamsSchema },
+  responses: { 200: jsonContent(z.array(AttachmentSchema), 'Pièces jointes'), 404: errors[404] },
+});
+
+export const createAttachmentRoute = createRoute({
+  operationId: 'createAttachment',
+  method: 'post',
+  path: `${API_PREFIX}/tickets/{id}/attachments`,
+  tags: ['tickets'],
+  summary: 'Joindre un fichier à un ticket',
+  description:
+    'Un fichier par requête, de tout type. Trop lourd (`ATTACHMENT_MAX_BYTES`, 20 Mo par défaut) : ' +
+    '413 `ATTACHMENT_TOO_LARGE`. Vide : 422 `EMPTY_ATTACHMENT`. Autre corps que `multipart/form-data` : 415.',
+  request: {
+    params: IdParamsSchema,
+    body: { content: { 'multipart/form-data': { schema: AttachmentUploadSchema } }, required: true },
+  },
+  responses: {
+    201: jsonContent(AttachmentSchema, 'Pièce jointe créée'),
+    400: errors[400],
+    404: errors[404],
+    413: errors[413],
+    415: errors[415],
+    422: errors[422],
+  },
+});
+
+export const getAttachmentContentRoute = createRoute({
+  operationId: 'getAttachmentContent',
+  method: 'get',
+  path: `${API_PREFIX}/attachments/{id}/content`,
+  tags: ['tickets'],
+  summary: 'Lire le fichier d’une pièce jointe',
+  description:
+    'Le corps est le fichier, avec son type dans `Content-Type` et son nom dans `Content-Disposition`. ' +
+    'Il est toujours servi comme un téléchargement (`attachment`, `nosniff`).',
+  request: { params: IdParamsSchema },
+  responses: {
+    200: {
+      content: { 'application/octet-stream': { schema: z.string().openapi({ format: 'binary' }) } },
+      description: 'Le fichier',
+    },
+    404: errors[404],
+  },
+});
+
+export const deleteAttachmentRoute = createRoute({
+  operationId: 'deleteAttachment',
+  method: 'delete',
+  path: `${API_PREFIX}/attachments/{id}`,
+  tags: ['tickets'],
+  summary: 'Retirer une pièce jointe',
+  description:
+    `Elle disparaît du ticket mais reste récupérable ${String(ATTACHMENT_RETENTION_HOURS)} heures ` +
+    '(`/restore`). Passé ce délai, l’API efface son fichier.',
+  request: { params: IdParamsSchema },
+  responses: { 204: noContent, 404: errors[404] },
+});
+
+export const restoreAttachmentRoute = createRoute({
+  operationId: 'restoreAttachment',
+  method: 'post',
+  path: `${API_PREFIX}/attachments/{id}/restore`,
+  tags: ['tickets'],
+  summary: 'Remettre une pièce jointe retirée',
+  description: '404 si elle n’est pas retirée, ou si son délai est passé.',
+  request: { params: IdParamsSchema },
+  responses: { 200: jsonContent(AttachmentSchema, 'Pièce jointe remise'), 404: errors[404] },
 });

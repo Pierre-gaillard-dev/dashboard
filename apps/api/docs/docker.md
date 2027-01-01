@@ -11,6 +11,6 @@
 - `HEALTHCHECK` sur `GET /health`.
 - `.dockerignore` à la racine exclut `node_modules`, `dist`, `.env*` (sauf `.env.example`), `.git`, `docs` et les apps natives.
 
-## À venir
+## Pièces jointes
 
-Volume monté sur `ATTACHMENTS_DIR` quand les pièces jointes seront implémentées.
+Les fichiers joints aux tickets sont écrits dans `/data/attachments` (`ATTACHMENTS_DIR`, fixé dans l'image). Le dossier appartient à l'utilisateur `node`. `compose.yml` y monte le volume `attachments-data` : sans volume, les fichiers disparaissent avec le conteneur.
