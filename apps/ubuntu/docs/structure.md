@@ -51,9 +51,9 @@ apps/ubuntu/
 │   ├── pages/                    # Un dossier par écran : onboarding (bienvenue et connexion), home (accueil),
 │   │                             #   projects (liste), project (onglets Infos, Tickets, Diagrammes).
 │   │                             #   attempt.rs dit une action refusée dans le toast de la page
-│   ├── models/                   # Objets de données affichés : Project, Ticket
-│   ├── services/                 # Session, stockage du jeton, état du lien avec le serveur, projets, tickets et
-│   │                             #   appareils connectés lus dans l'API
+│   ├── models/                   # Objets de données affichés : Project, Ticket, Attachment
+│   ├── services/                 # Session, stockage du jeton, état du lien avec le serveur, projets, tickets,
+│   │                             #   pièces jointes et appareils connectés lus dans l'API
 │   └── api/                      # Client HTTP généré depuis le contrat OpenAPI : ne pas modifier
 └── docs/
 ```
@@ -197,6 +197,9 @@ Une réponse à plusieurs formes dans le contrat (`anyOf`) est décodée par un 
 | `runtime.rs`     | Le runtime tokio, dans ses propres fils                                                     | Non         |
 | `projects.rs`    | `Projects` : la liste des projets, le résumé des tickets de chacun, la fiche d'un projet    | Oui         |
 | `board.rs`       | `Board` : les tickets du projet ouvert et leurs actions. Le rangement est une fonction pure | Oui         |
+| `attachments.rs` | `Attachments` : les fichiers joints aux tickets, les envois en cours, le contenu déjà lu    | Oui         |
+
+**Un fichier joint part hors du client généré.** `auth.rs` écrit lui-même la requête `multipart` de `createAttachment` : le client généré envoie le fichier d'un bloc, sans dire où en est l'envoi. La requête et ses réponses restent celles du contrat. Les appels de fichiers, envoi comme lecture, n'ont pas de durée maximale : ils s'arrêtent après 30 secondes de silence. Une lecture accepte une réponse de 21 Mo au plus, au lieu des 8 Mo du client généré.
 
 L'application crée une seule `Session` (`Application::session()`) et reprend celle du lancement précédent au démarrage.
 

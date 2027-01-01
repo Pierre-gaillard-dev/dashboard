@@ -36,3 +36,4 @@ oas3-gen et openapi-to-rust ont été essayés sur le vrai contrat. Le contrat a
 - Les longueurs et motifs du contrat ne sont pas vérifiés avant l'envoi : l'API reste seule juge.
 - `src/api/` est exclu du formatage (`rustfmt::skip`) et de clippy, pour que le code reste identique à ce que l'outil produit.
 - Le client contient toutes les routes, y compris celles que l'app n'appelle pas (portfolio, connexion web).
+- Le client envoie un fichier d'un bloc, sans dire où en est l'envoi. L'envoi d'une pièce jointe est donc écrit à la main dans `services/auth.rs`, à partir des types générés ([structure.md](../structure.md)). C'est le seul appel hors du client.
