@@ -1,0 +1,113 @@
+# Construit le paquet .deb de l'app Ubuntu et publie son dépôt apt sur la
+# branche `apt`, que Dokploy sert sur apt.pierre-gaillard.dev.
+# Détail et mise en place : apps/ubuntu/docs/distribution.md
+name: Paquet Ubuntu
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/ubuntu/**'
+      - '!apps/ubuntu/docs/**'
+      - '!apps/ubuntu/README.md'
+      - '.github/workflows/ubuntu-package.yml'
+  workflow_dispatch:
+
+# Deux publications ne se croisent pas : la dernière lancée attend la précédente.
+concurrency:
+  group: ubuntu-package
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    name: Paquet et dépôt apt
+    runs-on: ubuntu-latest
+    # Le paquet vaut pour la version d'Ubuntu qui le construit : celle du poste.
+    container: ubuntu:26.04
+    defaults:
+      run:
+        shell: bash
+    env:
+      DEBIAN_FRONTEND: noninteractive
+      # Réglages lus à la compilation (apps/ubuntu/.env.example).
+      OVERKILL_API_URL: ${{ vars.OVERKILL_API_URL }}
+      OVERKILL_GOOGLE_CLIENT_ID: ${{ secrets.OVERKILL_GOOGLE_CLIENT_ID }}
+      OVERKILL_GOOGLE_CLIENT_SECRET: ${{ secrets.OVERKILL_GOOGLE_CLIENT_SECRET }}
+    steps:
+      - name: Outils de build
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            build-essential cmake pkg-config curl ca-certificates git gnupg dpkg-dev \
+            libgtk-4-dev libadwaita-1-dev blueprint-compiler
+
+      - uses: actions/checkout@v7
+
+      - name: Réglages de l'app
+        env:
+          APT_GPG_PRIVATE_KEY: ${{ secrets.APT_GPG_PRIVATE_KEY }}
+        run: |
+          # Sans eux, le paquet ne saurait ni joindre l'API ni se connecter.
+          for name in OVERKILL_API_URL OVERKILL_GOOGLE_CLIENT_ID APT_GPG_PRIVATE_KEY; do
+            [ -n "${!name}" ] || { echo "::error::$name n'est pas renseigné dans GitHub"; exit 1; }
+          done
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: Rust
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs |
+            sh -s -- -y --profile minimal --default-toolchain stable
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            apps/ubuntu/target
+          key: overkill-release-${{ hashFiles('apps/ubuntu/Cargo.lock') }}
+          restore-keys: overkill-release-
+
+      - name: Binaire
+        working-directory: apps/ubuntu
+        run: cargo build --release --locked
+
+      - name: Paquet
+        working-directory: apps/ubuntu
+        run: |
+          # Un cache peut ramener d'anciens paquets : seul le nouveau est publié.
+          rm -rf target/deb
+          packaging/build-deb.sh
+
+      - name: Dépôt apt signé
+        working-directory: apps/ubuntu
+        env:
+          APT_GPG_PRIVATE_KEY: ${{ secrets.APT_GPG_PRIVATE_KEY }}
+          APT_GPG_PASSPHRASE: ${{ secrets.APT_GPG_PASSPHRASE }}
+          APT_URL: ${{ vars.APT_URL }}
+        run: |
+          # La clé ne vit que le temps de ce job, dans un trousseau à part.
+          export GNUPGHOME="$RUNNER_TEMP/gnupg"
+          mkdir -m 700 "$GNUPGHOME"
+          gpg --batch --import <<<"$APT_GPG_PRIVATE_KEY"
+          [ -n "$APT_URL" ] || unset APT_URL
+          packaging/build-repo.sh target/deb "$RUNNER_TEMP/apt"
+          rm -rf "$GNUPGHOME"
+
+      - name: Publication sur la branche apt
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # Un seul commit, remplacé à chaque fois : la branche ne garde pas
+          # les anciens paquets et ne grossit pas.
+          cd "$RUNNER_TEMP/apt"
+          git init -q -b apt
+          git add -A
+          git -c user.name='github-actions[bot]' \
+            -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -q -m "Dépôt apt : $(basename pool/main/o/overkill/*.deb)"
+          git push --force \
+            "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" apt
