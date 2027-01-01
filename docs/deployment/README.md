@@ -6,10 +6,11 @@ Docker Compose (`compose.yml`), déployé avec **Dokploy** à chaque push sur `m
 
 ## Services de `compose.yml`
 
-| Service    | Rôle                   | Persistance               | Détail                                                   |
-| ---------- | ---------------------- | ------------------------- | -------------------------------------------------------- |
-| `api`      | API centrale           | Volume des pièces jointes | [apps/api/docs/docker.md](../../apps/api/docs/docker.md) |
-| `postgres` | PostgreSQL 18 (alpine) | Volume de données         | —                                                        |
+| Service    | Rôle                      | Persistance               | Détail                                                                     |
+| ---------- | ------------------------- | ------------------------- | -------------------------------------------------------------------------- |
+| `api`      | API centrale              | Volume des pièces jointes | [apps/api/docs/docker.md](../../apps/api/docs/docker.md)                   |
+| `postgres` | PostgreSQL 18 (alpine)    | Volume de données         | —                                                                          |
+| `apt`      | Dépôt apt de l'app Ubuntu | Aucune                    | [apps/ubuntu/docs/distribution.md](../../apps/ubuntu/docs/distribution.md) |
 
 - PostgreSQL n'est **pas exposé** à l'extérieur : seule l'API y accède, par le réseau interne du compose.
 - L'API ne publie **aucun port sur l'hôte** : elle n'est joignable que par son domaine, en HTTPS. Le proxy de Dokploy (Traefik) la joint par le réseau Docker. Le domaine se déclare dans Dokploy, sur le service `api` et le port `PORT` (3000 par défaut).
@@ -19,7 +20,12 @@ Docker Compose (`compose.yml`), déployé avec **Dokploy** à chaque push sur `m
 
 ## App Ubuntu
 
-L'app Ubuntu n'est pas dans `compose.yml`. Son dépôt apt est une **seconde application Dokploy**, statique, qui sert la branche `apt` du dépôt GitHub sur `apt.pierre-gaillard.dev`. GitHub Actions construit et signe ce dépôt : le serveur ne compile rien et ne détient aucune clé. Elle n'a ni variable ni donnée à sauvegarder.
+L'app Ubuntu s'installe avec `apt`, depuis le service `apt` du compose : un nginx qui sert le dépôt sur `apt.pierre-gaillard.dev`.
+
+- Son image n'est pas construite par Dokploy. GitHub Actions compile l'app, signe le dépôt et publie l'image sur le registre de GitHub : le serveur ne compile rien et ne détient aucune clé de signature.
+- Le compose tire cette image à chaque déploiement (`pull_policy: always`). Si elle n'existe pas encore, ou si le registre ne répond pas, le déploiement échoue.
+- À la fin de son workflow, la CI demande un déploiement à Dokploy, par son API.
+- Le domaine se déclare dans Dokploy, sur le service `apt` et le port 80.
 
 Détail et mise en place : [apps/ubuntu/docs/distribution.md](../../apps/ubuntu/docs/distribution.md).
 

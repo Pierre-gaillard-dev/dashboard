@@ -1,16 +1,18 @@
 # Distribution
 
-> Le paquet et son dépôt se construisent, en local comme en CI. Rien n'est encore publié : la [mise en place](#mise-en-place) reste à faire une fois.
+> Le workflow construit et signe le dépôt sur GitHub. Le servir depuis le compose reste à mettre en place : [étapes 3 à 5](#mise-en-place).
 
-L'app s'installe et se met à jour avec `apt`, depuis un dépôt servi sur `https://apt.pierre-gaillard.dev` ([décision 0009](decisions/0009-distribution-par-depot-apt.md)).
+L'app s'installe et se met à jour avec `apt`, depuis un dépôt servi sur `https://apt.pierre-gaillard.dev` (décisions [0009](decisions/0009-distribution-par-depot-apt.md) et [0010](decisions/0010-depot-apt-en-image-dans-le-compose.md)).
 
 ## Parcours d'une version
 
 1. Un push sur `main` qui touche `apps/ubuntu/` (hors documentation) lance le workflow `.github/workflows/ubuntu-package.yml`. Il se lance aussi à la main, depuis l'onglet Actions de GitHub.
 2. Le workflow compile l'app dans un conteneur `ubuntu:26.04`, construit le paquet, puis le dépôt apt signé.
-3. Il pousse le dépôt sur la branche `apt`, en un seul commit qui remplace le précédent.
-4. Dokploy sert cette branche telle quelle, en fichiers statiques.
+3. Il met le dépôt dans une image Docker, un nginx qui sert ces fichiers (`packaging/Dockerfile`), et la publie sur le registre de GitHub : `ghcr.io/pierre-gaillard-dev/dashboard-apt:latest`.
+4. Il demande un déploiement à Dokploy. Le service `apt` de `compose.yml` tire la nouvelle image et la sert.
 5. Le poste voit la nouvelle version au prochain `apt update`.
+
+Dokploy déploie aussi le compose dès le push, avant la fin du workflow : ce premier déploiement garde l'ancienne image, d'où la demande de l'étape 4.
 
 ## Le paquet
 
@@ -39,7 +41,7 @@ L'app s'installe et se met à jour avec `apt`, depuis un dépôt servi sur `http
 ```
 
 - La signature porte sur l'index, qui contient l'empreinte du paquet. Un index ou un paquet modifié est refusé par apt, comme un dépôt signé par une autre clé.
-- La clé privée n'est que dans les secrets de GitHub. Le serveur ne sert que des fichiers déjà signés.
+- La clé privée n'est que dans les secrets de GitHub. L'image, et donc le serveur, ne contient que des fichiers déjà signés.
 - Le dépôt ne contient que le dernier paquet : apt ne permet pas de revenir à une version précédente.
 
 ## Mise en place
@@ -62,28 +64,32 @@ La seconde commande affiche la clé privée, à copier dans le secret `APT_GPG_P
 
 Dans les réglages du dépôt, « Secrets and variables », « Actions ».
 
-| Nom                             | Type     | Valeur                                                                |
-| ------------------------------- | -------- | --------------------------------------------------------------------- |
-| `APT_GPG_PRIVATE_KEY`           | Secret   | La clé privée exportée                                                |
-| `APT_GPG_PASSPHRASE`            | Secret   | Sa phrase secrète, si elle en a une                                   |
-| `OVERKILL_GOOGLE_CLIENT_ID`     | Secret   | Le client OAuth « Application de bureau », comme dans `.env`          |
-| `OVERKILL_GOOGLE_CLIENT_SECRET` | Secret   | Son secret, comme dans `.env`                                         |
-| `OVERKILL_API_URL`              | Variable | L'adresse de l'API de production                                      |
-| `APT_URL`                       | Variable | L'adresse du dépôt, si ce n'est pas `https://apt.pierre-gaillard.dev` |
+| Nom                             | Type     | Valeur                                                                 |
+| ------------------------------- | -------- | ---------------------------------------------------------------------- |
+| `APT_GPG_PRIVATE_KEY`           | Secret   | La clé privée exportée                                                 |
+| `APT_GPG_PASSPHRASE`            | Secret   | Sa phrase secrète, si elle en a une                                    |
+| `OVERKILL_GOOGLE_CLIENT_ID`     | Secret   | Le client OAuth « Application de bureau », comme dans `.env`           |
+| `OVERKILL_GOOGLE_CLIENT_SECRET` | Secret   | Son secret, comme dans `.env`                                          |
+| `OVERKILL_API_URL`              | Variable | L'adresse de l'API de production                                       |
+| `APT_URL`                       | Variable | L'adresse du dépôt, si ce n'est pas `https://apt.pierre-gaillard.dev`  |
+| `DOKPLOY_URL`                   | Variable | L'adresse de Dokploy, sans chemin                                      |
+| `DOKPLOY_COMPOSE_ID`            | Variable | L'identifiant du compose dans Dokploy : la fin de l'adresse de sa page |
+| `DOKPLOY_API_KEY`               | Secret   | Une clé de l'API de Dokploy, créée dans son profil (« API keys »)      |
 
-Le workflow s'arrête avec un message s'il manque la clé, l'adresse de l'API ou le client Google.
+Le workflow s'arrête avec un message s'il manque la clé, l'adresse de l'API ou le client Google. S'il manque un réglage de Dokploy, il publie l'image et prévient que le déploiement reste à lancer.
 
-### 3. Première publication
+### 3. Première image
 
-Lancer le workflow « Paquet Ubuntu » à la main, depuis l'onglet Actions : il crée la branche `apt`.
+Le service `apt` du compose a besoin de son image : tant qu'elle n'existe pas, un déploiement du compose échoue.
 
-### 4. Application Dokploy
+- Lancer le workflow « Paquet Ubuntu », par un push ou à la main depuis l'onglet Actions.
+- Dans GitHub, l'image apparaît dans les « Packages » du dépôt. Elle doit être publique, comme le dépôt, pour que le serveur la tire sans identifiants.
+
+### 4. Dokploy
 
 - Un enregistrement DNS `apt.pierre-gaillard.dev` vers le serveur.
-- Une nouvelle application, à côté du compose de l'API : fournisseur GitHub, ce dépôt, branche `apt`, type de build « Static ».
-- Son domaine : `apt.pierre-gaillard.dev`, en HTTPS, port 80.
-
-Dokploy redéploie l'application à chaque push sur sa branche.
+- Sur le compose, un second domaine : service `apt`, hôte `apt.pierre-gaillard.dev`, port 80, en HTTPS.
+- Un déploiement, pour que le domaine soit pris en compte.
 
 ### 5. Sur le poste
 
@@ -129,9 +135,9 @@ Le paquet est écrit dans `target/deb/`. `dpkg-deb -I` montre ses dépendances, 
 
 ## Ce qui n'est pas vérifié
 
-- Le workflow n'a jamais tourné sur GitHub. Le paquet et le dépôt ont été construits en local, et le dépôt lu par `apt` avec une clé d'essai.
+- Le workflow a tourné sur GitHub dans sa première forme, qui publiait sur une branche. Le job qui publie l'image et demande le déploiement n'a pas encore tourné, et l'image n'a pas été construite en local.
+- La visibilité de l'image à sa première publication, et la demande de déploiement à Dokploy.
 - L'installation du paquet et le lancement de l'app installée.
-- Le redéploiement de Dokploy après un push fait par le workflow. S'il ne part pas, le bouton « Deploy » de l'application le lance.
 - Le fichier des mises à jour sans intervention.
 
 ## À définir
@@ -139,4 +145,5 @@ Le paquet est écrit dans `target/deb/`. `dpkg-deb -I` montre ses dépendances, 
 - **Icône du lanceur** : c'est la marque de l'app (`data/icons/overkill-mark.svg`), faute d'une icône dessinée pour le lanceur.
 - **Fiche AppStream** : sans elle, l'app n'apparaît pas dans la logithèque d'Ubuntu.
 - **Tests en CI** : le workflow ne lance pas les tests, qui demandent un affichage.
-- **Déploiement de l'API** : un push qui ne touche que l'app Ubuntu redéploie aussi l'API. Les « Watch Paths » de Dokploy peuvent l'éviter.
+- **Deux déploiements par push** : un push qui touche l'app Ubuntu déploie le compose au push, puis à la fin du workflow. Les « Watch Paths » de Dokploy peuvent écarter `apps/ubuntu/` du premier.
+- **Branche `apt`** : elle vient de la première forme du workflow et ne sert plus. À supprimer sur GitHub.

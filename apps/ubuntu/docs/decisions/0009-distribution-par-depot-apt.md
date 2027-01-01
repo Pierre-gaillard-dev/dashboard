@@ -1,6 +1,6 @@
 # 0009 — Distribution par un dépôt apt, construit en CI
 
-- Statut : Accepté
+- Statut : Accepté. La publication (branche `apt`, application statique) est remplacée par la [décision 0010](0010-depot-apt-en-image-dans-le-compose.md)
 
 ## Contexte
 
