@@ -871,6 +871,28 @@ impl Board {
         finished
     }
 
+    /// Remet un ticket terminé en cours. L'action peut être défaite par
+    /// [`Self::undo`] : l'API date alors sa fin du jour de l'annulation.
+    pub async fn reopen(&self, id: &str) -> bool {
+        let (Some(ticket), Some(doing)) = (self.raw(id), self.status_of(Category::InProgress))
+        else {
+            return false;
+        };
+        let undo = Undo::Move {
+            id: id.to_owned(),
+            status_id: ticket.status_id,
+            position: ticket.position,
+            parent: None,
+        };
+        let request = api::TicketMove {
+            status_id: Some(doing),
+            ..Default::default()
+        };
+        let reopened = self.send_move(id, request).await;
+        self.imp().undo.replace(reopened.then_some(undo));
+        reopened
+    }
+
     /// Les features du projet ouvert, par ordre alphabétique : ce qu'un
     /// ticket peut recevoir.
     pub fn features(&self) -> Vec<Feature> {
@@ -1582,6 +1604,28 @@ pub mod tests {
                 .await;
         }
         api
+    }
+
+    #[test]
+    fn a_finished_ticket_is_put_back_in_progress_and_can_be_undone() {
+        // « Schéma de la base », terminé, repart en cours, puis l'annulation
+        // le remet dans son statut, à sa place.
+        let api = runtime::block_on(expect_moves(vec![
+            (6, json!({ "statusId": DOING })),
+            (6, json!({ "statusId": DONE, "position": 0 })),
+        ]));
+        on_main_loop(|| async {
+            let session = session(api.uri(), MemoryStore::holding("renouv-1"), None);
+            session.restore().await;
+            let board = Board::new(&session);
+            board.open(PROJECT).await;
+            assert!(board.reopen(&id(6)).await);
+            assert!(board.can_undo());
+            assert!(board.undo().await);
+            assert!(!board.can_undo());
+            // Un ticket inconnu ne part pas vers l'API.
+            assert!(!board.reopen(&id(42)).await);
+        });
     }
 
     #[test]
