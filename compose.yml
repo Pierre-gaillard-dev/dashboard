@@ -1,4 +1,4 @@
-# Production (Dokploy) : API + PostgreSQL.
+# Production (Dokploy) : API, PostgreSQL et dépôt apt de l'app Ubuntu.
 # Usage : docker compose --env-file .env.prod up -d --build
 name: dashboard
 
@@ -52,6 +52,17 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  # Dépôt apt de l'app Ubuntu : des fichiers statiques, construits et signés par
+  # GitHub Actions, qui publie l'image (apps/ubuntu/docs/distribution.md).
+  # Son domaine se déclare dans Dokploy, sur ce service et le port 80.
+  apt:
+    image: ghcr.io/pierre-gaillard-dev/dashboard-apt:latest
+    # L'étiquette ne change pas : sans cela, un déploiement garderait l'ancienne image.
+    pull_policy: always
+    restart: unless-stopped
+    expose:
+      - '80'
 
 volumes:
   postgres-data:
