@@ -297,10 +297,17 @@ impl Window {
         let sub = found.parent.is_some();
         match found.place {
             Place::Doing | Place::Todo => page.want_ticket(ticket),
+            // Le panneau de la frise n'ouvre qu'un ticket terminé : pour un
+            // sous-ticket encore ouvert, celui qui le porte.
             Place::Done => page.show_finished(
                 &found.card.name,
                 found.card.ended,
                 sub.then_some(found.card.id.as_str()),
+                if found.ticket.is_done() {
+                    ticket
+                } else {
+                    found.card.id.as_str()
+                },
             ),
             Place::Archived => page.show_archived(&found.card.name),
         }

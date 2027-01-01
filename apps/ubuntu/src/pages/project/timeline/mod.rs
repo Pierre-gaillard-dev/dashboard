@@ -3,6 +3,7 @@
 
 mod contours;
 mod imp;
+mod panel;
 mod plan;
 mod row;
 
@@ -28,9 +29,15 @@ impl Timeline {
     }
 
     /// Montre la période où `day` se trouve. `unfolded` : la carte à déplier
-    /// sur ses sous-tickets terminés.
-    pub fn show_day(&self, day: chrono::NaiveDate, unfolded: Option<&str>) {
-        self.imp().show_day(day, unfolded);
+    /// sur ses sous-tickets terminés. `opened` : le ticket à ouvrir dans le
+    /// panneau.
+    pub fn show_day(&self, day: chrono::NaiveDate, unfolded: Option<&str>, opened: Option<&str>) {
+        self.imp().show_day(day, unfolded, opened);
+    }
+
+    /// Ce qui suit l'ouverture d'un ticket dans le panneau.
+    pub fn connect_opened(&self, run: impl Fn(&str) + 'static) {
+        self.imp().opened_run.replace(Some(Box::new(run)));
     }
 
     /// Un autre projet : la période en cours, tout replié.

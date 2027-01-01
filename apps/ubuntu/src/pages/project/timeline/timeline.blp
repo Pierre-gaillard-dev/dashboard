@@ -21,111 +21,123 @@ template $OverkillTimeline: Box {
 
     StackPage {
       name: "frise";
+      // Le toast d'une action se pose par-dessus.
+      child: Overlay stage {
+        child: Box {
+          spacing: 20;
 
-      child: Box {
-        orientation: vertical;
-        spacing: 4;
-        // La période : quatre semaines plus tôt, plus tard, ou retour au départ.
-        Box {
-          styles [
-            "period",
-          ]
-
-          Button {
-            icon-name: "ph-caret-right-symbolic";
-            tooltip-text: "Quatre semaines plus tôt";
-            action-name: "timeline.earlier";
-
-            styles [
-              "btn-quiet",
-              "earlier",
-            ]
-          }
-
-          Button {
-            label: "Aujourd'hui";
-            valign: center;
-            tooltip-text: "Revenir à la période en cours";
-            action-name: "timeline.today";
-
-            styles [
-              "now",
-            ]
-          }
-
-          Button {
-            icon-name: "ph-caret-right-symbolic";
-            tooltip-text: "Quatre semaines plus tard";
-            action-name: "timeline.later";
-
-            styles [
-              "btn-quiet",
-            ]
-          }
-        }
-
-        // Les traits des lundis et du jour passent derrière les lignes.
-        Overlay frame {
-          vexpand: true;
-
-          child: $OverkillRail lines {
-            accessible-role: presentation;
-
-            styles [
-              "lines",
-            ]
-          };
-
-          [overlay]
-          Box content {
+          Box {
             orientation: vertical;
-            // Les mois et les dates restent en place quand les lignes défilent.
-            $OverkillRail months {
-              accessible-role: presentation;
-
+            spacing: 4;
+            hexpand: true;
+            // La période : quatre semaines plus tôt, plus tard, ou retour au départ.
+            Box {
               styles [
-                "months",
+                "period",
               ]
+
+              Button {
+                icon-name: "ph-caret-right-symbolic";
+                tooltip-text: "Quatre semaines plus tôt";
+                action-name: "timeline.earlier";
+
+                styles [
+                  "btn-quiet",
+                  "earlier",
+                ]
+              }
+
+              Button {
+                label: "Aujourd'hui";
+                valign: center;
+                tooltip-text: "Revenir à la période en cours";
+                action-name: "timeline.today";
+
+                styles [
+                  "now",
+                ]
+              }
+
+              Button {
+                icon-name: "ph-caret-right-symbolic";
+                tooltip-text: "Quatre semaines plus tard";
+                action-name: "timeline.later";
+
+                styles [
+                  "btn-quiet",
+                ]
+              }
             }
 
-            $OverkillRail weeks {
-              accessible-role: presentation;
-
-              styles [
-                "weeks",
-              ]
-            }
-
-            ScrolledWindow {
+            // Les traits des lundis et du jour passent derrière les lignes.
+            Overlay frame {
               vexpand: true;
-              hscrollbar-policy: never;
 
-              child: Box {
-                orientation: vertical;
-                valign: start;
+              child: $OverkillRail lines {
+                accessible-role: presentation;
 
-                Label empty {
-                  label: "Aucun ticket terminé sur cette période.";
-                  xalign: 0;
-                  visible: false;
-
-                  styles [
-                    "empty",
-                    "muted",
-                  ]
-                }
-
-                Box rows {
-                  orientation: vertical;
-
-                  styles [
-                    "rows",
-                  ]
-                }
+                styles [
+                  "lines",
+                ]
               };
+
+              [overlay]
+              Box content {
+                orientation: vertical;
+                // Les mois et les dates restent en place quand les lignes défilent.
+                $OverkillRail months {
+                  accessible-role: presentation;
+
+                  styles [
+                    "months",
+                  ]
+                }
+
+                $OverkillRail weeks {
+                  accessible-role: presentation;
+
+                  styles [
+                    "weeks",
+                  ]
+                }
+
+                ScrolledWindow {
+                  vexpand: true;
+                  hscrollbar-policy: never;
+
+                  child: Box {
+                    orientation: vertical;
+                    valign: start;
+
+                    Label empty {
+                      label: "Aucun ticket terminé sur cette période.";
+                      xalign: 0;
+                      visible: false;
+
+                      styles [
+                        "empty",
+                        "muted",
+                      ]
+                    }
+
+                    Box rows {
+                      orientation: vertical;
+
+                      styles [
+                        "rows",
+                      ]
+                    }
+                  };
+                }
+              }
             }
           }
-        }
+
+          // Le ticket ouvert : la frise se resserre à sa gauche.
+          $OverkillTimelinePanel panel {
+            visible: false;
+          }
+        };
       };
     }
   }

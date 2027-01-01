@@ -470,20 +470,21 @@ impl ProjectPage {
     }
 
     /// Montre un ticket terminé sur la frise, à la période de son dernier
-    /// jour. Sans date de fin, la frise ne le montre pas : la fenêtre
-    /// « Terminés et archivés » s'ouvre sur son titre.
+    /// jour, ouvert dans le panneau. Sans date de fin, la frise ne le montre
+    /// pas : la fenêtre « Terminés et archivés » s'ouvre sur son titre.
     pub(super) fn show_finished(
         &self,
         title: &str,
         ended: Option<chrono::NaiveDate>,
         unfolded: Option<&str>,
+        opened: &str,
     ) {
         let obj = self.obj();
         obj.set_tab("tickets");
         match ended {
             Some(ended) => {
                 obj.set_view("timeline");
-                self.timeline.show_day(ended, unfolded);
+                self.timeline.show_day(ended, unfolded, Some(opened));
             }
             None => self.show_in_history("done", title),
         }
@@ -504,9 +505,10 @@ impl ProjectPage {
         self.tickets.create(title);
     }
 
+    /// Un ticket ouvert dans le détail ou dans le panneau de la frise.
     pub(super) fn connect_ticket_opened(&self, run: TicketOpened) {
         let page = self.obj().downgrade();
-        self.tickets.connect_opened(move |ticket| {
+        let opened = std::rc::Rc::new(move |ticket: &str| {
             let project = page
                 .upgrade()
                 .and_then(|page| page.imp().project.borrow().as_ref().map(Project::id));
@@ -514,6 +516,11 @@ impl ProjectPage {
                 run(&project, ticket);
             }
         });
+        self.tickets.connect_opened({
+            let opened = opened.clone();
+            move |ticket| opened(ticket)
+        });
+        self.timeline.connect_opened(move |ticket| opened(ticket));
     }
 
     fn show_history(&self) {
@@ -743,7 +750,12 @@ mod tests {
             let imp = page.imp();
             page.set_tab("infos");
             let ended = chrono::NaiveDate::from_ymd_opt(2026, 3, 4);
-            page.show_finished("Schéma de la base", ended, None);
+            page.show_finished(
+                "Schéma de la base",
+                ended,
+                None,
+                &crate::services::board::tests::id(6),
+            );
             assert_eq!(page.tab(), "tickets");
             assert_eq!(page.view(), "timeline");
             assert_eq!(

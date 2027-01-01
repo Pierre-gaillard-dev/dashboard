@@ -23,6 +23,7 @@
     <file alias="ui/finish_project_dialog.ui">ui/pages/project/finish/finish_project_dialog.ui</file>
     <file alias="ui/infos_tab.ui">ui/pages/project/infos/infos_tab.ui</file>
     <file alias="ui/timeline.ui">ui/pages/project/timeline/timeline.ui</file>
+    <file alias="ui/timeline_panel.ui">ui/pages/project/timeline/timeline_panel.ui</file>
     <file>fonts/Inter-Variable.ttf</file>
     <file>fonts/Montserrat-Variable.ttf</file>
     <file>icons/overkill-mark.svg</file>

@@ -128,8 +128,10 @@ timeline-row.deep .point {
   background-color: var(--accent-selected);
 }
 
-/* Le titre et les dates, posés à côté de la barre. */
-timeline-row .title {
+/* Le titre, posé à côté de la barre : une flèche s'il se déplie, puis son
+   nom et ses dates, qui l'ouvrent dans le panneau. */
+timeline-row .title button {
+  min-width: 0;
   min-height: 30px;
   padding: 0 var(--space-8);
   border: none;
@@ -140,17 +142,23 @@ timeline-row .title {
   font-weight: 400;
 }
 
-timeline-row .title,
-timeline-row .title > box {
+timeline-row .title button.fold {
+  padding: 0 var(--space-2);
+  color: var(--fg-nav);
+  -gtk-icon-size: 14px;
+}
+
+timeline-row .title button.open > box {
   border-spacing: var(--space-6);
 }
 
-timeline-row button.title:hover {
+timeline-row .title button:hover {
   background-color: var(--accent-hover-bg);
 }
 
-timeline-row .title image {
-  -gtk-icon-size: 14px;
+/* Le ticket ouvert dans le panneau garde un fond de sélection. */
+timeline-row .title button.open.selected {
+  background-color: var(--accent-selected);
 }
 
 timeline-row .title .name {
@@ -171,6 +179,117 @@ timeline-row .title .when {
 
 /* Posé dans la barre d'un ticket, le titre prend la couleur du texte sur
    l'accent. */
-timeline-row.top .title.inside {
+timeline-row.top .title.inside button:not(.selected) {
   color: var(--on-accent);
+}
+
+/* Le panneau du ticket ouvert : 340 px, à droite de la frise. */
+timeline-panel {
+  padding: 22px 20px 12px;
+  border-spacing: 18px;
+}
+
+timeline-panel button.parent-crumb {
+  min-height: 0;
+  margin-bottom: calc(-1 * var(--space-12));
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-label);
+  background: none;
+  box-shadow: none;
+  color: var(--fg-muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+timeline-panel button.parent-crumb > box {
+  border-spacing: var(--space-4);
+}
+
+timeline-panel button.parent-crumb image {
+  -gtk-icon-size: 12px;
+}
+
+timeline-panel button.parent-crumb:hover {
+  color: var(--accent-text);
+}
+
+timeline-panel .panel-head {
+  border-spacing: var(--space-10);
+}
+
+/* Le rond coché du ticket terminé : il le remet en cours. */
+timeline-panel button.panel-check {
+  min-width: 30px;
+  min-height: 30px;
+  margin: -2px -4px 0 -5px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-item);
+  background: none;
+  box-shadow: none;
+  color: var(--success);
+  -gtk-icon-size: 24px;
+}
+
+timeline-panel button.panel-check:hover {
+  background-color: var(--accent-hover-bg);
+}
+
+timeline-panel .panel-title {
+  font-family: var(--font-display);
+  font-size: 18px;
+  line-height: 23px;
+  font-weight: 700;
+}
+
+timeline-panel .panel-body {
+  padding-bottom: var(--space-10);
+  border-spacing: 16px;
+}
+
+timeline-panel .meta .value {
+  font-weight: 500;
+}
+
+timeline-panel .meta .feature {
+  border-spacing: var(--space-6);
+}
+
+timeline-panel separator {
+  min-height: 1px;
+  background-color: var(--line);
+}
+
+timeline-panel .section-title {
+  padding-bottom: var(--space-6);
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+/* Un sous-ticket terminé : il s'ouvre dans le même panneau. */
+timeline-panel button.sub {
+  min-height: 36px;
+  /* Le survol déborde du texte sans le déplacer. */
+  margin: 0 calc(-1 * var(--space-6));
+  padding: 0 var(--space-6);
+  border: none;
+  border-radius: var(--radius-item);
+  background: none;
+  box-shadow: none;
+  font-weight: 400;
+}
+
+timeline-panel button.sub > box {
+  border-spacing: var(--space-10);
+}
+
+timeline-panel button.sub image {
+  color: var(--success);
+  -gtk-icon-size: 18px;
+}
+
+timeline-panel button.sub:hover {
+  background-color: var(--accent-hover-bg);
 }

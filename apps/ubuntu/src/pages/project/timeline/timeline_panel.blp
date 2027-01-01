@@ -1,0 +1,267 @@
+using Gtk 4.0;
+// Un ticket terminé, ouvert depuis la frise : il se lit, se remet en cours
+// ou s'archive.
+template $OverkillTimelinePanel: Box {
+  orientation: vertical;
+  width-request: 340;
+  hexpand: false;
+
+  styles [
+    "glass-card",
+    "panel",
+  ]
+
+  // Un sous-ticket rappelle son parent, qui s'ouvre d'un clic.
+  Button parent_button {
+    visible: false;
+    halign: start;
+    tooltip-text: "Ouvrir le ticket parent";
+    action-name: "timeline.open";
+    // Remplacée par l'identifiant du parent.
+    action-target: "''";
+
+    styles [
+      "parent-crumb",
+    ]
+
+    child: Box {
+      Label parent_label {
+        ellipsize: end;
+      }
+
+      Image {
+        icon-name: "ph-caret-right-symbolic";
+      }
+    };
+  }
+
+  Box {
+    styles [
+      "panel-head",
+    ]
+
+    // Le rond coché : il remet le ticket en cours.
+    Button check {
+      icon-name: "ph-check-circle-symbolic";
+      valign: start;
+      tooltip-text: "Remettre en cours";
+      action-name: "timeline.reopen";
+
+      styles [
+        "panel-check",
+      ]
+    }
+
+    Label title {
+      xalign: 0;
+      hexpand: true;
+      wrap: true;
+      wrap-mode: word_char;
+
+      styles [
+        "panel-title",
+      ]
+    }
+
+    // Les deux boutons discrets se touchent : le titre garde sa place.
+    Box {
+      valign: start;
+
+      Button archive {
+        icon-name: "ph-archive-symbolic";
+        tooltip-text: "Archiver";
+        action-name: "timeline.archive";
+
+        styles [
+          "btn-quiet",
+        ]
+      }
+
+      Button {
+        icon-name: "ph-x-symbolic";
+        tooltip-text: "Fermer";
+        action-name: "timeline.close";
+
+        styles [
+          "btn-quiet",
+        ]
+      }
+    }
+  }
+
+  ScrolledWindow {
+    vexpand: true;
+    hscrollbar-policy: never;
+
+    child: Box {
+      orientation: vertical;
+
+      styles [
+        "panel-body",
+      ]
+
+      Grid {
+        column-spacing: 28;
+        row-spacing: 8;
+
+        styles [
+          "meta",
+        ]
+
+        Box {
+          orientation: vertical;
+
+          layout {
+            column: 0;
+            row: 0;
+          }
+
+          Label {
+            label: "Feature";
+            xalign: 0;
+
+            styles [
+              "t-caption",
+              "muted",
+            ]
+          }
+
+          Box feature {
+            styles [
+              "feature",
+              "value",
+            ]
+          }
+        }
+
+        Box {
+          orientation: vertical;
+
+          layout {
+            column: 1;
+            row: 0;
+          }
+
+          Label {
+            label: "Début";
+            xalign: 0;
+
+            styles [
+              "t-caption",
+              "muted",
+            ]
+          }
+
+          Label start {
+            xalign: 0;
+
+            styles [
+              "value",
+            ]
+          }
+        }
+
+        Box {
+          orientation: vertical;
+
+          layout {
+            column: 0;
+            row: 1;
+          }
+
+          Label {
+            label: "Fin";
+            xalign: 0;
+
+            styles [
+              "t-caption",
+              "muted",
+            ]
+          }
+
+          Label end {
+            xalign: 0;
+
+            styles [
+              "value",
+            ]
+          }
+        }
+
+        // Sans début, la durée ne se dit pas.
+        Box length_box {
+          orientation: vertical;
+
+          layout {
+            column: 1;
+            row: 1;
+          }
+
+          Label {
+            label: "Durée";
+            xalign: 0;
+
+            styles [
+              "t-caption",
+              "muted",
+            ]
+          }
+
+          Label length {
+            xalign: 0;
+
+            styles [
+              "value",
+            ]
+          }
+        }
+      }
+
+      Separator rule {}
+
+      Box body_box {
+        orientation: vertical;
+
+        Label {
+          label: "Description";
+          xalign: 0;
+
+          styles [
+            "section-title",
+          ]
+        }
+
+        $OverkillMarkdown body {}
+      }
+
+      Box subs_box {
+        orientation: vertical;
+
+        Box {
+          Label {
+            label: "Sous-tickets";
+            xalign: 0;
+            hexpand: true;
+
+            styles [
+              "section-title",
+            ]
+          }
+
+          Label subs_count {
+            valign: center;
+
+            styles [
+              "t-caption",
+              "muted",
+            ]
+          }
+        }
+
+        Box subs {
+          orientation: vertical;
+        }
+      }
+    };
+  }
+}

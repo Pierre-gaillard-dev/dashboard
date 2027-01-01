@@ -45,14 +45,15 @@ impl ProjectPage {
     /// Montre un ticket terminé du projet qui vient de s'ouvrir : sur la
     /// frise à la période de `ended`, ou sans date de fin dans « Terminés et
     /// archivés », sur son titre. `unfolded` : la carte à déplier sur ses
-    /// sous-tickets.
+    /// sous-tickets. `opened` : le ticket que le panneau de la frise ouvre.
     pub fn show_finished(
         &self,
         title: &str,
         ended: Option<chrono::NaiveDate>,
         unfolded: Option<&str>,
+        opened: &str,
     ) {
-        self.imp().show_finished(title, ended, unfolded);
+        self.imp().show_finished(title, ended, unfolded, opened);
     }
 
     /// Ouvre « Terminés et archivés » sur un ticket archivé, par son titre.

@@ -61,6 +61,10 @@ mod imp {
         /// La barre ou le point.
         pub(super) shape: RefCell<Option<gtk::Widget>>,
         pub(super) title: RefCell<Option<gtk::Widget>>,
+        /// La flèche qui déplie ses sous-tickets, s'il en a.
+        pub(super) fold: RefCell<Option<gtk::Button>>,
+        /// Son nom : le bouton qui l'ouvre dans le panneau.
+        pub(super) name: RefCell<Option<gtk::Button>>,
     }
 
     #[glib::object_subclass]
@@ -79,6 +83,8 @@ mod imp {
             for child in [self.shape.take(), self.title.take()].into_iter().flatten() {
                 child.unparent();
             }
+            self.fold.take();
+            self.name.take();
         }
     }
 
@@ -157,7 +163,9 @@ glib::wrapper! {
 }
 
 impl TimelineRow {
-    pub fn new(row: &Row, today: Option<f64>) -> Self {
+    /// `opened` : le ticket ouvert dans le panneau. Sa ligne garde un fond
+    /// de sélection, et les dates quittent la frise : le panneau les donne.
+    pub fn new(row: &Row, today: Option<f64>, opened: Option<&str>) -> Self {
         let line: Self = glib::Object::builder().property("name", &row.id).build();
         let imp = line.imp();
         imp.mark.set(Some(row.mark));
@@ -176,13 +184,27 @@ impl TimelineRow {
         if let Some(class) = shape {
             let shape = gtk::Box::builder().tooltip_text(&row.hint).build();
             shape.add_css_class(class);
+            shape.set_cursor_from_name(Some("pointer"));
+            // Un clic sur la barre ou le point ouvre le ticket, comme son nom.
+            let click = gtk::GestureClick::new();
+            let id = row.id.clone();
+            click.connect_released(move |click, _, _, _| {
+                if let Some(shape) = click.widget() {
+                    shape
+                        .activate_action("timeline.open", Some(&id.to_variant()))
+                        .ok();
+                }
+            });
+            shape.add_controller(click);
             shape.set_parent(&line);
             imp.shape.replace(Some(shape.upcast()));
         }
 
-        let title = title(row);
+        let (title, fold, name) = title(row, opened);
         title.set_parent(&line);
         imp.title.replace(Some(title));
+        imp.fold.replace(fold);
+        imp.name.replace(Some(name));
         line
     }
 
@@ -190,56 +212,77 @@ impl TimelineRow {
         self.widget_name().to_string()
     }
 
-    /// Le titre : un bouton s'il déplie des sous-tickets.
-    pub fn title(&self) -> Option<gtk::Widget> {
-        self.imp().title.borrow().clone()
+    /// La flèche qui déplie ses sous-tickets terminés.
+    pub fn fold_button(&self) -> Option<gtk::Button> {
+        self.imp().fold.borrow().clone()
+    }
+
+    /// Le bouton de son nom, qui l'ouvre dans le panneau.
+    pub fn name_button(&self) -> Option<gtk::Button> {
+        self.imp().name.borrow().clone()
     }
 }
 
-/// Le titre et les dates d'une ligne. Avec des sous-tickets terminés, c'est
-/// un bouton qui les déplie, précédé d'une flèche.
-fn title(row: &Row) -> gtk::Widget {
-    let content = gtk::Box::default();
-    if row.kids > 0 {
-        content.append(&gtk::Image::from_icon_name(if row.open {
-            "ph-caret-down-symbolic"
+/// Le titre d'une ligne : une flèche s'il a des sous-tickets terminés à
+/// déplier, puis son nom et ses dates, qui l'ouvrent dans le panneau.
+fn title(row: &Row, opened: Option<&str>) -> (gtk::Widget, Option<gtk::Button>, gtk::Button) {
+    let title = gtk::Box::default();
+    title.add_css_class("title");
+
+    let fold = (row.kids > 0).then(|| {
+        let subs = if row.kids == 1 {
+            "1 sous-ticket".to_owned()
         } else {
-            "ph-caret-right-symbolic"
-        }));
-    }
+            format!("{} sous-tickets", row.kids)
+        };
+        let fold = gtk::Button::builder()
+            .icon_name(if row.open {
+                "ph-caret-down-symbolic"
+            } else {
+                "ph-caret-right-symbolic"
+            })
+            .tooltip_text(if row.open {
+                "Replier les sous-tickets"
+            } else {
+                "Déplier les sous-tickets"
+            })
+            .action_name("timeline.toggle")
+            .action_target(&row.id.to_variant())
+            .build();
+        fold.add_css_class("fold");
+        fold.update_property(&[gtk::accessible::Property::Label(&format!(
+            "{}, {subs}",
+            row.name
+        ))]);
+        fold.update_state(&[gtk::accessible::State::Expanded(Some(row.open))]);
+        title.append(&fold);
+        fold
+    });
+
+    let content = gtk::Box::default();
     let name = gtk::Label::new(Some(&row.name));
     name.add_css_class("name");
     content.append(&name);
-    let when = gtk::Label::new(Some(&row.when));
-    when.add_css_class("when");
-    content.append(&when);
-
-    if row.kids == 0 {
-        content.add_css_class("title");
-        return content.upcast();
+    if opened.is_none() {
+        let when = gtk::Label::new(Some(&row.when));
+        when.add_css_class("when");
+        content.append(&when);
     }
-    let subs = if row.kids == 1 {
-        "1 sous-ticket".to_owned()
-    } else {
-        format!("{} sous-tickets", row.kids)
-    };
-    let button = gtk::Button::builder()
+    let open = gtk::Button::builder()
         .child(&content)
-        .tooltip_text(if row.open {
-            "Replier les sous-tickets"
-        } else {
-            "Déplier les sous-tickets"
-        })
-        .action_name("timeline.toggle")
+        .action_name("timeline.open")
         .action_target(&row.id.to_variant())
         .build();
-    button.add_css_class("title");
-    button.update_property(&[gtk::accessible::Property::Label(&format!(
-        "{}, {}, {subs}",
+    open.add_css_class("open");
+    if opened == Some(row.id.as_str()) {
+        open.add_css_class("selected");
+    }
+    open.update_property(&[gtk::accessible::Property::Label(&format!(
+        "{}, {}",
         row.name, row.when
     ))]);
-    button.update_state(&[gtk::accessible::State::Expanded(Some(row.open))]);
-    button.upcast()
+    title.append(&open);
+    (title.upcast(), fold, open)
 }
 
 #[cfg(test)]

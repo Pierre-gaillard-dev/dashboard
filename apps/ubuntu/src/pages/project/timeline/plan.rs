@@ -7,7 +7,7 @@ use std::collections::HashSet;
 use chrono::{Datelike, Days, NaiveDate};
 
 use crate::dates;
-use crate::models::TicketData;
+use crate::models::{Feature, TicketData};
 
 /// La période affichée : dix semaines.
 const DAYS: i64 = 70;
@@ -215,12 +215,7 @@ fn push(
     let when = dates::span(node.start, node.end, today);
     let hint = match node.start {
         Some(start) => {
-            let days = (node.end - start).num_days() + 1;
-            let length = if days == 1 {
-                "1 jour".to_owned()
-            } else {
-                format!("{days} jours")
-            };
+            let length = length(start, node.end);
             format!("{} : {when}, {length}", node.ticket.name)
         }
         None => format!(
@@ -244,6 +239,72 @@ fn push(
             push(rows, kid, depth + 1, period, unfolded, today);
         }
     }
+}
+
+/// « 1 jour », « 21 jours » : du premier au dernier jour compris.
+pub fn length(start: NaiveDate, end: NaiveDate) -> String {
+    match (end - start).num_days() + 1 {
+        1 => "1 jour".to_owned(),
+        days => format!("{days} jours"),
+    }
+}
+
+/// Un sous-ticket terminé, dans le panneau de son ticket.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SheetSub {
+    pub id: String,
+    pub name: String,
+    /// « 1 – 10 déc. »
+    pub when: String,
+}
+
+/// Ce que le panneau montre d'un ticket ouvert depuis la frise.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Sheet {
+    pub id: String,
+    pub name: String,
+    /// Le ticket qui le porte : son identifiant et son nom.
+    pub parent: Option<(String, String)>,
+    pub feature: Option<Feature>,
+    /// Sans début, la durée ne se dit pas.
+    pub start: Option<NaiveDate>,
+    pub end: NaiveDate,
+    pub body: Option<String>,
+    /// Ses sous-tickets terminés, du plus ancien au plus récent.
+    pub subs: Vec<SheetSub>,
+}
+
+/// Le ticket terminé `id`, ou le sous-ticket terminé d'un ticket terminé,
+/// tel que le panneau le montre. Rien pour un ticket que la frise n'a pas.
+pub fn sheet(done: &[TicketData], id: &str, today: NaiveDate) -> Option<Sheet> {
+    done.iter()
+        .filter_map(|ticket| Node::new(ticket, None))
+        .find_map(|node| look(&node, None, id, today))
+}
+
+fn look(node: &Node<'_>, parent: Option<&Node<'_>>, id: &str, today: NaiveDate) -> Option<Sheet> {
+    let kids = node.kids();
+    if node.ticket.id != id {
+        return kids.iter().find_map(|kid| look(kid, Some(node), id, today));
+    }
+    let ticket = node.ticket;
+    Some(Sheet {
+        id: ticket.id.clone(),
+        name: ticket.name.clone(),
+        parent: parent.map(|parent| (parent.ticket.id.clone(), parent.ticket.name.clone())),
+        feature: ticket.feature.clone(),
+        start: node.start,
+        end: node.end,
+        body: ticket.body.clone().filter(|body| !body.trim().is_empty()),
+        subs: kids
+            .iter()
+            .map(|kid| SheetSub {
+                id: kid.ticket.id.clone(),
+                name: kid.ticket.name.clone(),
+                when: dates::span(kid.start, kid.end, today),
+            })
+            .collect(),
+    })
 }
 
 #[cfg(test)]
@@ -378,5 +439,52 @@ mod tests {
         let cut = super::rows(&tickets, later, &unfolded, today);
         assert_eq!(cut[0].mark, Mark::Bar(0.0, 8.0 / 70.0));
         assert_eq!(cut[1].mark, Mark::Outside(0.0));
+    }
+
+    #[test]
+    fn an_opened_ticket_tells_its_dates_and_its_finished_sub_tickets() {
+        let today = day(TODAY.0, TODAY.1);
+        let mut parent = done("parent", Some(day(12, 1)), Some(day(12, 21)));
+        parent.body = Some("Le **texte**.".to_owned());
+        let mut child = done("enfant", Some(day(12, 1)), Some(day(12, 10)));
+        child.subs = vec![done("petit-enfant", None, Some(day(12, 5)))];
+        let open = TicketData {
+            category: Category::Todo,
+            ..done("pas fini", None, None)
+        };
+        parent.subs = vec![done("sans date", None, None), open, child];
+        let tickets = [parent, done("seul", None, Some(day(12, 3)))];
+
+        let sheet = super::sheet(&tickets, "parent", today).expect("un ticket de la frise");
+        assert_eq!(sheet.parent, None);
+        assert_eq!((sheet.start, sheet.end), (Some(day(12, 1)), day(12, 21)));
+        assert_eq!(sheet.body.as_deref(), Some("Le **texte**."));
+        // Ses sous-tickets terminés, du plus ancien au plus récent.
+        let subs: Vec<(&str, &str)> = sheet
+            .subs
+            .iter()
+            .map(|sub| (sub.name.as_str(), sub.when.as_str()))
+            .collect();
+        assert_eq!(subs, [("enfant", "1 – 10 déc."), ("sans date", "21 déc.")]);
+
+        // Un sous-ticket rappelle celui qui le porte, à tous les niveaux.
+        let deep = super::sheet(&tickets, "petit-enfant", today).expect("un sous-ticket");
+        assert_eq!(
+            deep.parent,
+            Some(("enfant".to_owned(), "enfant".to_owned()))
+        );
+        assert_eq!((deep.start, deep.end), (None, day(12, 5)));
+        // Sans date, il prend la fin de son parent.
+        let undated = super::sheet(&tickets, "sans date", today).expect("un sous-ticket");
+        assert_eq!(undated.end, day(12, 21));
+
+        // Un texte vide ne donne rien à lire.
+        assert_eq!(super::sheet(&tickets, "seul", today).unwrap().body, None);
+        // Ni un sous-ticket ouvert, ni un inconnu.
+        assert!(super::sheet(&tickets, "pas fini", today).is_none());
+        assert!(super::sheet(&tickets, "ailleurs", today).is_none());
+
+        assert_eq!(length(day(12, 1), day(12, 21)), "21 jours");
+        assert_eq!(length(day(12, 3), day(12, 3)), "1 jour");
     }
 }
