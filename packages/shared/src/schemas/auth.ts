@@ -60,6 +60,11 @@ export const RefreshResponseSchema = z
 export const MeSchema = z
   .object({
     email: z.email(),
+    name: z.string().nullable().openapi({
+      description:
+        'Prénom du compte Google, à défaut son nom complet, lu à la connexion. Absent si Google ne l’a pas donné',
+      example: 'Ada',
+    }),
     sessionId: UuidSchema,
   })
   .openapi('Me');

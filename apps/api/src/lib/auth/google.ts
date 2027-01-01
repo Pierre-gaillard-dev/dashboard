@@ -7,6 +7,8 @@ import { AppError } from '../errors.ts';
 export interface GoogleIdentity {
   email: string;
   emailVerified: boolean;
+  /** Le prénom du compte, à défaut son nom complet. Absent sans le scope `profile`. */
+  name: string | null;
 }
 
 /** Accès à Google, injecté dans l'app (remplacé par un faux dans les tests). */
@@ -19,20 +21,35 @@ export interface GoogleAuth {
   verifyIdToken(idToken: string): Promise<GoogleIdentity>;
 }
 
-const SCOPES = ['openid', 'email'];
+const SCOPES = ['openid', 'email', 'profile'];
 const GOOGLE_ISSUERS = ['https://accounts.google.com', 'accounts.google.com'];
 const GOOGLE_JWKS_URL = new URL('https://www.googleapis.com/oauth2/v3/certs');
 
 const IdTokenClaimsSchema = z.object({
   email: z.email(),
   email_verified: z.boolean().optional(),
+  given_name: z.string().optional(),
+  name: z.string().optional(),
 });
 
-const toIdentity = (claims: unknown): GoogleIdentity => {
+/** La place du nom en base. */
+const NAME_MAX = 255;
+
+/** L'identité lue dans les claims d'un ID token Google. */
+export const toIdentity = (claims: unknown): GoogleIdentity => {
   const parsed = IdTokenClaimsSchema.safeParse(claims);
   if (!parsed.success)
     throw new AppError(401, 'INVALID_GOOGLE_TOKEN', 'ID token Google sans email exploitable');
-  return { email: parsed.data.email.toLowerCase(), emailVerified: parsed.data.email_verified === true };
+  // Le prénom, à défaut le nom complet : le premier qui n'est pas vide.
+  const name = [parsed.data.given_name, parsed.data.name]
+    .map((value) => value?.trim() ?? '')
+    .find((value) => value !== '')
+    ?.slice(0, NAME_MAX);
+  return {
+    email: parsed.data.email.toLowerCase(),
+    emailVerified: parsed.data.email_verified === true,
+    name: name ?? null,
+  };
 };
 
 const notConfigured = (what: string) =>

@@ -1,0 +1,1 @@
+ALTER TABLE "session" ADD COLUMN "account_name" varchar(255);

@@ -14,7 +14,7 @@ export const PORTFOLIO_API_KEY = 'portfolio-key-portfolio-key-portfolio-key';
 /** Faux Google : `identity` est l'identité renvoyée pour un code ou un ID token valide. */
 export const createFakeGoogle = () => {
   const fake = {
-    identity: { email: OWNER_EMAIL, emailVerified: true } as GoogleIdentity,
+    identity: { email: OWNER_EMAIL, emailVerified: true, name: 'Ada' } as GoogleIdentity,
     validCode: 'valid-code',
     validIdToken: 'valid-id-token',
   };
@@ -88,8 +88,11 @@ export const setupTestApp = () => {
         ('in-progress', 'En cours', 'in_progress', 1, '#3b82f6'),
         ('done', 'Terminé', 'done', 2, '#22c55e')
     `);
-    fake.identity = { email: OWNER_EMAIL, emailVerified: true };
-    Object.assign(session, await startSession(db, config.auth, { platform: 'android', deviceName: 'test' }));
+    fake.identity = { email: OWNER_EMAIL, emailVerified: true, name: 'Ada' };
+    Object.assign(
+      session,
+      await startSession(db, config.auth, { platform: 'android', deviceName: 'test', accountName: null }),
+    );
   });
 
   afterAll(async () => {

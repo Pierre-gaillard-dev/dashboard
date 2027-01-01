@@ -36,6 +36,13 @@
       "when": 1798723678865,
       "tag": "0004_project_deleted_at",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798802480448,
+      "tag": "0005_session_account_name",
+      "breakpoints": true
     }
   ]
 }

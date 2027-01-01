@@ -17,6 +17,8 @@ export const session = pgTable('session', {
   tokenHash: varchar({ length: 255 }).notNull().unique(),
   platform: sessionPlatform().notNull(),
   deviceName: varchar({ length: 255 }),
+  /** Le nom du compte Google, tel qu'il était à la connexion de cet appareil. */
+  accountName: varchar({ length: 255 }),
   createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   lastUsedAt: timestamp({ withTimezone: true }),
   expiresAt: timestamp({ withTimezone: true }).notNull(),

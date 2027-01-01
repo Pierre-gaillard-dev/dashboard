@@ -8,7 +8,7 @@
 
 - type **Externe**, statut **En test** : suffisant pour un usage personnel ;
 - ajouter ton adresse Google dans les **utilisateurs test** ;
-- scopes : `openid`, `email`.
+- scopes : `openid`, `email`, `profile` (le nom affiché dans les apps).
 
 ## 2. Client « Application Web » (connexion web, et audience par défaut)
 

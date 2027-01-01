@@ -7,6 +7,7 @@ import {
   signAccessToken,
   verifyAccessToken,
 } from '../src/lib/auth/tokens.ts';
+import { toIdentity } from '../src/lib/auth/google.ts';
 import { slugify } from '../src/lib/slug.ts';
 
 describe('slugify', () => {
@@ -17,6 +18,28 @@ describe('slugify', () => {
 
   it('renvoie une valeur par défaut si rien ne reste', () => {
     expect(slugify('!!!')).toBe('sans-titre');
+  });
+});
+
+describe('toIdentity', () => {
+  const claims = { email: 'Ada@Example.com', email_verified: true };
+
+  it('garde le prénom, à défaut le nom complet', () => {
+    expect(toIdentity({ ...claims, given_name: ' Ada ', name: 'Ada Lovelace' })).toEqual({
+      email: 'ada@example.com',
+      emailVerified: true,
+      name: 'Ada',
+    });
+    expect(toIdentity({ ...claims, name: 'Ada Lovelace' }).name).toBe('Ada Lovelace');
+  });
+
+  it('n’invente pas de nom sans le scope profile', () => {
+    expect(toIdentity(claims).name).toBeNull();
+    expect(toIdentity({ ...claims, given_name: '  ' }).name).toBeNull();
+  });
+
+  it('coupe un nom plus long que sa colonne', () => {
+    expect(toIdentity({ ...claims, name: 'a'.repeat(300) }).name).toHaveLength(255);
   });
 });
 

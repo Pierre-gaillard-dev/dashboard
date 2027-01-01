@@ -36,7 +36,11 @@ La configuration des clients OAuth côté Google est décrite dans [development/
 - **Une session par appareil** (table `session`, [database/core.md](../database/core.md)).
 - **Rotation** : chaque `POST /v1/auth/refresh` remplace le refresh token. L'ancien est refusé, y compris en cas de deux refresh simultanés.
 - **Révocation immédiate** : à chaque requête, l'API vérifie la signature du JWT **et** que la session est toujours active en base. Révoquer un appareil (`DELETE /v1/auth/sessions/{id}`) ou se déconnecter (`POST /v1/auth/logout`) prend effet tout de suite.
-- `GET /v1/auth/sessions` liste les appareils connectés (`current` marque celui de la requête). `GET /v1/auth/me` renvoie l'email et la session courants.
+- `GET /v1/auth/sessions` liste les appareils connectés (`current` marque celui de la requête). `GET /v1/auth/me` renvoie l'email, le nom du compte et la session courants.
+
+## Nom du compte
+
+La connexion demande à Google les scopes `openid`, `email` et `profile`. L'API lit dans l'ID token le prénom (`given_name`), à défaut le nom complet (`name`), et le garde avec la session (`session.account_name`, [database/core.md](../database/core.md)). `GET /v1/auth/me` le renvoie dans `name`, ou `null` si la session n'en a pas. Une app native doit demander elle-même le scope `profile` pour que son ID token porte le nom.
 
 ## Routes protégées
 

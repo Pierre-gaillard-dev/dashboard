@@ -1653,6 +1653,8 @@ pub struct LabelUpdate {
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct Me {
     pub email: String,
+    ///Prénom du compte Google, à défaut son nom complet, lu à la connexion. Absent si Google ne l’a pas donné
+    pub name: Option<String>,
     #[serde(rename = "sessionId")]
     pub session_id: uuid::Uuid,
 }

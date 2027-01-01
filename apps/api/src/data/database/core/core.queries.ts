@@ -41,6 +41,12 @@ export const isSessionActive = async (db: Executor, id: string, now = new Date()
   return rows.length > 0;
 };
 
+/** Le nom du compte gardé par une session, s'il a été lu à sa connexion. */
+export const findSessionAccountName = async (db: Executor, id: string): Promise<string | null> => {
+  const [row] = await db.select({ accountName: session.accountName }).from(session).where(eq(session.id, id));
+  return row?.accountName ?? null;
+};
+
 export const listActiveSessions = (db: Executor, now = new Date()): Promise<SessionRow[]> =>
   db
     .select()

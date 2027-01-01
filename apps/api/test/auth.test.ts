@@ -44,7 +44,8 @@ describe('protection des routes', () => {
 
   it('GET /v1/auth/me', async () => {
     const { body } = await request<Me>('GET', '/v1/auth/me');
-    expect(body).toEqual({ email: 'owner@example.com', sessionId: session.sessionId });
+    // Une session ouverte sans nom Google n'en donne pas.
+    expect(body).toEqual({ email: 'owner@example.com', name: null, sessionId: session.sessionId });
   });
 });
 
@@ -65,10 +66,12 @@ describe('connexion native (ID token Google)', () => {
       headers: { authorization: `Bearer ${body.accessToken}` },
     });
     expect(me.body.sessionId).toBe(body.sessionId);
+    // Le nom du compte Google est gardé avec la session.
+    expect(me.body.name).toBe('Ada');
   });
 
   it('refuse un autre compte Google (whitelist)', async () => {
-    fake.identity = { email: 'intrus@example.com', emailVerified: true };
+    fake.identity = { email: 'intrus@example.com', emailVerified: true, name: null };
     const { status, body } = await request<ApiError>(
       'POST',
       '/v1/auth/google/token',
@@ -80,7 +83,7 @@ describe('connexion native (ID token Google)', () => {
   });
 
   it('refuse un email non vérifié', async () => {
-    fake.identity = { email: 'owner@example.com', emailVerified: false };
+    fake.identity = { email: 'owner@example.com', emailVerified: false, name: null };
     const { status } = await request(
       'POST',
       '/v1/auth/google/token',
@@ -203,7 +206,7 @@ describe('connexion web (redirection Google)', () => {
   });
 
   it('callback : refuse un compte non autorisé', async () => {
-    fake.identity = { email: 'intrus@example.com', emailVerified: true };
+    fake.identity = { email: 'intrus@example.com', emailVerified: true, name: null };
     const res = await app.request(`/v1/auth/google/callback?code=${fake.validCode}&state=state-123`, {
       headers: { cookie: 'oauth_state=state-123; oauth_code_verifier=verifier-123' },
     });

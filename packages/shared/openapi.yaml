@@ -172,11 +172,18 @@ components:
         email:
           type: string
           format: email
+        name:
+          type:
+            - string
+            - "null"
+          description: Prénom du compte Google, à défaut son nom complet, lu à la connexion. Absent si Google ne l’a pas donné
+          example: Ada
         sessionId:
           type: string
           format: uuid
       required:
         - email
+        - name
         - sessionId
     RefreshResponse:
       anyOf:

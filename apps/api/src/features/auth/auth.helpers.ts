@@ -29,11 +29,11 @@ export const assertOwner = (auth: AuthConfig, identity: GoogleIdentity) => {
 const issueAccessToken = (auth: AuthConfig, sessionId: string, now: Date) =>
   signAccessToken(auth.jwtSecret, { sessionId, email: auth.ownerEmail }, auth.accessTokenTtlSeconds, now);
 
-/** Ouvre une session (une par appareil) et émet ses tokens. */
+/** Ouvre une session (une par appareil) et émet ses tokens. Elle garde le nom du compte Google. */
 export const startSession = async (
   db: Db,
   auth: AuthConfig,
-  device: { platform: SessionPlatform; deviceName: string | null },
+  device: { platform: SessionPlatform; deviceName: string | null; accountName: string | null },
   now = new Date(),
 ): Promise<IssuedTokens> => {
   const refreshToken = generateRefreshToken();

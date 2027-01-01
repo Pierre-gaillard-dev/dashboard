@@ -9,7 +9,7 @@ import {
   revokeSessionRoute,
 } from '@dashboard/shared';
 import { revokeSession } from '../../data/database/core/core.mutations.ts';
-import { listActiveSessions } from '../../data/database/core/core.queries.ts';
+import { findSessionAccountName, listActiveSessions } from '../../data/database/core/core.queries.ts';
 import type { Deps } from '../../lib/deps.ts';
 import { AppError, notFound, unauthenticated } from '../../lib/errors.ts';
 import { createRouter } from '../../lib/router.ts';
@@ -49,6 +49,7 @@ export const authRoutes = ({ db, config, google }: Deps) => {
         const tokens = await startSession(db, auth, {
           platform: 'web',
           deviceName: c.req.header('user-agent')?.slice(0, 255) ?? null,
+          accountName: identity.name,
         });
         setSessionCookies(c, auth, tokens);
         return c.redirect(auth.successRedirect, 302);
@@ -60,7 +61,11 @@ export const authRoutes = ({ db, config, google }: Deps) => {
         const { idToken, platform, deviceName } = c.req.valid('json');
         const identity = await google.verifyIdToken(idToken);
         assertOwner(auth, identity);
-        const tokens = await startSession(db, auth, { platform, deviceName: deviceName ?? null });
+        const tokens = await startSession(db, auth, {
+          platform,
+          deviceName: deviceName ?? null,
+          accountName: identity.name,
+        });
         return c.json(toTokensDto(tokens), 201);
       })
 
@@ -84,9 +89,9 @@ export const authRoutes = ({ db, config, google }: Deps) => {
         return c.body(null, 204);
       })
 
-      .openapi(meRoute, (c) => {
+      .openapi(meRoute, async (c) => {
         const { email, sessionId } = c.get('auth');
-        return c.json({ email, sessionId }, 200);
+        return c.json({ email, name: await findSessionAccountName(db, sessionId), sessionId }, 200);
       })
 
       /* ───────────── Appareils connectés ───────────── */
