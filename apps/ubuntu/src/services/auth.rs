@@ -2,18 +2,38 @@
 //! runtime réseau : il ne connaît ni GTK ni les widgets. Le service
 //! [`super::session::Session`] l'expose à l'interface.
 
+use std::sync::Arc;
+use std::time::Duration;
+
 use chrono::{DateTime, Utc};
+use futures_util::StreamExt;
 use tokio::sync::Mutex;
 
 use super::token_store::{StoreError, TokenStore};
 use crate::api::{
-    ApiError, ApiOpError, AuthTokens, GoogleTokenExchange, HttpClient, HttpError, NativePlatform,
-    RefreshRequest,
+    ApiError, ApiOpError, Attachment, AuthTokens, CreateAttachmentApiError, GoogleTokenExchange,
+    HttpClient, HttpError, NativePlatform, RefreshRequest,
 };
 
 /// Un jeton d'accès qui expire dans moins que ça est renouvelé avant l'appel.
 const EXPIRY_MARGIN_SECONDS: i64 = 60;
 const REQUEST_TIMEOUT_SECONDS: u64 = 30;
+/// Un fichier n'a pas de durée limite : seul un silence du serveur l'arrête.
+const FILE_SILENCE_SECONDS: u64 = 30;
+/// Un fichier part par morceaux de cette taille : chacun fait avancer l'envoi.
+const UPLOAD_CHUNK_BYTES: usize = 64 * 1024;
+
+/// Un fichier à joindre à un ticket.
+#[derive(Debug, Clone)]
+pub struct Upload {
+    pub name: String,
+    /// Son type, de la forme `type/sous-type`.
+    pub mime: String,
+    pub content: bytes::Bytes,
+}
+
+/// Reçoit le nombre d'octets partis, pendant un envoi.
+pub type Sent = Arc<dyn Fn(u64) + Send + Sync>;
 
 #[derive(Debug, thiserror::Error)]
 pub enum AuthError {
@@ -82,6 +102,9 @@ impl From<AuthTokens> for Tokens {
 pub struct Auth<S> {
     api_url: String,
     http: reqwest::Client,
+    /// Le client des fichiers : un envoi ou une lecture de 20 Mo peut durer
+    /// plus que le délai d'un appel ordinaire.
+    file_http: reqwest::Client,
     store: S,
     /// Le verrou est gardé pendant un renouvellement : ils passent un par un,
     /// car l'API refuse un jeton de renouvellement déjà remplacé.
@@ -91,12 +114,19 @@ pub struct Auth<S> {
 impl<S: TokenStore> Auth<S> {
     pub fn new(api_url: String, store: S) -> Self {
         let http = reqwest::Client::builder()
-            .timeout(std::time::Duration::from_secs(REQUEST_TIMEOUT_SECONDS))
+            .timeout(Duration::from_secs(REQUEST_TIMEOUT_SECONDS))
+            .build()
+            .expect("le client HTTP se construit");
+        let silence = Duration::from_secs(FILE_SILENCE_SECONDS);
+        let file_http = reqwest::Client::builder()
+            .connect_timeout(silence)
+            .read_timeout(silence)
             .build()
             .expect("le client HTTP se construit");
         Self {
             api_url,
             http,
+            file_http,
             store,
             tokens: Mutex::new(None),
         }
@@ -143,7 +173,7 @@ impl<S: TokenStore> Auth<S> {
             id_token,
             platform: NativePlatform::Ubuntu,
         };
-        let granted = match self.client(None).google_token(request).await {
+        let granted = match self.client(&self.http, None).google_token(request).await {
             Ok(tokens) => tokens,
             Err(ApiOpError::Api(error)) if error.status == 403 => return Err(AuthError::Forbidden),
             Err(ApiOpError::Api(error)) => return Err(AuthError::Rejected(error.status)),
@@ -159,7 +189,7 @@ impl<S: TokenStore> Auth<S> {
         let tokens = self.tokens.lock().await.take();
         if let Some(tokens) = tokens {
             // Sans réponse de l'API, la session s'éteindra d'elle-même à son expiration.
-            let _ = self.client(Some(&tokens.access)).logout().await;
+            let _ = self.client(&self.http, Some(&tokens.access)).logout().await;
         }
         self.store.clear().await?;
         Ok(())
@@ -173,14 +203,130 @@ impl<S: TokenStore> Auth<S> {
         F: Fn(HttpClient) -> Fut,
         Fut: Future<Output = Result<T, ApiOpError<E>>>,
     {
+        self.call_on(&self.http, request).await
+    }
+
+    /// Le même, pour lire un fichier : sans durée limite, et sans la limite
+    /// de poids des réponses ordinaires.
+    pub async fn call_file<T, E, F, Fut>(&self, request: F) -> Result<T, CallError<E>>
+    where
+        E: std::fmt::Debug,
+        F: Fn(HttpClient) -> Fut,
+        Fut: Future<Output = Result<T, ApiOpError<E>>>,
+    {
+        self.call_on(&self.file_http, request).await
+    }
+
+    async fn call_on<T, E, F, Fut>(
+        &self,
+        http: &reqwest::Client,
+        request: F,
+    ) -> Result<T, CallError<E>>
+    where
+        E: std::fmt::Debug,
+        F: Fn(HttpClient) -> Fut,
+        Fut: Future<Output = Result<T, ApiOpError<E>>>,
+    {
         let token = self.access_token(None).await?;
-        match request(self.client(Some(&token))).await {
+        match request(self.client(http, Some(&token))).await {
             Err(ApiOpError::Api(error)) if error.status == 401 => {
                 let token = self.access_token(Some(&token)).await?;
-                Ok(request(self.client(Some(&token))).await?)
+                Ok(request(self.client(http, Some(&token))).await?)
             }
             other => Ok(other?),
         }
+    }
+
+    /// Joint un fichier à un ticket. `sent` reçoit le nombre d'octets partis,
+    /// à mesure que l'envoi avance.
+    ///
+    /// Cet appel ne passe pas par le client généré : celui-ci envoie le
+    /// fichier d'un bloc, sans dire où en est l'envoi. La requête et ses
+    /// réponses sont celles du contrat (`createAttachment`).
+    // L'erreur porte la réponse entière, comme celles du client généré.
+    #[allow(clippy::result_large_err)]
+    pub async fn upload(
+        &self,
+        ticket_id: uuid::Uuid,
+        file: &Upload,
+        sent: Sent,
+    ) -> Result<Attachment, CallError<CreateAttachmentApiError>> {
+        let token = self.access_token(None).await?;
+        match self.send_file(&token, ticket_id, file, sent.clone()).await {
+            Err(ApiOpError::Api(error)) if error.status == 401 => {
+                let token = self.access_token(Some(&token)).await?;
+                Ok(self.send_file(&token, ticket_id, file, sent).await?)
+            }
+            other => Ok(other?),
+        }
+    }
+
+    #[allow(clippy::result_large_err)]
+    async fn send_file(
+        &self,
+        token: &str,
+        ticket_id: uuid::Uuid,
+        file: &Upload,
+        sent: Sent,
+    ) -> Result<Attachment, ApiOpError<CreateAttachmentApiError>> {
+        let content = file.content.clone();
+        let total = content.len();
+        let mut gone = 0;
+        let chunks =
+            futures_util::stream::iter((0..total).step_by(UPLOAD_CHUNK_BYTES)).map(move |start| {
+                let chunk = content.slice(start..(start + UPLOAD_CHUNK_BYTES).min(total));
+                gone += chunk.len();
+                sent(gone as u64);
+                Ok::<_, std::io::Error>(chunk)
+            });
+        let part = reqwest::multipart::Part::stream_with_length(
+            reqwest::Body::wrap_stream(chunks),
+            total as u64,
+        )
+        .file_name(file.name.clone())
+        .mime_str(&file.mime)
+        .map_err(|error| HttpError::Config(format!("type de fichier invalide : {error}")))?;
+        let response = self
+            .file_http
+            .post(format!(
+                "{}/v1/tickets/{ticket_id}/attachments",
+                self.api_url
+            ))
+            .bearer_auth(token)
+            .header(reqwest::header::ACCEPT, "application/json")
+            .multipart(reqwest::multipart::Form::new().part("file", part))
+            .send()
+            .await
+            .map_err(HttpError::Network)?;
+
+        let status = response.status().as_u16();
+        let headers = response.headers().clone();
+        let raw_body = response.bytes().await.map_err(HttpError::Network)?.to_vec();
+        let refused = |typed, parse_error| {
+            ApiOpError::Api(ApiError {
+                status,
+                headers: headers.clone(),
+                body: String::from_utf8_lossy(&raw_body).into_owned(),
+                raw_body: raw_body.clone(),
+                typed,
+                parse_error,
+            })
+        };
+        if status == 201 {
+            return serde_json::from_slice(&raw_body)
+                .map_err(|error| refused(None, Some(error.to_string())));
+        }
+        let typed = serde_json::from_slice(&raw_body)
+            .ok()
+            .and_then(|error| match status {
+                400 => Some(CreateAttachmentApiError::Status400(error)),
+                404 => Some(CreateAttachmentApiError::Status404(error)),
+                413 => Some(CreateAttachmentApiError::Status413(error)),
+                415 => Some(CreateAttachmentApiError::Status415(error)),
+                422 => Some(CreateAttachmentApiError::Status422(error)),
+                _ => None,
+            });
+        Err(refused(typed, None))
     }
 
     /// Un jeton d'accès valable. Il est renouvelé s'il expire bientôt, ou s'il
@@ -245,8 +391,8 @@ impl<S: TokenStore> Auth<S> {
         Ok(fresh.into())
     }
 
-    fn client(&self, access_token: Option<&str>) -> HttpClient {
-        let client = HttpClient::with_client(self.http.clone()).with_base_url(&self.api_url);
+    fn client(&self, http: &reqwest::Client, access_token: Option<&str>) -> HttpClient {
+        let client = HttpClient::with_client(http.clone()).with_base_url(&self.api_url);
         match access_token {
             Some(token) => client.with_api_key(token),
             None => client,

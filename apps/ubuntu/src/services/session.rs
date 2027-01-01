@@ -10,12 +10,12 @@ use gtk::prelude::*;
 use gtk::subclass::prelude::*;
 use gtk::{gio, glib};
 
-use super::auth::{Auth, AuthError, CallError, Restored};
+use super::auth::{Auth, AuthError, CallError, Restored, Sent, Upload};
 use super::google::{Attempt, Endpoints, GoogleError};
 use super::link::{Link, Outcome};
 use super::runtime;
 use super::token_store::{Keyring, Store};
-use crate::api::{ApiOpError, HttpClient};
+use crate::api::{self, ApiOpError, HttpClient};
 use crate::config::{self, GoogleClient};
 
 /// Pendant une coupure, l'app réessaie après 5, 10 puis 20 secondes, puis
@@ -346,13 +346,55 @@ impl Session {
         link.begin(quiet);
         let auth = self.backend().auth.clone();
         let result = runtime::run(async move { auth.call(request).await }).await;
-        link.end(outcome(&result));
+        self.heard(&result);
+        result
+    }
+
+    /// Lit un fichier de l'API : une lecture qui peut être longue et lourde.
+    /// `limit` borne le poids de la réponse.
+    pub async fn read_file<T, E, F, Fut>(&self, limit: usize, request: F) -> Result<T, CallError<E>>
+    where
+        T: Send + 'static,
+        E: std::fmt::Debug + Send + 'static,
+        F: Fn(HttpClient) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = Result<T, ApiOpError<E>>> + Send,
+    {
+        self.link().begin(true);
+        let auth = self.backend().auth.clone();
+        let result = runtime::run(async move {
+            auth.call_file(|client| request(client.with_max_response_body_bytes(limit)))
+                .await
+        })
+        .await;
+        self.heard(&result);
+        result
+    }
+
+    /// Joint un fichier à un ticket. `sent` reçoit le nombre d'octets partis,
+    /// sur un fil du réseau : il ne touche à aucun widget.
+    #[allow(clippy::result_large_err)]
+    pub async fn upload(
+        &self,
+        ticket_id: uuid::Uuid,
+        file: Upload,
+        sent: Sent,
+    ) -> Result<api::Attachment, CallError<api::CreateAttachmentApiError>> {
+        self.link().begin(false);
+        let auth = self.backend().auth.clone();
+        let result = runtime::run(async move { auth.upload(ticket_id, &file, sent).await }).await;
+        self.heard(&result);
+        result
+    }
+
+    /// Ce qui suit tout appel authentifié : le lien apprend comment il s'est
+    /// terminé, et une session qui n'est plus valable se ferme.
+    fn heard<T, E: std::fmt::Debug>(&self, result: &Result<T, CallError<E>>) {
+        self.link().end(outcome(result));
         if matches!(result, Err(CallError::Auth(AuthError::SignedOut))) {
             let _together = self.freeze_notify();
             self.leave();
             self.set_failure(SessionFailure::Expired);
         }
-        result
     }
 
     /// Demande au serveur s'il répond de nouveau : « Réessayer », pendant une

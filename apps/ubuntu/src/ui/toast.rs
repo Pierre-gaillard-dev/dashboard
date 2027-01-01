@@ -18,6 +18,9 @@ pub const SECONDS: u64 = 6;
 /// Ce que refait « Réessayer ».
 pub type Again = Rc<dyn Fn()>;
 
+/// Ce que défait « Annuler ».
+type Undo = Rc<dyn Fn()>;
+
 #[derive(Clone)]
 pub struct Toast {
     root: gtk::Box,
@@ -31,6 +34,11 @@ pub struct Toast {
     again: Rc<RefCell<Option<Again>>>,
     /// Le message affiché dit une action refusée.
     refusal: Rc<Cell<bool>>,
+    /// Ce que fait « Annuler » : l'annulation de la page.
+    page_undo: Rc<RefCell<Option<Undo>>>,
+    /// Ce que fait « Annuler » pour le message affiché, s'il a sa propre
+    /// façon de se défaire.
+    own_undo: Rc<RefCell<Option<Undo>>>,
 }
 
 impl Default for Toast {
@@ -75,7 +83,23 @@ impl Toast {
             timer: Rc::default(),
             again: Rc::default(),
             refusal: Rc::default(),
+            page_undo: Rc::default(),
+            own_undo: Rc::default(),
         };
+        toast.undo.connect_clicked({
+            let toast = toast.clone();
+            move |_| {
+                // L'annulation du message passe avant celle de la page.
+                let undo = toast
+                    .own_undo
+                    .take()
+                    .or_else(|| toast.page_undo.borrow().clone());
+                toast.hide();
+                if let Some(undo) = undo {
+                    undo();
+                }
+            }
+        });
         toast.retry.connect_clicked({
             let toast = toast.clone();
             move |_| {
@@ -99,11 +123,14 @@ impl Toast {
 
     /// Ce que fait « Annuler ». La confirmation s'efface aussitôt.
     pub fn connect_undo(&self, run: impl Fn() + 'static) {
-        let toast = self.clone();
-        self.undo.connect_clicked(move |_| {
-            toast.hide();
-            run();
-        });
+        self.page_undo.replace(Some(Rc::new(run)));
+    }
+
+    /// Affiche `text` quelques secondes, avec « Annuler », qui lance `undo`
+    /// plutôt que l'annulation habituelle de la page.
+    pub fn show_undoable(&self, text: &str, undo: impl Fn() + 'static) {
+        self.show(text, true);
+        self.own_undo.replace(Some(Rc::new(undo)));
     }
 
     /// Affiche `text` quelques secondes. `undo` y ajoute « Annuler ».
@@ -143,6 +170,7 @@ impl Toast {
             previous.remove();
         }
         self.again.replace(None);
+        self.own_undo.replace(None);
         self.refusal.set(refusal);
         self.label.set_label(text);
         self.icon.set_icon_name(Some(icon));
@@ -164,6 +192,7 @@ impl Toast {
             timer.remove();
         }
         self.again.replace(None);
+        self.own_undo.replace(None);
         self.refusal.set(false);
         self.root.set_visible(false);
     }
@@ -214,6 +243,29 @@ impl Toast {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[gtk::test]
+    fn a_message_can_bring_its_own_undo() {
+        crate::testing::init_widgets();
+        let toast = Toast::new();
+        let undone = Rc::new(RefCell::new(Vec::new()));
+        let tell = |what: &'static str| {
+            let undone = undone.clone();
+            move || undone.borrow_mut().push(what)
+        };
+        toast.connect_undo(tell("page"));
+
+        toast.show_undoable("Fichier retiré", tell("fichier"));
+        assert!(toast.offers_undo());
+        toast.undo();
+        assert!(!toast.is_shown());
+
+        // Le message suivant retrouve l'annulation de la page.
+        toast.show_undoable("Fichier retiré", tell("fichier"));
+        toast.show("Ticket terminé", true);
+        toast.undo();
+        assert_eq!(*undone.borrow(), ["fichier", "page"]);
+    }
 
     #[gtk::test]
     fn a_refused_action_stays_until_retried_closed_or_followed() {

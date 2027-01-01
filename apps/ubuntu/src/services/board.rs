@@ -11,6 +11,7 @@ use gtk::prelude::*;
 use gtk::subclass::prelude::*;
 use gtk::{gio, glib};
 
+use super::attachments::Attachments;
 use super::auth::CallError;
 use super::link::Link;
 use super::projects::{SaveError, refusal, slug};
@@ -280,6 +281,8 @@ mod imp {
         pub known: RefCell<HashMap<String, Known>>,
         pub lists: OnceCell<[gio::ListStore; 4]>,
         pub(super) undo: RefCell<Option<Undo>>,
+        /// Les fichiers joints aux tickets.
+        pub attachments: OnceCell<Attachments>,
     }
 
     #[glib::object_subclass]
@@ -308,6 +311,7 @@ impl Board {
         let board: Self = glib::Object::new();
         let imp = board.imp();
         imp.session.set(session.clone()).ok();
+        imp.attachments.set(Attachments::new(session)).ok();
         imp.lists
             .set(std::array::from_fn(|_| gio::ListStore::new::<Ticket>()))
             .ok();
@@ -326,6 +330,14 @@ impl Board {
             .lists
             .get()
             .expect("le tableau est créé avec ses listes")
+    }
+
+    /// Les fichiers joints aux tickets.
+    pub fn attachments(&self) -> &Attachments {
+        self.imp()
+            .attachments
+            .get()
+            .expect("le tableau est créé avec ses pièces jointes")
     }
 
     /// L'état du lien avec le serveur : une action refusée y lit si elle
@@ -464,6 +476,7 @@ impl Board {
         imp.labels.replace(Vec::new());
         imp.tickets.replace(Vec::new());
         imp.undo.replace(None);
+        self.attachments().forget();
         self.rebuild();
         self.set_state(LoadState::Idle);
     }

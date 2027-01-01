@@ -2,9 +2,11 @@
 //!
 //! Les widgets voient la session ([`session::Session`]), l'état de son lien
 //! avec le serveur ([`link::Link`]) et les services de données
-//! ([`projects::Projects`], [`board::Board`], [`devices::Devices`]). Le reste tourne sur le
+//! ([`projects::Projects`], [`board::Board`], [`attachments::Attachments`],
+//! [`devices::Devices`]). Le reste tourne sur le
 //! runtime réseau ([`runtime`]) et ne connaît pas GTK.
 
+pub mod attachments;
 mod auth;
 pub mod board;
 pub mod devices;
