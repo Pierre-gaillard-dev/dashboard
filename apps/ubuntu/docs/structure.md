@@ -10,6 +10,7 @@ apps/ubuntu/
 ├── openapi-to-rust.toml          # Configuration de la génération du client de l'API
 ├── build.rs                      # Génère la CSS depuis les tokens, compile gabarits et ressources, lit .env
 ├── .env.example                  # Réglages lus à la compilation : client Google, adresse de l'API
+├── packaging/                    # Le paquet .deb et son dépôt apt : lanceur, scripts de construction
 ├── data/                         # Tout ce qui n'est pas du code
 │   ├── resources.gresource.xml   # Liste de ce qui est embarqué dans le binaire
 │   ├── dev.overkill.Dashboard.gschema.xml  # Schéma des préférences

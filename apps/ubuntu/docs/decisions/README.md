@@ -12,3 +12,4 @@ Les décisions propres à `apps/ubuntu`. Les décisions transverses sont dans [d
 | [0006](0006-navigation-par-projet.md)                        | Navigation par projet                                  | Accepté |
 | [0007](0007-session-et-appels-api.md)                        | Session et appels à l'API                              | Accepté |
 | [0008](0008-rendu-du-markdown.md)                            | Markdown lu par pulldown-cmark, affiché en widgets GTK | Accepté |
+| [0009](0009-distribution-par-depot-apt.md)                   | Distribution par un dépôt apt, construit en CI         | Accepté |

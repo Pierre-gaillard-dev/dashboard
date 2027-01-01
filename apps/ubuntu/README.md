@@ -81,9 +81,10 @@ Les écrans d'un projet lisent et modifient les données de l'API : liste des pr
 | [design-system.md](docs/design-system.md)           | Direction artistique « verre spatial » : fenêtre, thèmes, tokens, états et composants              |
 | [projets-et-tickets.md](docs/projets-et-tickets.md) | Écrans d'un projet : navigation, onglet Tickets, tickets terminés et archivés                      |
 | [connexion.md](docs/connexion.md)                   | Écrans de bienvenue et de connexion : parcours, textes, erreurs                                    |
+| [distribution.md](docs/distribution.md)             | Paquet `.deb`, dépôt apt, publication à chaque push, mise en place                                 |
 | [design-tokens.json](docs/design-tokens.json)       | Les tokens (couleurs clair et nuit, typographie, espacements, rayons, ombres, flous), qui font foi |
 | [decisions/](docs/decisions/README.md)              | Décisions propres à l'app                                                                          |
 
 ## À définir
 
-Menu du compte, chargement des données, écran Diagrammes, tests, packaging et distribution : voir [stack.md](docs/stack.md#à-définir).
+Menu du compte, chargement des données, écran Diagrammes, tests en CI : voir [stack.md](docs/stack.md#à-définir).

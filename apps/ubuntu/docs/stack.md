@@ -17,10 +17,11 @@
 | Polices et icônes | Montserrat, Inter et Phosphor **embarqués** dans le binaire (ressources)                      | Rien à installer sur le système. Les polices sont copiées dans le cache de l'utilisateur au démarrage, car Pango ne charge une police que depuis un fichier |
 | Markdown          | Lu par **pulldown-cmark**, affiché avec des widgets GTK                                       | [Décision 0008](decisions/0008-rendu-du-markdown.md). Sert à l'aperçu d'un bloc de portfolio et à la description d'un ticket                                |
 | Build             | **Cargo**                                                                                     | Hors du workspace pnpm                                                                                                                                      |
+| Distribution      | Paquet **`.deb`** dans un dépôt **apt** signé, construit par GitHub Actions                   | [Décision 0009](decisions/0009-distribution-par-depot-apt.md), [distribution.md](distribution.md)                                                           |
 
 ## À définir
 
 - **Menu du compte** : la déconnexion existe en action (`app.sign-out`), sans bouton.
 - **Tickets chargés et synchronisation** : la session est décidée, pas encore le chargement et le rafraîchissement des données.
 - **Écran Diagrammes** : `apps/diagram` est une app web. L'embarquer dans une vue WebKitGTK ou ouvrir le navigateur.
-- **Tests, packaging et distribution** (`.deb`, Flatpak).
+- **Tests en CI** : la CI construit le paquet sans lancer les tests ([distribution.md](distribution.md#à-définir)).
