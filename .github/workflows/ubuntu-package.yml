@@ -1,5 +1,6 @@
-# Construit le paquet .deb de l'app Ubuntu et publie son dépôt apt sur la
-# branche `apt`, que Dokploy sert sur apt.pierre-gaillard.dev.
+# Construit le paquet .deb de l'app Ubuntu et son dépôt apt signé, puis publie
+# le dépôt en image Docker, que le service `apt` de compose.yml sert sur
+# apt.pierre-gaillard.dev.
 # Détail et mise en place : apps/ubuntu/docs/distribution.md
 name: Paquet Ubuntu
 
@@ -19,7 +20,7 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   package:
@@ -94,20 +95,65 @@ jobs:
           mkdir -m 700 "$GNUPGHOME"
           gpg --batch --import <<<"$APT_GPG_PRIVATE_KEY"
           [ -n "$APT_URL" ] || unset APT_URL
-          packaging/build-repo.sh target/deb "$RUNNER_TEMP/apt"
+          packaging/build-repo.sh target/deb "$GITHUB_WORKSPACE/apt-repository"
           rm -rf "$GNUPGHOME"
 
-      - name: Publication sur la branche apt
+      # Le dépôt passe au job suivant : celui-ci tourne dans un conteneur, sans Docker.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: apt-repository
+          path: apt-repository
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Image du dépôt et déploiement
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: apt-repository
+          path: apt-repository
+
+      - name: Image sur le registre de GitHub
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          # Un seul commit, remplacé à chaque fois : la branche ne garde pas
-          # les anciens paquets et ne grossit pas.
-          cd "$RUNNER_TEMP/apt"
-          git init -q -b apt
-          git add -A
-          git -c user.name='github-actions[bot]' \
-            -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
-            commit -q -m "Dépôt apt : $(basename pool/main/o/overkill/*.deb)"
-          git push --force \
-            "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" apt
+          # ghcr.io/<propriétaire>/<dépôt>-apt, en minuscules : l'image de compose.yml.
+          image="ghcr.io/${GITHUB_REPOSITORY,,}-apt"
+          docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<<"$GITHUB_TOKEN"
+          # Le label rattache l'image à ce dépôt GitHub, dont elle prend la visibilité.
+          docker build \
+            --file apps/ubuntu/packaging/Dockerfile \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --tag "$image:latest" \
+            apt-repository
+          docker push "$image:latest"
+
+      - name: Redéploiement par Dokploy
+        env:
+          DOKPLOY_URL: ${{ vars.DOKPLOY_URL }}
+          DOKPLOY_COMPOSE_ID: ${{ vars.DOKPLOY_COMPOSE_ID }}
+          DOKPLOY_API_KEY: ${{ secrets.DOKPLOY_API_KEY }}
+        run: |
+          # Dokploy a déjà déployé ce push, avant que l'image ne soit prête :
+          # il faut lui redemander, pour qu'il prenne la nouvelle.
+          for name in DOKPLOY_URL DOKPLOY_COMPOSE_ID DOKPLOY_API_KEY; do
+            if [ -z "${!name}" ]; then
+              echo "::warning::$name n'est pas renseigné dans GitHub : l'image est publiée, le déploiement reste à lancer dans Dokploy"
+              exit 0
+            fi
+          done
+          body=$(printf '{"composeId":"%s"}' "$DOKPLOY_COMPOSE_ID")
+          curl --fail-with-body --silent --show-error --max-time 60 \
+            --request POST "${DOKPLOY_URL%/}/api/compose.deploy" \
+            --header "x-api-key: $DOKPLOY_API_KEY" \
+            --header 'Content-Type: application/json' \
+            --data "$body"
