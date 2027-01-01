@@ -20,7 +20,7 @@
 
 ## À définir
 
-- **Menu du compte** : la déconnexion existe en action (`app.sign-out`), sans bouton. Le nom du compte de la barre latérale vient encore des données de démonstration.
+- **Menu du compte** : la déconnexion existe en action (`app.sign-out`), sans bouton.
 - **Tickets chargés et synchronisation** : la session est décidée, pas encore le chargement et le rafraîchissement des données.
 - **Écran Diagrammes** : `apps/diagram` est une app web. L'embarquer dans une vue WebKitGTK ou ouvrir le navigateur.
 - **Tests, packaging et distribution** (`.deb`, Flatpak).

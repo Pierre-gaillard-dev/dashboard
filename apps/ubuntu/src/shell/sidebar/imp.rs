@@ -8,7 +8,7 @@ use gtk::subclass::prelude::*;
 use crate::navigation::Route;
 use crate::services::devices::Devices;
 use crate::services::link::{Link, LinkState};
-use crate::shell::sync;
+use crate::shell::{account, sync};
 use crate::ui;
 use crate::ui::nav_item::NavItem;
 
@@ -160,13 +160,7 @@ impl Sidebar {
         self.brand.set_halign(centered);
         self.account.set_halign(centered);
 
-        let initial: String = self
-            .account_name
-            .borrow()
-            .chars()
-            .take(1)
-            .flat_map(char::to_uppercase)
-            .collect();
+        let initial = account::initial(&self.account_name.borrow());
         self.avatar.set_label(&initial);
         self.menu_avatar.set_label(&initial);
 

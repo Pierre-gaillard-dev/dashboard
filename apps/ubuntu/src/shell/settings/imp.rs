@@ -11,7 +11,7 @@ use crate::services::board::LoadState;
 use crate::services::devices::{Device, Devices, Kind};
 use crate::services::link::Link;
 use crate::services::session::Session;
-use crate::shell::sync;
+use crate::shell::{account, sync};
 use crate::shortcuts::SHORTCUTS;
 use crate::ui;
 use crate::ui::skeleton::{block, column, disc, line, row};
@@ -129,26 +129,24 @@ impl WidgetImpl for SettingsDialog {}
 impl AdwDialogImpl for SettingsDialog {}
 
 impl SettingsDialog {
-    pub(super) fn setup(&self, session: &Session, devices: &Devices, account_name: &str) {
-        let initial: String = account_name
-            .chars()
-            .take(1)
-            .flat_map(char::to_uppercase)
-            .collect();
-        self.avatar.set_label(&initial);
-        self.account_name.set_label(account_name);
-
-        let follow_email = glib::clone!(
+    pub(super) fn setup(&self, session: &Session, devices: &Devices) {
+        let follow_account = glib::clone!(
             #[weak(rename_to = imp)]
             self,
             move |session: &Session| {
-                let email = session.email().unwrap_or_default();
+                let (name, email) = (session.name(), session.email());
+                let name = account::shown_name(name.as_deref(), email.as_deref());
+                imp.avatar.set_label(&account::initial(&name));
+                imp.account_name.set_label(&name);
+                let email = email.unwrap_or_default();
                 imp.account_email.set_visible(!email.is_empty());
                 imp.account_email.set_label(&email);
             }
         );
-        follow_email(session);
-        let handler = session.connect_email_notify(follow_email);
+        follow_account(session);
+        let handler = session.connect_email_notify(follow_account.clone());
+        self.follow(session, handler);
+        let handler = session.connect_name_notify(follow_account);
         self.follow(session, handler);
 
         let link = session.link();
@@ -506,7 +504,7 @@ mod tests {
         let session = session(api.uri(), MemoryStore::holding("renouv-1"), None);
         session.restore().await;
         let devices = Devices::new(&session);
-        let dialog = super::super::SettingsDialog::new(&session, &devices, "pierre", section);
+        let dialog = super::super::SettingsDialog::new(&session, &devices, section);
         (dialog, devices)
     }
 
@@ -544,7 +542,7 @@ mod tests {
             dialog.set_section("account");
             assert_eq!(imp.shown_section().as_deref(), Some("account"));
             let (initial, name, email, sync) = imp.account_texts();
-            assert_eq!((initial.as_str(), name.as_str()), ("P", "pierre"));
+            assert_eq!((initial.as_str(), name.as_str()), ("A", "Ada"));
             assert_eq!(email, "proprietaire@example.com");
             assert_eq!(sync, "Synchronisé à l'instant");
             assert_eq!(imp.version.label(), "Overkill 0.1.0");

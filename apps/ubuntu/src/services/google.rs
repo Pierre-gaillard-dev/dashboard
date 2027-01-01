@@ -85,7 +85,7 @@ impl Attempt {
             .append_pair("client_id", self.client.id)
             .append_pair("redirect_uri", &self.redirect_uri)
             .append_pair("response_type", "code")
-            .append_pair("scope", "openid email")
+            .append_pair("scope", "openid email profile")
             .append_pair("code_challenge", &challenge(&self.verifier))
             .append_pair("code_challenge_method", "S256")
             .append_pair("state", &self.state);
@@ -291,7 +291,7 @@ mod tests {
         assert_eq!(param("redirect_uri"), Some(attempt.redirect_uri.clone()));
         assert!(attempt.redirect_uri.starts_with("http://127.0.0.1:"));
         assert_eq!(param("response_type").as_deref(), Some("code"));
-        assert_eq!(param("scope").as_deref(), Some("openid email"));
+        assert_eq!(param("scope").as_deref(), Some("openid email profile"));
         assert_eq!(param("code_challenge"), Some(challenge(&attempt.verifier)));
         assert_eq!(param("code_challenge_method").as_deref(), Some("S256"));
         assert_eq!(param("state"), Some(attempt.state.clone()));

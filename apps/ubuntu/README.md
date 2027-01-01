@@ -70,7 +70,7 @@ La coque fonctionne : navigation entre les pages, barre latérale repliable, fen
 
 La session fonctionne : connexion Google, reprise au démarrage, renouvellement du jeton, appels authentifiés ([structure](docs/structure.md#session-et-appels-à-lapi)). Tant que personne n'est connecté, la fenêtre montre la bienvenue puis la connexion ([connexion.md](docs/connexion.md)). La déconnexion n'a pas encore de bouton.
 
-Les écrans d'un projet lisent et modifient les données de l'API : liste des projets, onglets Infos, Tickets et Diagrammes, tickets terminés et archivés ([projets-et-tickets.md](docs/projets-et-tickets.md#dans-le-code)). L'accueil résume les tickets de tous les projets ([accueil.md](docs/accueil.md#dans-le-code)). Le nom du compte vient encore de [src/demo.rs](src/demo.rs). La recherche Ctrl K trouve un ticket, un projet ou une action depuis toutes les pages ([recherche.md](docs/recherche.md#dans-le-code)).
+Les écrans d'un projet lisent et modifient les données de l'API : liste des projets, onglets Infos, Tickets et Diagrammes, tickets terminés et archivés ([projets-et-tickets.md](docs/projets-et-tickets.md#dans-le-code)). L'accueil résume les tickets de tous les projets ([accueil.md](docs/accueil.md#dans-le-code)). Le nom du compte est celui que l'API a gardé à la connexion Google (`GET /v1/auth/me`). La recherche Ctrl K trouve un ticket, un projet ou une action depuis toutes les pages ([recherche.md](docs/recherche.md#dans-le-code)).
 
 ## Documentation
 

@@ -112,6 +112,9 @@ mod imp {
         /// L'email du compte connecté, dès que l'API l'a confirmé.
         #[property(get, nullable)]
         pub(super) email: RefCell<Option<String>>,
+        /// Le nom du compte, si l'API l'a gardé à la connexion.
+        #[property(get, nullable)]
+        pub(super) name: RefCell<Option<String>>,
         /// Le dernier échec. Effacé à la tentative suivante.
         #[property(get, builder(SessionFailure::default()))]
         pub(super) failure: Cell<SessionFailure>,
@@ -399,19 +402,21 @@ impl Session {
         ));
     }
 
-    /// Demande à l'API l'email du compte connecté.
+    /// Demande à l'API l'email et le nom du compte connecté.
     async fn fetch_email(&self) {
-        // Sans réponse, l'email reste vide : la session, elle, est valable.
+        // Sans réponse, ils restent vides : la session, elle, est valable.
         if let Ok(me) = self
             .read(|client| async move { client.get_me().await })
             .await
         {
+            self.set_name(me.name.as_deref());
             self.set_email(Some(&me.email));
         }
     }
 
     fn leave(&self) {
         self.link().reset();
+        self.set_name(None);
         self.set_email(None);
         self.set_state(SessionState::SignedOut);
     }
@@ -453,6 +458,13 @@ impl Session {
         let email = email.map(str::to_owned);
         if self.imp().email.replace(email.clone()) != email {
             self.notify_email();
+        }
+    }
+
+    fn set_name(&self, name: Option<&str>) {
+        let name = name.map(str::to_owned);
+        if self.imp().name.replace(name.clone()) != name {
+            self.notify_name();
         }
     }
 
@@ -595,6 +607,7 @@ pub mod tests {
             .and(path("/v1/auth/me"))
             .respond_with(ResponseTemplate::new(200).set_body_json(json!({
                 "email": "proprietaire@example.com",
+                "name": "Ada",
                 "sessionId": "3f2b1c9e-8a4d-4e6f-9b1a-2c3d4e5f6a7b",
             })))
             .mount(&server)
@@ -660,6 +673,7 @@ pub mod tests {
             session.restore().await;
             assert_eq!(session.state(), SessionState::SignedIn);
             assert_eq!(session.email().as_deref(), Some("proprietaire@example.com"));
+            assert_eq!(session.name().as_deref(), Some("Ada"));
             assert_eq!(stored(&session).await.as_deref(), Some("renouv-2"));
         });
     }

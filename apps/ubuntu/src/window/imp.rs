@@ -5,7 +5,6 @@ use adw::subclass::prelude::*;
 use gtk::{gdk, gio, glib, graphene};
 
 use crate::application::Application;
-use crate::demo;
 use crate::navigation::Route;
 use crate::pages::home::HomePage;
 use crate::pages::onboarding::Onboarding;
@@ -16,6 +15,7 @@ use crate::services::devices::Devices;
 use crate::services::link::Link;
 use crate::services::projects::Projects;
 use crate::services::session::{Session, SessionState};
+use crate::shell::account;
 use crate::shell::header::Header;
 use crate::shell::lost;
 use crate::shell::palette::{Command, Palette, Recent, Recents};
@@ -136,22 +136,24 @@ impl Window {
         self.devices
             .set(devices)
             .expect("la fenêtre n'est configurée qu'une fois");
-        // L'adresse du compte, dans son menu.
-        let follow_email = glib::clone!(
+        // Le nom du compte sous la barre latérale, et son adresse dans son menu.
+        let follow_account = glib::clone!(
             #[weak(rename_to = imp)]
             self,
             move |session: &Session| {
+                let (name, email) = (session.name(), session.email());
                 imp.sidebar
-                    .set_account_email(session.email().unwrap_or_default());
+                    .set_account_name(account::shown_name(name.as_deref(), email.as_deref()));
+                imp.sidebar.set_account_email(email.unwrap_or_default());
             }
         );
-        follow_email(session);
-        session.connect_email_notify(follow_email);
+        follow_account(session);
+        session.connect_email_notify(follow_account.clone());
+        session.connect_name_notify(follow_account);
         let open_settings = self.add_settings_action(session);
         self.follow_link(session);
         // Le fil d'Ariane ne propose que les projets en cours.
         self.header.bind_projects(projects.active());
-        self.sidebar.set_account_name(demo::ACCOUNT_NAME);
 
         // Les projets sont lus dès que la session est ouverte, et oubliés
         // quand elle se ferme.
@@ -436,7 +438,7 @@ impl Window {
                 let Some(devices) = imp.devices.get() else {
                     return;
                 };
-                let dialog = SettingsDialog::new(&session, devices, demo::ACCOUNT_NAME, section);
+                let dialog = SettingsDialog::new(&session, devices, section);
                 imp.settings_dialog.set(Some(&dialog));
                 dialog.present(Some(&*imp.obj()));
             }

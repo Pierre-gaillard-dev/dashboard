@@ -23,9 +23,9 @@ glib::wrapper! {
 
 impl SettingsDialog {
     /// La fenêtre du compte de `session`, ouverte sur `section`.
-    pub fn new(session: &Session, devices: &Devices, account_name: &str, section: &str) -> Self {
+    pub fn new(session: &Session, devices: &Devices, section: &str) -> Self {
         let dialog: Self = glib::Object::new();
-        dialog.imp().setup(session, devices, account_name);
+        dialog.imp().setup(session, devices);
         dialog.set_section(section);
         dialog
     }

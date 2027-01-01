@@ -26,7 +26,6 @@ apps/ubuntu/
 │   ├── shortcuts.rs              # Les raccourcis clavier que les paramètres écrivent
 │   ├── tokens.rs                 # Les tokens dont le code a besoin (durées), générés au build
 │   ├── dates.rs                  # Dates en français : « 17 décembre », « 22 déc. »
-│   ├── demo.rs                   # Données de démonstration, en attendant l'API : le nom du compte
 │   ├── fonts.rs                  # Déclare les polices embarquées à Pango
 │   ├── dev.rs                    # Outils de développement (builds de debug seulement)
 │   ├── testing.rs                # Ce dont un test de widget a besoin (tests seulement)
